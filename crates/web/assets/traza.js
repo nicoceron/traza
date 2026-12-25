@@ -378,6 +378,10 @@ async function swap(target, selector, push) {
     here = place();
     document.title = page.title;
     start(fresh);
+    // Whoever does not see the list change hears how it went: a line written for that, the
+    // caption of the table or the title of what was not found.
+    const news = $("[data-say], caption, .empty h2", fresh);
+    if (news) later(speaker, 700, () => announce(news.textContent));
   } catch {
     location.assign(target);
   } finally {
@@ -416,45 +420,69 @@ function poll(region) {
 
 /* Global search ------------------------------------------------------------ */
 
+// The person keeps writing in the box all the time. Arrows choose a result, Enter opens it, or
+// the page with all of them when none is chosen, and Escape only closes the list.
 function omnibox(box) {
   const input = $("input", box);
   const list = $(".suggest", box);
   let picked = -1;
   let turn = 0;
-  const links = () => $$("a", list);
+  const found = () => $$("[role=option]", list);
   const pick = (index) => {
-    const all = links();
-    picked = all.length ? (index + all.length) % all.length : -1;
+    const all = found();
+    picked = index;
     all.forEach((link, at) => link.setAttribute("aria-selected", String(at === picked)));
-    input.setAttribute("aria-activedescendant", all[picked]?.id ?? "");
-    all[picked]?.scrollIntoView({ block: "nearest" });
+    if (!all[picked]) return input.removeAttribute("aria-activedescendant");
+    input.setAttribute("aria-activedescendant", all[picked].id);
+    all[picked].scrollIntoView({ block: "nearest" });
   };
+  const show = (nodes) => {
+    list.replaceChildren(...nodes);
+    list.scrollTop = 0;
+    input.setAttribute("aria-expanded", String(found().length > 0));
+    pick(-1);
+  };
+  const line = (text) => [Object.assign(document.createElement("p"), { textContent: text })];
   const close = () => {
-    list.replaceChildren();
-    input.setAttribute("aria-expanded", "false");
-    picked = -1;
+    turn += 1; // whatever is on its way is no longer wanted
+    clearTimeout(timers.get(box));
+    clearTimeout(timers.get(list));
+    show([]);
   };
   const ask = async () => {
     const query = input.value.trim();
     if (query.length < 2) return close();
     const mine = ++turn;
-    const reply = await fetch(`/sugerencias?q=${encodeURIComponent(query)}`).catch(() => null);
-    if (!reply?.ok || mine !== turn) return;
-    const page = new DOMParser().parseFromString(await reply.text(), "text/html");
-    list.replaceChildren(...document.adoptNode(page.body).childNodes);
-    links().forEach((link, at) => (link.id = `${list.id}-${at}`));
-    input.setAttribute("aria-expanded", String(list.childElementCount > 0));
-    picked = -1;
+    const slow = setTimeout(() => mine === turn && !list.hasChildNodes() && show(line("Buscando…")), 500);
+    const reply = await fetch(`/search/opciones?q=${encodeURIComponent(query)}`, { headers: { "x-traza": "form" } }).catch(() => null);
+    const answer = reply?.ok ? await reply.text().catch(() => "") : "";
+    const refusal = answer ? null : await reply?.json().catch(() => null);
+    clearTimeout(slow);
+    if (mine !== turn) return;
+    if (answer) show(new DOMParser().parseFromString(answer, "text/html").body.childNodes);
+    else show(line(refusal?.error.safe_message ?? "Traza no respondió. Intenta de nuevo."));
+    // The first line says how it went. It waits, so that it never talks over the typing.
+    later(list, 700, () => announce($("p", list).textContent));
   };
-  input.addEventListener("input", () => later(box, 110, ask));
+  const step = async (by) => {
+    if (!found().length) await ask();
+    const count = found().length;
+    if (count) pick(picked < 0 && by < 0 ? count - 1 : (picked + by + count) % count);
+  };
+  input.addEventListener("input", () => (pick(-1), later(box, 110, ask)));
   input.addEventListener("focus", () => input.value && ask());
   input.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowDown") (event.preventDefault(), pick(picked + 1));
-    else if (event.key === "ArrowUp") (event.preventDefault(), pick(picked - 1));
-    else if (event.key === "Escape") close();
-    else if (event.key === "Enter" && picked >= 0) (event.preventDefault(), links()[picked].click());
+    if (event.isComposing) return;
+    if (event.key === "ArrowDown") (event.preventDefault(), step(1));
+    else if (event.key === "ArrowUp") (event.preventDefault(), step(-1));
+    else if (event.key === "Escape" && list.hasChildNodes()) (event.preventDefault(), close());
+    else if (event.key === "Enter" && picked >= 0) (event.preventDefault(), found()[picked].click());
   });
+  // Pressing a result must not take the focus away, or the list would close before the click.
+  list.addEventListener("mousedown", (event) => event.preventDefault());
   box.addEventListener("focusout", (event) => box.contains(event.relatedTarget) || close());
+  box.addEventListener("submit", close);
+  addEventListener("pagehide", close);
 }
 addEventListener("keydown", (event) => {
   const typing = event.target.matches?.("input, textarea, select, [contenteditable]");

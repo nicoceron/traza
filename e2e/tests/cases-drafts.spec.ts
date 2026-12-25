@@ -172,7 +172,9 @@ test("a restricted case hides its drafts too", async ({ page, browser }) => {
 
 test("a new case and a new analysis are picked up where they were left", async ({ page }) => {
   const title = unique("Caso que nunca abrí");
-  await page.goto("/cases/nuevo?tipo=market&mercado=papeler%C3%ADa&familia=44");
+  // Each product has its own text, so what another run left does not get in the way.
+  const product = encodeURIComponent(unique("papelería"));
+  await page.goto(`/cases/nuevo?tipo=market&mercado=${product}&familia=44`);
   await page.getByLabel("Título").fill(title);
   await expect(kept(page)).toBeVisible();
   await page.goto("/drafts");

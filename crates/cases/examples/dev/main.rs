@@ -6,17 +6,19 @@
 
 mod documents;
 mod earlier;
+mod finding;
 mod market;
 
 use traza_cases::{
     Cases, Found, Hook,
     citation::{DocumentText, Resolved},
     renewal::{ContractIdentity, Revalidation},
+    search::{CompanyHit, Matches, TerritoryHit},
     work::{Evidence, Kind, Revision},
 };
 use traza_db::Tx;
 use traza_kit::{Identifier, Result};
-use traza_web::App;
+use traza_web::{App, Caller};
 
 struct Sample;
 
@@ -36,6 +38,24 @@ impl Hook for Sample {
     fn document(&self, _: &Tx, work: &Revision, text: &DocumentText) -> Option<Result<Resolved>> {
         Some(documents::find(work, text))
     }
+
+    fn search_companies<'a>(
+        &'a self,
+        _: &'a Caller,
+        query: &'a str,
+        _: usize,
+    ) -> Found<'a, Matches<CompanyHit>> {
+        Some(Box::pin(async move { finding::companies(query) }))
+    }
+
+    fn search_territories<'a>(
+        &'a self,
+        _: &'a Caller,
+        query: &'a str,
+        _: usize,
+    ) -> Found<'a, Matches<TerritoryHit>> {
+        Some(Box::pin(async move { Ok(finding::places(query)) }))
+    }
 }
 
 #[tokio::main]
@@ -54,7 +74,7 @@ async fn main() -> Result<()> {
         earlier::people(&app.db).expect("the sample people are valid");
         market::saved_purchase(&app.db).expect("the sample purchase is valid");
         earlier::lapsed_approval(&app.db, &cases).expect("the sample case is valid");
-        traza_cases::install(app.with(market::Answers::default()), cases)
+        traza_cases::install(app.with(market::Answers::default()), cases).finder(finding::Known)
     })
     .await
 }

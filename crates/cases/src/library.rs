@@ -84,6 +84,15 @@ impl State {
         }
     }
 
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Decision(value) => value.label(),
+            Self::Deal(value) => value.label(),
+            Self::Quotes(value) => value.label(),
+            Self::Folder(value) => value.label(),
+        }
+    }
+
     /// Its value in an address. Alone, the same word may belong to two kinds.
     pub fn code(self) -> String {
         let of = match self {

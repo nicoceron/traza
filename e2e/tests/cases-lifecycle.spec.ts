@@ -19,6 +19,14 @@ async function outOfSight(page: Page, path: string, title: string) {
     await expect(page.locator("body")).not.toContainText(title);
   }
   const id = idOf(path);
+  // These repeat what was asked, so what must not be there is the way to the case.
+  for (const search of [`/search?q=${words}`, `/search/opciones?q=${words}`, `/search/opciones?q=${id}`, `/v1/search?query=${words}`]) {
+    const reply = await page.request.get(search);
+    expect(reply.status(), search).toBe(200);
+    const body = await reply.text();
+    expect(body, search).not.toContain(`/cases/${id}`);
+    expect(body, search).not.toContain(`"case_id":"${id}"`);
+  }
   const library = await page.request.get("/v1/case-library", { params: { query: title } });
   expect(((await library.json()) as { items: unknown[] }).items).toEqual([]);
   for (const address of [`/v1/cases/${id}`, `/v1/workflows/${id}`, `/v1/workflows/${id}/history`, `/v1/workflows/${id}/readiness`]) {

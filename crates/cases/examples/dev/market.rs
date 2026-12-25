@@ -31,7 +31,7 @@ use traza_web::{
     redirect_with,
 };
 
-const DIRECTORY: &str = "www.datos.gov.co:c82u-588k";
+pub const DIRECTORY: &str = "www.datos.gov.co:c82u-588k";
 const REVISION: &str = "muestra-1";
 const PUBLISHED: &str = "2026-12-01T13:00:00Z";
 

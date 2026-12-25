@@ -6,19 +6,28 @@ test.describe.configure({ mode: "parallel" });
 
 const idOf = (path: string) => path.split("/").at(-1) as string;
 
+/** The company record that a case was opened with. */
+async function recordOf(page: Page, path: string): Promise<string> {
+  const reply = await page.request.get(`/v1/workflows/${idOf(path)}`);
+  const { evidence } = (await reply.json()) as { evidence: { evidence_id: string; kind: string }[] };
+  return evidence.find((item) => item.kind === "directory")!.evidence_id;
+}
+
 /** Finds a record kept in another case and opens both side by side. */
-async function compareWith(page: Page, path: string, name: string, title: string) {
+async function compareWith(page: Page, path: string, name: string, other: string) {
   await page.goto(`${path}/evidencia`);
   await page.getByRole("link", { name: "Comparar con otros registros" }).click();
   await page.getByLabel("Buscar por nombre o NIT").fill(name);
-  const found = page.locator("#registros").getByRole("listitem").filter({ hasText: name });
-  await expect(found.first()).toBeVisible();
-  // The newest case that keeps the same record represents it, which may be another spec's.
-  const link = found.first().getByRole("link");
-  const address = new URL((await link.getAttribute("href")) as string, page.url());
-  if (!(await found.first().innerText()).includes(title)) return address;
-  await link.click();
-  return new URL(page.url());
+  const found = page.locator("#registros").getByRole("listitem").filter({ hasText: name }).first();
+  await found.getByRole("link").click();
+  await expect(page.getByRole("table", { name: "Los dos registros" })).toBeVisible();
+  // The newest case that keeps a record represents it. When it is another spec's, that spec may
+  // hide it at any moment, so the comparison goes on with our own.
+  const address = new URL(page.url());
+  address.searchParams.set("con", idOf(other));
+  address.searchParams.set("evidencia", await recordOf(page, other));
+  if (address.href !== page.url()) await page.goto(address.href);
+  return address.href;
 }
 
 /** Opens a counterparty case about each company and leaves both compared. */
@@ -26,9 +35,7 @@ async function propose(page: Page, second = "Oficina Clara", first = "Papeles de
   const titles = [unique(`Contraparte ${first}`), unique(`Contraparte ${second}`)] as const;
   const path = await openCounterparty(page, titles[0], first);
   const other = await openCounterparty(page, titles[1], second);
-  const kept = (await (await page.request.get(`/v1/workflows/${idOf(other)}`)).json()) as { evidence: { evidence_id: string; kind: string }[] };
-  const record = kept.evidence.find((item) => item.kind === "directory")!.evidence_id;
-  await page.goto(`/identity/comparar?case_id=${idOf(path)}&con=${idOf(other)}&evidencia=${record}`);
+  await page.goto(`/identity/comparar?case_id=${idOf(path)}&con=${idOf(other)}&evidencia=${await recordOf(page, other)}`);
   await page.getByLabel("Para qué necesitas saberlo").fill("Antes de pagarle la primera factura.");
   await page.getByLabel("Qué viste en los registros").fill("Venden lo mismo y alguien los confundió.");
   await press(page, "Dejarla para decidir");
@@ -43,11 +50,9 @@ async function conclude(page: Page, conclusion: string, why: string) {
 }
 
 test("two records are found, compared side by side and decided by a second person", async ({ page, browser }) => {
-  const otherTitle = unique("La otra contraparte");
-  await openCounterparty(page, otherTitle, "Oficina Clara");
+  const otherPath = await openCounterparty(page, unique("La otra contraparte"), "Oficina Clara");
   const path = await openCounterparty(page, unique("Contraparte por comparar"));
-  const shown = await compareWith(page, path, "Oficina Clara", otherTitle);
-  await page.goto(shown.href);
+  const both = await compareWith(page, path, "Oficina Clara", otherPath);
   const facts = page.getByRole("table", { name: "Los dos registros" });
   await expect(facts.getByRole("row").filter({ hasText: "Nombre" })).toContainText(/Papeles del Llano.*Oficina Clara/s);
   await expect(section(page, "Lo que se puede ver")).toContainText("Los nombres no se parecen");
@@ -76,7 +81,8 @@ test("two records are found, compared side by side and decided by a second perso
   await expect(page.getByRole("alert")).toContainText("Otra persona cambió esta comparación");
   await page.reload();
   await expect(page.locator("main")).toContainText("Marta Ríos decidió");
-  await page.goto(shown.href);
+  // Comparing them again leads to the comparison that already exists.
+  await page.goto(both);
   expect(new URL(page.url()).pathname).toBe(address);
 });
 

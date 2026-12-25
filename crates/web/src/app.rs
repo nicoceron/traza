@@ -10,11 +10,11 @@ use std::{
     time::Duration,
 };
 
-use futures::future::BoxFuture;
+use futures::future::{BoxFuture, join_all};
 use http::request::Parts;
 use serde::Serialize;
 use traza_db::{Actor, Db, Pepper};
-use traza_kit::Result;
+use traza_kit::{Kind, Result};
 use url::Url;
 
 use crate::{Caller, Flash};
@@ -113,6 +113,18 @@ pub trait Finder: Send + Sync {
     fn find(&self, caller: &Caller, query: &str, limit: usize) -> Result<Vec<Hit>>;
 }
 
+/// What the search box found.
+#[derive(Debug, Default)]
+pub struct Hits {
+    /// In the order the slices were registered.
+    pub all: Vec<Hit>,
+    /// Some slice failed or took too long, so there may be more.
+    pub partial: bool,
+}
+
+/// How long the search box waits for one slice.
+const PATIENCE: Duration = Duration::from_secs(3);
+
 type Work = Box<dyn Fn(Shared) -> BoxFuture<'static, Result<()>> + Send + Sync>;
 
 /// Work that repeats while Traza runs. It finishes quickly when there is nothing to do.
@@ -194,6 +206,28 @@ impl App {
             hits.extend(finder.find(caller, query, each)?);
         }
         Ok(hits)
+    }
+
+    /// The same, but each slice answers apart: one that fails or takes too long never hides
+    /// what the others found.
+    pub async fn search(&self, caller: &Caller, query: &str, each: usize) -> Hits {
+        let work = (0..self.finders.len()).map(|slice| {
+            let (caller, query) = (caller.clone(), query.to_owned());
+            let find = move || caller.app.finders[slice].find(&caller, &query, each);
+            tokio::time::timeout(PATIENCE, tokio::task::spawn_blocking(find))
+        });
+        let mut hits = Hits::default();
+        for answer in join_all(work).await {
+            match answer {
+                Ok(Ok(Ok(found))) => hits.all.extend(found),
+                Ok(Ok(Err(error))) if error.kind() == Kind::Forbidden => {}
+                failed => {
+                    tracing::warn!(?failed, "a slice did not answer the search box");
+                    hits.partial = true;
+                }
+            }
+        }
+        hits
     }
 
     /// A service registered at startup.

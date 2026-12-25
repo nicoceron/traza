@@ -1,4 +1,4 @@
-//! The library with every case of the workspace.
+//! The library with every case of the workspace, and one search over everything Traza knows.
 
 use chrono::NaiveDate;
 use serde::Deserialize;
@@ -10,11 +10,15 @@ use crate::{
     Cases,
     library::{self, Checks, LibraryFilters, LibraryPage, Shelf, State},
     queue::Freshness,
+    search::{self, Search},
     work::Disposition,
 };
 
 pub(super) fn routes() -> Routes {
-    Routes::new().api(GET, "/v1/case-library", "workspace.case_library", case_library)
+    Routes::new()
+        .api(GET, "/v1/case-library", "workspace.case_library", case_library)
+        .api(GET, "/v1/search", "workspace.search", everything)
+        .api(GET, "/v1/search/public", "workspace.search_public", published)
 }
 
 #[derive(Deserialize)]
@@ -57,4 +61,22 @@ async fn case_library(caller: Caller, Query(asked): Query<Asked>) -> Out<Json<Li
     let page =
         caller.read(|tx| library::list(tx, cases, &filters, Some(&asked.cursor), *asked.limit))?;
     Ok(Json(page))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Wanted {
+    query: Str<2, 120>,
+}
+unchecked!(Wanted);
+
+async fn everything(caller: Caller, Query(wanted): Query<Wanted>) -> Out<Json<Search>> {
+    caller.require("search:read")?;
+    Ok(Json(search::search(&caller, wanted.query, true).await))
+}
+
+/// Cases stay out, even when the one who asks could read them.
+async fn published(caller: Caller, Query(wanted): Query<Wanted>) -> Out<Json<Search>> {
+    caller.require("search:read")?;
+    Ok(Json(search::search(&caller, wanted.query, false).await))
 }

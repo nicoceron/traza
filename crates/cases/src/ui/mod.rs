@@ -20,6 +20,7 @@ mod offboard;
 mod policies;
 mod queue;
 mod relations;
+mod search;
 mod shortlist;
 mod start;
 mod summary;
@@ -28,6 +29,7 @@ pub mod words;
 
 pub use desk::Desk;
 pub use lifecycle::lifecycle_tabs;
+pub(crate) use search::Shelved;
 
 use traza_db::{Names, Person, Tx};
 use traza_kit::{Result, text::excerpt};
@@ -62,6 +64,7 @@ pub(crate) fn routes() -> Routes {
         .merge(desk::routes())
         .merge(drafts::routes())
         .merge(identity::routes())
+        .merge(search::routes())
 }
 
 /// A case with everything its pages need around their own content.

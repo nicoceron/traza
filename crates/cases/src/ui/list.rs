@@ -5,7 +5,9 @@ use serde::Deserialize;
 use traza_db::{Names, Person};
 use traza_kit::{At, Error, Identifier, Str, fmt, time, unchecked};
 use traza_web::{
-    Caller, Html, Out, Page, Query, Req, Routes, html, options,
+    Caller, Html, Out, Page, Query, Req, Response, Routes,
+    axum::response::IntoResponse as _,
+    html, options, redirect,
     ui::{self, Cell, Choice, Column, Mark, Section, Tone},
 };
 
@@ -46,12 +48,17 @@ struct Asked {
     hasta: Option<NaiveDate>,
     orden: Option<Order>,
     cursor: Option<String>,
+    /// Links of the previous application open a case this way.
+    case: Option<String>,
 }
 unchecked!(Asked);
 
-async fn cases(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
+async fn cases(caller: Caller, Query(asked): Query<Asked>) -> Out<Response> {
+    if let Some(case) = asked.case.and_then(|case| Identifier::new(case).ok()) {
+        return Ok(redirect(super::href(&case, "")));
+    }
     if caller.read(offboard::closed)? {
-        return Ok(closed(&caller));
+        return Ok(closed(&caller).into_response());
     }
     let defaults = LibraryFilters::default();
     let filters = LibraryFilters {
@@ -97,7 +104,8 @@ async fn cases(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
             }
             (shelf.form())
             (shelf.region(&found, cursor.is_some()))
-        }))
+        })
+        .into_response())
 }
 
 /// A closed workspace hides its cases. Saying so avoids looking for them.
@@ -134,13 +142,13 @@ fn usual<T: PartialEq>(value: T, default: T) -> Option<T> {
 
 /// A state with the thing it speaks about, for a list that mixes all of them.
 fn named(state: State) -> String {
-    let (of, label) = match state {
-        State::Decision(value) => ("Decisión", value.label()),
-        State::Deal(value) => ("Oportunidad", value.label()),
-        State::Quotes(value) => ("Selección", value.label()),
-        State::Folder(value) => ("Caso", value.label()),
+    let of = match state {
+        State::Decision(_) => "Decisión",
+        State::Deal(_) => "Oportunidad",
+        State::Quotes(_) => "Selección",
+        State::Folder(_) => "Caso",
     };
-    format!("{of}, {}", label.to_lowercase())
+    format!("{of}, {}", state.label().to_lowercase())
 }
 
 /// What the list draws with.
