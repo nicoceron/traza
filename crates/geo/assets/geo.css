@@ -41,9 +41,6 @@
   .geo-read .geo-result { gap: 1.75rem; font-size: .9688rem; }
   .geo-result .cols > * { max-width: 36rem; }
   .geo-read .btn.quiet { padding-inline: 0; }
-  .geo-note { margin-top: .5rem; }
-  /* Beside the tables, what could not be read has a title like theirs. */
-  .cols > .chart figcaption b { font-size: .9375rem; }
   .geo-result h2 { scroll-margin-top: 5rem; }
   .geo-result h2:focus { outline: none; }
   .geo-read .geo-result h2 { font-size: 1.25rem; }

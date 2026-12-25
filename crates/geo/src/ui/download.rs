@@ -17,7 +17,13 @@ use super::{
     view::{Asked, View},
     words,
 };
-use crate::{api::READ, layers::Note, manifest::SAMPLE, selection::Selection, service::known};
+use crate::{
+    api::READ,
+    layers::{Layer, Note},
+    manifest::SAMPLE,
+    selection::Selection,
+    service::known,
+};
 
 /// One line: the place, what it belongs to, what it is, its value and its unit.
 type Line = [String; 5];
@@ -45,10 +51,10 @@ fn write(scene: &Scene) -> Result<Vec<u8>> {
     let [first, second] = reading::places(scene);
     match &scene.first {
         Some((found, _)) => {
-            list(&format!("A, {first}"), found, &mut lines);
-            list(&format!("B, {second}"), &scene.found, &mut lines);
+            list(scene.view.layer, &format!("A, {first}"), found, &mut lines);
+            list(scene.view.layer, &format!("B, {second}"), &scene.found, &mut lines);
         }
-        None => list(&reading::title(scene), &scene.found, &mut lines),
+        None => list(scene.view.layer, &reading::title(scene), &scene.found, &mut lines),
     }
     for (named, metres) in &scene.near {
         let place = reading::title(scene);
@@ -72,8 +78,9 @@ fn harmless(cell: String) -> String {
     cell
 }
 
+/// Six decimals are more than any source measures, and they leave out the noise of a long sum.
 fn decimal(value: f64) -> String {
-    value.to_string().replace('.', ",")
+    ((value * 1e6).round() / 1e6).to_string().replace('.', ",")
 }
 
 /// What was read, from where and how.
@@ -111,28 +118,32 @@ fn about(scene: &Scene, lines: &mut Vec<Line>) {
     say("Edición", manifest.revision_id.clone());
 }
 
-fn list(place: &str, found: &Selection, lines: &mut Vec<Line>) {
+/// The figures of one place with the words of the page. Written like the source does, a
+/// spreadsheet would take the buildings of `6-7` floors for a date.
+fn list(layer: &Layer, place: &str, found: &Selection, lines: &mut Vec<Line>) {
     let mut write = |group: &str, name: &str, value: String, unit: Option<&str>| {
-        let unit = unit.unwrap_or_default().to_owned();
+        let unit = labels::unit(Some(layer), unit.unwrap_or_default()).to_owned();
         lines.push([place.to_owned(), group.into(), name.into(), value, unit]);
     };
     // What could not be read leaves a line too.
     for silent in found.distributions.iter().filter(|one| one.unread().is_some()) {
-        write(&silent.label, "Aviso", labels::note(silent).unwrap_or_default(), None);
+        write(&labels::title(silent), "Aviso", labels::note(silent).unwrap_or_default(), None);
     }
     let mut say = |group: &str, name: &str, value: Option<f64>, unit: Option<&str>| {
         write(group, name, value.map_or_else(|| "Sin dato publicado".into(), decimal), unit);
     };
     for total in &found.totals {
-        say("Totales", &total.label, total.value, total.unit.as_deref());
+        let name = labels::total(Some(layer), &total.name, &total.label);
+        say("Totales", name, total.value, total.unit.as_deref());
     }
     for distribution in figures::read(found) {
-        let unit = distribution.unit.as_deref();
+        let (title, unit) = (labels::title(&distribution), distribution.unit.as_deref());
         for item in &distribution.items {
-            say(&distribution.label, &item.label, Some(item.value), unit);
+            let part = labels::part(&distribution.name, &item.label);
+            say(&title, &part, Some(item.value), unit);
         }
         if let Some(count) = distribution.missing {
-            say(&distribution.label, "Sin dato", Some(count), unit);
+            say(&title, "Sin dato", Some(count), unit);
         }
     }
     for statistic in &found.statistics {

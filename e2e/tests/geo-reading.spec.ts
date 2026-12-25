@@ -120,17 +120,30 @@ test("that nothing was found is also an answer", async ({ page }) => {
 });
 
 test("the download has the figures of the page", async ({ page }) => {
+  const download = async (address: string) => {
+    await page.goto(address);
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("link", { name: "Descargar los datos" }).click(),
+    ]);
+    return readFileSync(await file.path(), "utf8");
+  };
   const circle: Circle = { place: CENTER, radius: 450 };
-  await page.goto(`/geo?tab=table&${around(circle)}`);
-  const [file] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("link", { name: "Descargar los datos" }).click(),
-  ]);
-  const text = readFileSync(await file.path(), "utf8");
+  const text = await download(`/geo?tab=table&${around(circle)}`);
   const found = inside(blocks, circle);
   expect(text).toContain(`;Totales;Manzanas;${found.length};`);
   expect(text).toContain(`;Totales;Personas (2018);${sum(found, (block) => block.persons)};`);
   expect(text).toContain("Son datos de muestra");
+
+  // Floors go in words, because a spreadsheet would take the 6-7 of the source for a date.
+  const floors = await download(`/geo?tab=table&layer=bogota-buildings&${around(circle)}`);
+  const rows = page.getByRole("table", { name: "Bloques por número de pisos" }).locator("tbody tr");
+  const shown = await rows.evaluateAll((all) =>
+    all.map((row) => [...(row as HTMLTableRowElement).cells].slice(0, 2).map((cell) => cell.innerText.trim())));
+  expect(shown.map(([name]) => name)).toContain("6 a 7 pisos");
+  for (const [name, count] of shown) {
+    expect(floors).toContain(`;Bloques por número de pisos;${name};${count};bloques\n`);
+  }
 });
 
 test("the list of layers says where each one comes from, how old it is and which are missing", async ({ page }) => {

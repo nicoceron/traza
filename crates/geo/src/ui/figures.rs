@@ -215,13 +215,10 @@ fn notes(distribution: &Distribution) -> Option<String> {
 /// A distribution that could not be read. Its title and the reason, because a table without rows
 /// would read as if there were nothing.
 fn unread(distribution: &Distribution) -> Html {
-    let title = labels::title(distribution);
     html! {
-        figure.chart aria-label=(title) {
-            figcaption {
-                b { (title) }
-                @if let Some(why) = notes(distribution) { span { (why) } }
-            }
+        div.stack.tight {
+            p.strong { (labels::title(distribution)) }
+            @if let Some(why) = notes(distribution) { p.muted { (why) } }
         }
     }
 }
@@ -241,7 +238,7 @@ pub fn drawing(layer: &Layer, distribution: &Distribution) -> Html {
         let steps: Vec<String> = items.iter().map(step).collect();
         let values: Vec<Option<f64>> = items.iter().map(|item| Some(item.value)).collect();
         let format = |value: f64| words::figure(value, unit);
-        let axis = labels::parts(&distribution.name);
+        let axis = labels::parts(distribution);
         return Chart { title: &title, note: &note, axis, format: &format }
             .columns(&steps, &values);
     }
@@ -285,10 +282,8 @@ pub fn listing(distribution: &Distribution) -> Html {
     let unit = distribution.unit.as_deref();
     let sum = sum(distribution);
     let parts = adds_up(distribution) && sum > 0.0;
-    let mut columns = vec![
-        Column::new(labels::parts(&distribution.name)),
-        Column::num(unit.map_or_else(|| "Valor".into(), words::capital)),
-    ];
+    let mut columns =
+        vec![Column::new(labels::parts(distribution)), Column::num(labels::amounts(distribution))];
     if parts {
         columns.push(Column::num("Proporción"));
     }
@@ -301,9 +296,9 @@ pub fn listing(distribution: &Distribution) -> Html {
         row
     };
     html! {
-        div {
+        div.stack.tight {
             (ui::table(columns).compact().caption(labels::title(distribution)).rows(distribution.items.iter().map(row)))
-            @if let Some(note) = notes(distribution) { p.muted.geo-note { (note) } }
+            @if let Some(note) = notes(distribution) { p.muted { (note) } }
         }
     }
 }
@@ -324,7 +319,7 @@ fn side_by_side(layer: &Layer, first: &Distribution, second: &Distribution) -> H
         if parts { words::percent(share(value, sum)) } else { words::figure(value, unit) }
     };
     html! {
-        (ui::table([Column::new(labels::parts(&first.name)), Column::num("A"), Column::num("B")])
+        (ui::table([Column::new(labels::parts(first)), Column::num("A"), Column::num("B")])
             .compact()
             .caption(labels::title(first))
             .rows(together(layer, first, second).into_iter().map(|label| vec![

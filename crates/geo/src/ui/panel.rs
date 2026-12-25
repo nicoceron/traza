@@ -95,19 +95,19 @@ fn matches(scene: &Scene, named: Option<&str>, example: &str) -> Html {
                 @else { "Aparecen " (scene.matches.len()) " lugares" }
                 " para «" (scene.view.search) "»."
             }
-            ul aria-label={ "Lugares para «" (scene.view.search) "»" } {
-                @for found in scene.matches.iter().take(MATCHES) {
-                    li {
-                        a href=(scene.view.at(found.place).address()) data-swap=[swap(scene)] {
-                            (found.name)
+            div.stack.tight {
+                ul aria-label={ "Lugares para «" (scene.view.search) "»" } {
+                    @for found in scene.matches.iter().take(MATCHES) {
+                        li {
+                            a href=(scene.view.at(found.place).address()) data-swap=[swap(scene)] {
+                                (found.name)
+                            }
+                            span.muted { (found.detail) }
                         }
-                        span.muted { (found.detail) }
                     }
                 }
-            }
-            @if more {
-                p.muted.geo-note {
-                    "Hay más. Escribe otra palabra del nombre para encontrar el tuyo."
+                @if more {
+                    p.muted { "Hay más. Escribe otra palabra del nombre para encontrar el tuyo." }
                 }
             }
         }

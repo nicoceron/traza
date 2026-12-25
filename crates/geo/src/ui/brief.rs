@@ -179,10 +179,12 @@ fn again(chosen: &Chosen, layer: &'static layers::Layer, from: Option<Place>) ->
 fn all(title: &str, opened: &Opened) -> Html {
     let found = &opened.selection;
     let figures = html! {
-        div.cols {
-            @for distribution in figures::read(found) { (figures::listing(&distribution)) }
+        div.stack {
+            div.cols {
+                @for distribution in figures::read(found) { (figures::listing(&distribution)) }
+            }
+            (figures::statistics(found, true))
         }
-        (figures::statistics(found, true))
     };
     if found.count > 0 {
         ui::more(title, figures)
@@ -195,15 +197,17 @@ fn all(title: &str, opened: &Opened) -> Html {
 fn behind(opened: &Opened) -> Html {
     let (manifest, method) = (&opened.manifest, opened.selection.method.as_str());
     html! {
-        (sources::facts(manifest, Some(method)))
-        @if !opened.related.is_empty() {
-            p { "También se usaron estas capas." }
-            ul {
-                @for related in &opened.related {
-                    li {
-                        (words::plain(&related.title)) ", leída el "
-                        (time::moment(related.acquisition.retrieved_to)) ". Edición "
-                        code { (related.revision_id) }
+        div.stack.tight {
+            (sources::facts(manifest, Some(method)))
+            @if !opened.related.is_empty() {
+                p { "También se usaron estas capas." }
+                ul {
+                    @for related in &opened.related {
+                        li {
+                            (words::plain(&related.title)) ", leída el "
+                            (time::moment(related.acquisition.retrieved_to)) ". Edición "
+                            code { (related.revision_id) }
+                        }
                     }
                 }
             }

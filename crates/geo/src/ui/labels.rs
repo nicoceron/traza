@@ -43,9 +43,29 @@ pub fn title(distribution: &Distribution) -> String {
     known.into()
 }
 
+/// What is counted. The layers use the words of somebody who draws maps.
+pub fn unit<'a>(layer: Option<&Layer>, unit: &'a str) -> &'a str {
+    match unit {
+        "registros" => "bloques",
+        "polígonos" if layer.is_some_and(Layer::is_hazard) => "áreas",
+        "polígonos" => "manzanas",
+        "UPZ" => "zonas",
+        _ => unit,
+    }
+}
+
+/// What a distribution counts or measures, as the heading of its column.
+pub fn amounts(distribution: &Distribution) -> String {
+    match distribution.unit.as_deref() {
+        Some("ha") => "Área".into(),
+        Some(counted) => words::capital(unit(None, counted)),
+        None => "Valor".into(),
+    }
+}
+
 /// What the parts of a distribution are, as the heading of their column.
-pub fn parts(name: &str) -> &'static str {
-    match name {
+pub fn parts(distribution: &Distribution) -> &'static str {
+    match distribution.name.as_str() {
         "sex" => "Sexo",
         "age" => "Edad",
         "education" => "Nivel",
@@ -55,6 +75,8 @@ pub fn parts(name: &str) -> &'static str {
         "services" => "Servicio",
         "floors" => "Pisos",
         "basements" => "Sótanos",
+        "cantilever" => "En voladizo",
+        "improvement" => "En predio ajeno",
         "hour" => "Hora",
         "weekday" => "Día",
         "year" => "Año",
@@ -64,6 +86,11 @@ pub fn parts(name: &str) -> &'static str {
         "group" => "Grupo",
         "subgroup" => "Tipo",
         "area_by_value" => "Valor",
+        "area_by_category" => match distribution.label.as_str() {
+            "Área por uso predominante" => "Uso",
+            "Área por estrato" => "Estrato",
+            _ => "Nivel",
+        },
         name if name.starts_with("exposure_") => "Nivel",
         _ => "Parte",
     }
