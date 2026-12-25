@@ -21,6 +21,7 @@ use traza_web::{App, Routes};
 
 pub use hooks::Hooks;
 pub use lists::{Screened, Subject, screen};
+pub use ui::unread_all;
 
 /// Made-up tables with the columns of the real ones: public purchasing, the business registry and
 /// the Colombian lists. The international lists are read from their own formats in `lists`.

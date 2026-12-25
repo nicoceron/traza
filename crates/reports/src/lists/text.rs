@@ -6,15 +6,9 @@ use std::{fmt, ops::Deref};
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use unicode_normalization::{UnicodeNormalization, char::canonical_combining_class};
 
-pub const UNSAFE: &str = "PRIVATE_LIST_TEXT_UNSAFE";
+use crate::tabular::strict::hidden;
 
-/// Control, invisible and direction-changing characters.
-pub fn hidden(c: char) -> bool {
-    matches!(c,
-        '\0'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' | '\u{7f}'..='\u{9f}'
-        | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2069}'
-        | '\u{feff}' | '\u{fffd}')
-}
+pub const UNSAFE: &str = "PRIVATE_LIST_TEXT_UNSAFE";
 
 fn spaces(value: &str) -> String {
     value.split_whitespace().collect::<Vec<_>>().join(" ")

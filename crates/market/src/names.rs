@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use traza_kit::text::words;
+use traza_kit::text::{capital, words};
 
 /// Legal forms in the ways sources write them: canonical word, spellings and usual label.
 /// They only rank a search, because companies change form and sources abbreviate.
@@ -390,11 +390,24 @@ pub fn search_words(query: &str) -> Vec<String> {
 /// A name in capitals written as a person would: `SANTA MARTA` becomes `Santa Marta`. Names
 /// that already mix capitals stay as they are.
 pub fn title(text: &str) -> String {
+    capitals(text, |_| None)
+}
+
+/// The same for the name of a company, which keeps its legal form as people write it:
+/// `PAPELES DEL LLANO SAS` becomes `Papeles del Llano SAS`.
+pub fn company(text: &str) -> String {
+    capitals(text, label)
+}
+
+fn capitals(text: &str, known: impl Fn(&str) -> Option<&'static str>) -> String {
     if text.chars().any(char::is_lowercase) {
         return text.to_owned();
     }
     let word = |(index, word): (usize, &str)| {
         let lower = word.to_lowercase();
+        if let Some(known) = known(&lower).filter(|_| index > 0) {
+            return known.to_owned();
+        }
         if index > 0
             && matches!(
                 lower.as_str(),
@@ -406,8 +419,7 @@ pub fn title(text: &str) -> String {
         if lower.contains('.') {
             return word.to_owned();
         }
-        let mut chars = lower.chars();
-        chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
+        capital(&lower)
     };
     text.split_whitespace().enumerate().map(word).collect::<Vec<_>>().join(" ")
 }
@@ -423,11 +435,7 @@ pub fn sentence(text: &str) -> String {
         if let Some(label) = label(&lower) {
             return label.to_owned();
         }
-        let mut chars = lower.chars();
-        match chars.next() {
-            Some(first) if index == 0 => first.to_uppercase().chain(chars).collect(),
-            _ => lower,
-        }
+        if index == 0 { capital(&lower) } else { lower }
     };
     text.split_whitespace().enumerate().map(word).collect::<Vec<_>>().join(" ")
 }

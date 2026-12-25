@@ -324,8 +324,8 @@
   .first { padding: 1.5rem; background: var(--mist); border-left: 4px solid var(--boundary); }
 
   /* How sure we are: the line convention */
-  .line { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
-  p > .line { align-items: baseline; white-space: normal; }
+  .line { display: inline-flex; align-items: baseline; gap: .5rem; white-space: nowrap; }
+  :is(p, td, dd) > .line { white-space: normal; }
   .line svg { width: 1.75rem; height: .75rem; flex: none; overflow: visible; }
   .line svg path { fill: none; stroke: currentColor; stroke-width: 2.5; }
   .line[data-line="verified"] svg { color: var(--green); }
@@ -343,11 +343,8 @@
   .legend li { margin: 0; }
 
   /* Where something stands: map symbols for a settlement */
-  .mark { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
-  @media (max-width: 56rem) {
-    .table .mark { white-space: normal; align-items: start; }
-    .table .mark::before { margin-top: .28125rem; }
-  }
+  .mark { display: inline-flex; align-items: baseline; gap: .5rem; white-space: nowrap; }
+  @media (max-width: 56rem) { .table .mark { white-space: normal; } }
   .mark::before { content: ""; width: .75rem; height: .75rem; border-radius: 50%; border: 2px solid var(--ink-2); flex: none; }
   .mark[data-mark="half"]::before { background: linear-gradient(90deg, var(--ink-2) 50%, transparent 50%); }
   .mark[data-mark="full"]::before { background: var(--green); border-color: var(--green); }
@@ -364,6 +361,7 @@
   .note .row { margin-top: .375rem; }
   .note :is(ul, ol) + p { margin-top: .5rem; }
   .empty { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; justify-items: start; padding: 2.25rem 0; border-block: 1px solid var(--rule); }
+  .tabs + .empty { border-top: 0; padding-top: 0; }
   .empty p { color: var(--ink-2); }
   .empty .row { margin-top: .5rem; }
 

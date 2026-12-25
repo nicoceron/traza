@@ -154,23 +154,29 @@ fn evidence(found: &Match, now: At) -> Result<Evidence> {
 /// The next version of a case after comparing it with every list its policy names.
 ///
 /// `nit` is the number of the company, looked up for this and never kept. Nothing is saved
-/// here, so background work can add it to other changes.
+/// here.
 pub fn compose(tx: &Tx, work: &Revision, nit: Option<&str>) -> Result<Draft> {
     comparable(work)?;
+    let mut draft = Draft::from(work);
+    add(tx, work, &mut draft, nit)?;
+    Ok(draft)
+}
+
+/// The same on top of other changes, such as what the official lists just answered.
+pub fn add(tx: &Tx, work: &Revision, draft: &mut Draft, nit: Option<&str>) -> Result<()> {
     let rules = rules(work)?;
     let subject = subject(work, nit)?;
     let lists: Vec<_> = rules.iter().map(|rule| rule.source_id.clone()).collect();
     let found = matching::check(tx, &subject, Some(&lists))?;
-    let mut draft = Draft::from(work);
     let mut changed = false;
     for (rule, found) in rules.iter().zip(&found) {
         let item = evidence(found, tx.now())?;
         let old = work.evidence(&item.evidence_id);
         let same = old.is_some_and(|old| meaning(old) == meaning(&item));
         changed |= !same;
-        place(&mut draft, rule, found, &item, same)?;
+        place(draft, rule, found, &item, same)?;
         if let (Some(old), false) = (old, same) {
-            leave_task(&mut draft, found, old, &item)?;
+            leave_task(draft, found, old, &item)?;
             draft.reopened = Some("PRIVATE_LIST_EVIDENCE_CHANGED".into());
         }
         draft.keep(item);
@@ -178,7 +184,7 @@ pub fn compose(tx: &Tx, work: &Revision, nit: Option<&str>) -> Result<Draft> {
     if changed {
         draft.content.decision = Decision::default();
     }
-    Ok(draft)
+    Ok(())
 }
 
 /// Puts the answer in its check. What a person concluded stays only if the answer is the same.

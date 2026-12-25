@@ -6,7 +6,7 @@ mod choose;
 mod named;
 mod sold;
 
-use traza_kit::{Result, nit};
+use traza_kit::{Result, nit, text::capital};
 use traza_net::Evidence;
 use traza_source::capability;
 use traza_web::{
@@ -24,7 +24,7 @@ pub use named::status;
 
 use super::{
     address::{YEARS, coverage, since, topic},
-    parts::{EXTRA, MAIN, notice, on_pause, opening, sourced, step, unread, within},
+    parts::{EXTRA, MAIN, notice, on_pause, sourced, step, unread, within},
 };
 use crate::{
     buyers::search::{self, Search},
@@ -372,7 +372,7 @@ fn form(address: &Address, search: &Search, view: View, board: &Board) -> Html {
 
 fn contracts_filter(address: &Address, search: &Search) -> Html {
     let years = [1, 2, YEARS, 5].map(|years| {
-        let label = opening(&since(&Search { years, ..Search::default() }));
+        let label = capital(&since(&Search { years, ..Search::default() }));
         Choice::new(years.to_string(), label)
     });
     html! {

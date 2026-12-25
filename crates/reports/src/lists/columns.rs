@@ -6,9 +6,11 @@ use traza_kit::{Error, Result};
 use super::{
     intake::ImportOptions,
     model::{Field, MAX_CELL, MAX_COLUMNS, MAX_FILE, MAX_ROWS},
-    text::hidden,
 };
-use crate::tabular::{Table, delimited, key};
+use crate::tabular::{
+    Table, key,
+    strict::{self, Bounds, Flaw, Parsed},
+};
 
 /// Names of columns that say what they hold.
 const HEADERS: [(Field, &[&str]); 7] = [
@@ -163,61 +165,29 @@ fn too_large(message: &'static str) -> Error {
     Error::invalid("PRIVATE_LIST_IMPORT_TOO_LARGE", message)
 }
 
-/// The names of the columns and the rows with something written, by their number.
-pub type Parsed = (Vec<String>, Vec<(usize, Vec<String>)>);
-
-/// Reads delimited text without guessing: anything odd refuses the whole file.
+/// Reads what a program or the form of a person sent. Anything odd refuses the whole file.
 pub fn parse(options: &ImportOptions) -> Result<Parsed> {
-    let text = options.csv_text.strip_prefix('\u{feff}').unwrap_or(&options.csv_text);
-    if options.csv_text.len() > MAX_FILE {
-        return Err(too_large(
+    let bounds = Bounds { bytes: MAX_FILE, rows: MAX_ROWS, columns: MAX_COLUMNS, cell: MAX_CELL };
+    let ImportOptions { csv_text, delimiter, has_header, .. } = options;
+    strict::read(csv_text, *delimiter, *has_header, &bounds).map_err(|flaw| match flaw {
+        Flaw::TooHeavy => too_large(
             "El archivo trae más texto del que cabe en una importación. Deja solo las columnas que necesitas o divídelo en varios.",
-        ));
-    }
-    if let Some(at) = text.find(hidden) {
-        let line = text[..at].matches('\n').count() + 1;
-        return Err(Error::invalid(
+        ),
+        Flaw::TooManyRows => too_large("El archivo tiene más de 5.000 filas. Divídelo en varios."),
+        Flaw::Hidden { line } => Error::invalid(
             "PRIVATE_LIST_ENCODING_INVALID",
             format!("La línea {line} tiene caracteres que no se pueden leer. Guarda el archivo como UTF-8."),
         )
-        .with("line", line));
-    }
-    let records = delimited::records(text, options.delimiter.char(), true).map_err(|_| {
-        Error::invalid(
+        .with("line", line),
+        Flaw::Quotes => Error::invalid(
             "PRIVATE_LIST_CSV_INVALID",
             "El archivo tiene comillas sin cerrar o mal puestas.",
+        ),
+        Flaw::Shape { row } => Error::invalid(
+            "PRIVATE_LIST_IMPORT_SHAPE_INVALID",
+            format!("La fila {row} tiene más de 20 columnas o una celda de más de 1.000 caracteres."),
         )
-    })?;
-    let mut rows = Vec::new();
-    for (at, cells) in records.into_iter().enumerate() {
-        if cells.iter().all(|cell| cell.trim().is_empty()) {
-            continue;
-        }
-        let row = at + 1;
-        if cells.len() > MAX_COLUMNS || cells.iter().any(|c| c.chars().count() > MAX_CELL) {
-            return Err(Error::invalid(
-                "PRIVATE_LIST_IMPORT_SHAPE_INVALID",
-                format!(
-                    "La fila {row} tiene más de 20 columnas o una celda de más de 1.000 caracteres."
-                ),
-            )
-            .with("row", row));
-        }
-        rows.push((row, cells));
-        if rows.len() > MAX_ROWS + usize::from(options.has_header) {
-            return Err(too_large("El archivo tiene más de 5.000 filas. Divídelo en varios."));
-        }
-    }
-    let Some((_, first)) = rows.first() else {
-        return Err(Error::invalid("PRIVATE_LIST_IMPORT_EMPTY", "El archivo no tiene filas."));
-    };
-    let headers = if options.has_header {
-        let tidy = |cell: &String| cell.split_whitespace().collect::<Vec<_>>().join(" ");
-        let headers = first.iter().map(|cell| tidy(cell).chars().take(120).collect()).collect();
-        rows.remove(0);
-        headers
-    } else {
-        (1..=first.len()).map(|at| format!("Columna {at}")).collect()
-    };
-    Ok((headers, rows))
+        .with("row", row),
+        Flaw::Empty => Error::invalid("PRIVATE_LIST_IMPORT_EMPTY", "El archivo no tiene filas."),
+    })
 }

@@ -165,7 +165,7 @@ pub(crate) fn heading(shown: usize, more: bool, one: &str, many: &str) -> Html {
 pub(crate) fn people(people: &[Person], keep: impl Fn(&Person) -> bool) -> Vec<Choice> {
     people
         .iter()
-        .filter(|person| person.principal_type != "internal_service" && keep(person))
+        .filter(|person| person.human() && keep(person))
         .map(|person| Choice::new(&person.principal_id, &person.name))
         .collect()
 }

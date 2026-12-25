@@ -92,8 +92,8 @@ fn approvers(sheet: &Sheet, involved: &BTreeSet<String>, reach: Reach) -> Html {
     let able: Vec<_> = sheet
         .people
         .iter()
-        .filter(|person| person.principal_type != "internal_service")
-        .filter(|person| person.can("case:review") && !involved.contains(&person.principal_id))
+        .filter(|person| person.human() && person.can("case:review"))
+        .filter(|person| !involved.contains(&person.principal_id))
         .map(|person| person.name.as_str())
         .collect();
     html! {

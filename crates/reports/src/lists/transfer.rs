@@ -12,11 +12,10 @@ use super::{
         Changed, DigitOrigin, Entry, EntryContent, EntryNit, ExportFile, ImportReceipt, Reason,
         Source, Version,
     },
-    reading::FORMULA,
     store::{self, card, damaged, int, scope, version},
     writing::{EntryChange, MANAGE, commit, finish},
 };
-use crate::tabular::workbook;
+use crate::tabular::{strict, workbook};
 
 /// What importing would do. Nothing is written and the file is not kept.
 pub fn plan(tx: &Tx, id: &str, options: &ImportOptions) -> Result<Plan> {
@@ -193,20 +192,7 @@ fn cells(content: &EntryContent) -> [String; 8] {
 const EXPORT_HEADERS: [&str; 8] =
     ["nit", "dv_calculado", "nombre", "alias", "categoria", "nota", "referencia", "vigente_hasta"];
 
-/// Every cell goes between quotes, and one that a spreadsheet would run as a formula gets a
-/// leading apostrophe that turns it into text.
 fn to_csv(entries: &[Entry]) -> (String, i64) {
-    let mut out = String::new();
-    let mut neutralized = 0;
     let contents = entries.iter().filter_map(|entry| entry.content.as_ref());
-    for row in [EXPORT_HEADERS.map(str::to_owned)].into_iter().chain(contents.map(cells)) {
-        for (at, cell) in row.iter().enumerate() {
-            let guard = if cell.starts_with(FORMULA) { "'" } else { "" };
-            neutralized += i64::from(!guard.is_empty());
-            let comma = if at > 0 { "," } else { "" };
-            out.push_str(&format!("{comma}\"{guard}{}\"", cell.replace('"', "\"\"")));
-        }
-        out.push_str("\r\n");
-    }
-    (out, neutralized)
+    strict::csv([EXPORT_HEADERS.map(str::to_owned)].into_iter().chain(contents.map(cells)))
 }

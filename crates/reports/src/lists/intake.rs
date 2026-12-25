@@ -11,13 +11,14 @@ use traza_kit::{Check, Digest, Error, Identifier, List, Result, Rule, digest, ru
 use super::{
     columns::{parse, propose},
     model::{
-        Category, Delimiter, Entry, EntryContent, EntryNit, EntryStatus, Field, MAX_COLUMNS,
-        MAX_ENTRIES, MAX_FILE, Mode, PrivateList, Reason, SkippedRow,
+        Category, Entry, EntryContent, EntryNit, EntryStatus, Field, MAX_COLUMNS, MAX_ENTRIES,
+        MAX_FILE, Mode, PrivateList, Reason, SkippedRow,
     },
     reading::{self, Cells},
     store::int,
     text::normalized,
 };
+use crate::tabular::strict::Delimiter;
 
 /// Rows with something to say that a preview shows.
 const MAX_PROBLEMS: usize = 200;

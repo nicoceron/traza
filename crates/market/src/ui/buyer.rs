@@ -4,7 +4,11 @@ use std::collections::BTreeMap;
 
 use rust_decimal::{Decimal, prelude::ToPrimitive};
 use traza_cases::buyer::{Observation, Phase};
-use traza_kit::{Result, fmt, nit, text::excerpt, time};
+use traza_kit::{
+    Result, fmt, nit,
+    text::{capital, excerpt},
+    time,
+};
 use traza_net::Evidence;
 use traza_web::{
     Caller, Html, Out, Page, Path, Query, Routes, Shared, html,
@@ -15,8 +19,8 @@ use super::{
     address::{Address, Stage, since, topic},
     announced::{closing, open_now, source_link, starting},
     parts::{
-        EXTRA, MAIN, amount, inside, notice, opening, page_of, seller, sourced, step, unread,
-        unread_part, within,
+        EXTRA, MAIN, amount, inside, notice, page_of, seller, sourced, step, unread, unread_part,
+        within,
     },
     save,
 };
@@ -99,7 +103,7 @@ async fn page(
     if saves {
         page = page.actions(ui::main_btn("#guardar", "Guardar como oportunidad"));
     }
-    let title = format!("{} para {name}", opening(&topic(&search)));
+    let title = format!("{} para {name}", capital(&topic(&search)));
     let body = html! {
         (figures(contracts, &rhythm, &search))
         @if !contracts.complete() { (cut(contracts)) }
@@ -152,7 +156,7 @@ fn figures(contracts: &Contracts, rhythm: &Rhythm, search: &Search) -> Html {
         rows.push((time::date(day), "último contrato".into()));
     }
     if let Some(next) = rhythm.next.filter(|_| !search.is_empty()) {
-        rows.push((opening(&next.short()), "siguiente compra, según su ritmo".into()));
+        rows.push((capital(&next.short()), "siguiente compra, según su ritmo".into()));
     }
     ui::figures(rows)
 }
@@ -241,7 +245,7 @@ fn row(contract: &Contract, pick: Option<bool>) -> Vec<Cell> {
         }),
         cell(html! {
             @if let Some(day) = contract.signed { (time::date(day)) }
-            @if let Some(status) = &contract.status { small { (opening(status)) } }
+            @if let Some(status) = &contract.status { small { (capital(status)) } }
         }),
         cell(seller(&contract.supplier)),
         num(amount(contract.value)),

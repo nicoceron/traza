@@ -6,26 +6,30 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+base64.workspace = true
 chrono.workspace = true
+csv.workspace = true
 futures.workspace = true
+hmac.workspace = true
 http.workspace = true
 maud.workspace = true
+rand.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+traza-access.workspace = true
 traza-cases.workspace = true
 traza-db.workspace = true
 traza-kit.workspace = true
 traza-market.workspace = true
 traza-net.workspace = true
+traza-reports.workspace = true
 traza-source.workspace = true
 traza-web.workspace = true
 url.workspace = true
-
-[dev-dependencies]
-traza-access.workspace = true
 
 [lints]
 workspace = true

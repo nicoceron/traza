@@ -97,7 +97,7 @@ fn national() -> [Binding; 7] {
                 "watches.execute",
             ],
             evidence_kinds: &[EvidenceKind::Screening],
-            surfaces: &["Verificar", "Casos", "Trabajo recurrente", "Informes de casos"],
+            surfaces: &["Verificar", "Casos", "Seguimiento", "Informes de casos"],
             watches_depend: true,
         },
         Binding {

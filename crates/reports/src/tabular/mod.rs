@@ -5,6 +5,7 @@
 
 mod book;
 pub(crate) mod delimited;
+pub mod strict;
 mod workbook;
 
 use traza_kit::{Error, Result, text::fold};

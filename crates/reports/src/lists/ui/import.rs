@@ -14,10 +14,10 @@ use super::{Frame, back, import_page::review};
 use crate::{
     lists::{
         intake::{ImportCommit, ImportOptions, suggested},
-        model::{Category, Delimiter, Field, MAX_COLUMNS, Mode, Reason},
+        model::{Category, Field, MAX_COLUMNS, Mode, Reason},
         prepare, transfer,
     },
-    tabular,
+    tabular::{self, strict::Delimiter},
 };
 
 /// Spreadsheets that are read at the same time. The rest wait their turn.

@@ -301,6 +301,20 @@ pub fn unsuccessful(tx: &Tx, before: Option<&[String; 3]>, limit: usize) -> Resu
     rows.iter().map(open).collect()
 }
 
+/// Attempts whose unit starts with `prefix`, such as every reading of one watch, newest first.
+/// Callers decide who may see them.
+pub fn under(tx: &Tx, prefix: &str, limit: usize) -> Result<Vec<Attempt>> {
+    let rows = tx.all(
+        &format!(
+            "{ROW} AND a.logical_key BETWEEN ?2 AND ?2 || char(1114111)
+             ORDER BY a.occurred_key DESC, a.attempt_id DESC LIMIT ?3"
+        ),
+        (tx.tenant()?, prefix, limit as i64),
+        stored,
+    )?;
+    rows.iter().map(open).collect()
+}
+
 /// The last attempt that did not finish well under a reference. Callers decide who may see it.
 pub fn traced(tx: &Tx, trace: &str) -> Result<Option<Attempt>> {
     let row = tx.one(

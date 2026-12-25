@@ -11,6 +11,8 @@ use traza_kit::{Error, Result};
 pub const DATABASE: &str = "app.sqlite";
 /// Key mixed into every stored credential.
 pub const PEPPER: &str = "pepper";
+/// Key that seals the secrets Traza has to read again.
+pub const VAULT: &str = traza_db::Vault::FILE;
 /// Downloaded tables.
 pub const LAKE: &str = "lake";
 /// What public sources answered.

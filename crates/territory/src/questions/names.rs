@@ -1,6 +1,6 @@
 //! Names of questions, answers, people and places of the annexes in the words of a person.
 
-use traza_kit::text::fold;
+use traza_kit::text::{capital, fold};
 
 use crate::{estimates::Estimate, measures::sentence};
 
@@ -274,16 +274,6 @@ fn plain(text: &str) -> String {
     }
     let text = out.trim();
     if text.chars().any(char::is_lowercase) { capital(text) } else { sentence(text) }
-}
-
-fn capital(text: &str) -> String {
-    let mut letters = text.chars();
-    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
-}
-
-pub fn lower(text: &str) -> String {
-    let mut letters = text.chars();
-    letters.next().map(|first| first.to_lowercase().chain(letters).collect()).unwrap_or_default()
 }
 
 /// Whether an answer only says yes, such as `Sí` or `Sí leyó`.

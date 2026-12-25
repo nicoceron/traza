@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use traza_kit::{Error, Result, nit};
+use traza_kit::{Error, Result, nit, text::capital};
 
 use super::entry::{Entry, Trust, Who};
 
@@ -141,7 +141,7 @@ pub fn programmes(codes: &str) -> String {
         Some(about) => format!("{about} ({code})"),
         None => format!("programa {code}"),
     });
-    crate::ui::opening(&named.collect::<Vec<_>>().join(" y "))
+    capital(&named.collect::<Vec<_>>().join(" y "))
 }
 
 /// What the programmes that matter most from Colombia are about.

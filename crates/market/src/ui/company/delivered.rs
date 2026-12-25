@@ -3,7 +3,11 @@
 use std::collections::BTreeMap;
 
 use rust_decimal::{Decimal, prelude::ToPrimitive};
-use traza_kit::{Result, fmt, text::excerpt, time};
+use traza_kit::{
+    Result, fmt,
+    text::{capital, excerpt},
+    time,
+};
 use traza_web::{
     Html, Req, Shared, html,
     ui::{self, Cell, Column, Tone, cell, chart::Chart, num},
@@ -20,7 +24,7 @@ use crate::{
     places,
     ui::{
         announced::source_link,
-        parts::{EXTRA, amount, inside, opening, page_of, step, within},
+        parts::{EXTRA, amount, inside, page_of, step, within},
     },
 };
 
@@ -185,7 +189,7 @@ fn row(contract: &Contract, changes: Option<&Vec<Change>>) -> Vec<Cell> {
         cell(entity(contract)),
         cell(html! {
             @if let Some(day) = contract.signed { (time::date(day)) }
-            @if let Some(status) = &contract.status { small { (opening(status)) } }
+            @if let Some(status) = &contract.status { small { (capital(status)) } }
         }),
         num(amount(contract.value)),
     ]

@@ -1,12 +1,12 @@
 //! What an official list said, on a page and in the evidence of a case.
 
-use traza_kit::{fmt, time};
+use traza_kit::{fmt, text::capital, time};
 use traza_web::{
     Html, html,
     ui::{self, Line},
 };
 
-use super::parts::{opening, outside};
+use super::parts::outside;
 use crate::lists::{List, Record, State, day, gap, ofac, spanish};
 
 /// The answer of a list, always in words.
@@ -59,7 +59,7 @@ fn reason(list: &List, record: &Record) -> Option<String> {
     let text = match list.id {
         "OFAC_SDN" => ofac::programmes(reason),
         "UN_SECURITY_COUNCIL" => format!("Régimen de sanciones {reason}"),
-        _ => opening(reason),
+        _ => capital(reason),
     };
     Some(format!("{}.", text.trim_end_matches('.')))
 }

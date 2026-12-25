@@ -93,6 +93,10 @@ pub trait Gate: Send + Sync {
     fn identify(&self, app: &App, request: &Parts, trace: &str) -> Result<Option<Viewer>>;
     /// Refuses a change when the workspace is not allowed to make it.
     fn admits(&self, app: &App, viewer: &Viewer, path: &str) -> Result<()>;
+    /// Whether Traza goes on working by itself for a workspace.
+    fn works(&self, _app: &App, _tenant: &str) -> bool {
+        true
+    }
 }
 
 /// Something the search box can open.
@@ -239,6 +243,11 @@ impl App {
 
     pub(crate) fn admits(&self, viewer: &Viewer, path: &str) -> Result<()> {
         self.gate.as_ref().map_or(Ok(()), |gate| gate.admits(self, viewer, path))
+    }
+
+    /// Whether repeated work goes on for a workspace. It stops for one that does not pay.
+    pub fn works(&self, tenant: &str) -> bool {
+        self.gate.as_ref().is_none_or(|gate| gate.works(self, tenant))
     }
 }
 

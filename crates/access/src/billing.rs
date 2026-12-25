@@ -123,11 +123,11 @@ pub(crate) fn account(tx: &Tx, tenant: &str) -> Result<Option<Account>> {
     )
 }
 
-/// Changes that never wait for a payment: paying, leaving, and taking access away from people
-/// and keys. A report shared by someone else and the files they ask for belong to another
-/// workspace, which answers for its own subscription.
+/// Changes that never wait for a payment: paying, leaving, asking for help, and taking access
+/// away from people and keys. A report shared by someone else and the files they ask for belong
+/// to another workspace, which answers for its own subscription.
 fn free(path: &str) -> bool {
-    const START: [&str; 14] = [
+    const START: [&str; 17] = [
         "/entrar",
         "/salir",
         "/empezar",
@@ -136,11 +136,14 @@ fn free(path: &str) -> bool {
         "/team/espacios",
         "/shared",
         "/submit",
+        "/sugerencias",
+        "/support",
         "/v1/auth/",
         "/v1/billing/",
         "/v1/identity/members/",
         "/v1/shared/",
         "/v1/submissions/",
+        "/v1/support/",
         "/api/polar/",
     ];
     const TAKE_AWAY: [(&str, &str); 4] = [
@@ -168,11 +171,9 @@ impl Billing {
         &self.0.cfg
     }
 
-    /// The identifier that Polar uses for the workspace of a viewer, if it pays.
-    fn external(app: &App, viewer: &Viewer) -> Result<Option<String>> {
-        let Some(tenant) = viewer.tenant.as_deref().filter(|tenant| *tenant != TENANT) else {
-            return Ok(None);
-        };
+    /// The identifier that Polar uses for a workspace, if it pays.
+    fn external(app: &App, tenant: Option<&str>) -> Result<Option<String>> {
+        let Some(tenant) = tenant.filter(|tenant| *tenant != TENANT) else { return Ok(None) };
         let account = app.db.read(&Actor::public("billing"), |tx| account(tx, tenant))?;
         Ok(account.map(|account| account.external))
     }
@@ -180,13 +181,35 @@ impl Billing {
     /// Whether the pages should warn that nothing can be saved. It answers with what is already
     /// known and asks Polar behind the request, so reading never waits for a payment service.
     pub(crate) fn suspended(app: &App, viewer: &Viewer) -> bool {
-        let Ok(Some(external)) = Self::external(app, viewer) else { return false };
+        let Ok(Some(external)) = Self::external(app, viewer.tenant.as_deref()) else {
+            return false;
+        };
         let Some(billing) = app.find::<Self>() else { return true };
-        let known = billing.0.memory.lock().known.get(&external).cloned();
+        billing.known(external).is_some_and(|known| !known.standing.access)
+    }
+
+    /// Whether Traza goes on working by itself for a workspace. The first time it answers no,
+    /// because it still has to ask Polar.
+    pub(crate) fn works(app: &App, tenant: &str) -> bool {
+        let external = match Self::external(app, Some(tenant)) {
+            Ok(None) => return true,
+            Ok(Some(external)) => external,
+            Err(_) => return false,
+        };
+        let known = app.find::<Self>().and_then(|billing| billing.known(external));
+        known.is_some_and(|known| {
+            known.standing.access && known.standing.period_end.is_some_and(|end| end > At::now())
+        })
+    }
+
+    /// What is already known of a workspace. It asks Polar again behind the request when that
+    /// is old.
+    fn known(&self, external: String) -> Option<Known> {
+        let known = self.0.memory.lock().known.get(&external).cloned();
         if known.as_ref().is_none_or(|known| known.until <= Instant::now()) {
-            billing.ask_behind(external);
+            self.ask_behind(external);
         }
-        known.is_some_and(|known| !known.standing.access)
+        known
     }
 
     fn ask_behind(&self, external: String) {
@@ -209,7 +232,7 @@ impl Billing {
         if free(path) {
             return Ok(());
         }
-        let Some(external) = Self::external(app, viewer)? else { return Ok(()) };
+        let Some(external) = Self::external(app, viewer.tenant.as_deref())? else { return Ok(()) };
         let billing = app.find::<Self>().ok_or_else(required)?;
         let answer = tokio::task::block_in_place(|| {
             tokio::runtime::Handle::current().block_on(billing.standing(&external, false))

@@ -35,9 +35,8 @@ async fn nation(caller: Caller) -> Out<Page> {
         return Ok(page.body(why));
     }
     let surveys = surveys_open(&caller);
-    Ok(page
-        .origins(origins(&[WORK, PRICES_NOW, PRICES, PRICES_BY_DIVISION, WHOLESALE]))
-        .body(html! {
+    Ok(page.origins(origins(&[WORK, PRICES_NOW, PRICES, PRICES_BY_DIVISION, WHOLESALE])).body(
+        html! {
             section { h2 { "Lo esencial" } (facts::table("Lo esencial", facts::national(surveys))) }
             section {
                 h2 { "Trabajo y precios" }
@@ -46,7 +45,8 @@ async fn nation(caller: Caller) -> Out<Page> {
             section { h2 { "Qué sube y qué baja en la canasta" } (divisions()) }
             @if surveys { section { h2 { "En qué gastan los hogares" } (spending()) } }
             section { h2 { "Alimentos en las plazas mayoristas" } (wholesale()) }
-        }))
+        },
+    ))
 }
 
 /// The last rows of a national table and the names of their periods.

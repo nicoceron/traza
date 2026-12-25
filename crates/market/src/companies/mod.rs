@@ -8,6 +8,7 @@ mod described;
 pub mod directory;
 pub mod known;
 mod largest;
+mod named;
 pub mod partners;
 pub mod procurement;
 pub mod published;
@@ -22,5 +23,6 @@ pub use described::{Described, Many, describe, describe_many, name_of, place_of,
 pub use directory::{Company, Directory};
 pub use known::{find, look};
 pub use largest::largest;
+pub use named::{Named, NamedMany, named_many};
 pub use refresh::refresh;
 pub use search::{Answer, Asked, Match, search};

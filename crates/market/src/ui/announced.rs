@@ -2,7 +2,11 @@
 //! months. The ones a person picks become an opportunity.
 
 use chrono::NaiveDate;
-use traza_kit::{fmt, text::excerpt, time};
+use traza_kit::{
+    fmt,
+    text::{capital, excerpt},
+    time,
+};
 use traza_web::{
     Html, html,
     ui::{self, Cell, Column, Mark, Tone, cell, num},
@@ -11,7 +15,7 @@ use traza_web::{
 use super::{
     address::{Address, Stage, topic},
     buyers::Board,
-    parts::{amount, notice, opening, outside, page_of, step, unread},
+    parts::{amount, notice, outside, page_of, step, unread},
     save,
 };
 use crate::buyers::{
@@ -94,7 +98,7 @@ fn page(
         }
         (ui::table(columns).caption(caption).rows(rows(shown)))
         (ui::pager_for(page, pages))
-        (save::form(address, stage, None, &opening(&topic(search))))
+        (save::form(address, stage, None, &capital(&topic(search))))
     }
 }
 
@@ -151,7 +155,7 @@ fn remaining(day: NaiveDate, today: NaiveDate) -> String {
 pub fn starting(item: &Announcement) -> Html {
     html! {
         @match item.month {
-            Some(month) => (opening(&month.long())),
+            Some(month) => (capital(&month.long())),
             None => span.muted { "Sin fecha" },
         }
     }

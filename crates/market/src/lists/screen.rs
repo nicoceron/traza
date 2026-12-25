@@ -166,6 +166,8 @@ pub struct Answer {
     pub read_at: Option<At>,
     /// How the subject was compared, in one sentence.
     pub compared: &'static str,
+    /// The same as a stable word.
+    pub means: &'static str,
     pub hits: Vec<Hit>,
     /// Alike and not the same. They are never findings.
     pub similar: Vec<Hit>,
@@ -246,7 +248,7 @@ async fn answer(
     subject: &Subject,
     accounts: Option<&[Account]>,
 ) -> Answer {
-    let mut answer = Answer::new(list, explain::compared(list, subject, accounts.is_some()));
+    let mut answer = Answer::new(list, subject, accounts.is_some());
     let read = if list.only_people() {
         person(app, subject, &mut answer).await
     } else {
@@ -266,14 +268,15 @@ impl Trouble {
 }
 
 impl Answer {
-    fn new(list: &'static List, compared: &'static str) -> Self {
+    fn new(list: &'static List, subject: &Subject, accounts: bool) -> Self {
         Self {
             list,
             state: State::Unread,
             records: 0,
             published: None,
             read_at: None,
-            compared,
+            compared: explain::compared(list, subject, accounts),
+            means: explain::means(list, subject, accounts),
             hits: Vec::new(),
             similar: Vec::new(),
             cut: false,

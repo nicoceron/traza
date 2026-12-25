@@ -21,6 +21,11 @@ impl Person {
     pub fn can(&self, permission: &str) -> bool {
         self.permissions.iter().any(|held| held == "*" || held == permission)
     }
+
+    /// Someone who can answer for work, unlike the keys of other programs.
+    pub fn human(&self) -> bool {
+        self.principal_type == "user"
+    }
 }
 
 /// Names of everyone who ever acted in a workspace, by principal.

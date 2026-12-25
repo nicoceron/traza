@@ -72,7 +72,7 @@ fn settings(title: impl Into<String>) -> Page {
 }
 
 /// A secret that is on screen only this time, ready to be copied.
-fn once(label: &str, value: &str, button: &str) -> Html {
+pub fn once(label: &str, value: &str, button: &str) -> Html {
     html! {
         div.stack.tight.narrow {
             label.field {

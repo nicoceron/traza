@@ -267,6 +267,7 @@ impl Answer {
                     _ => "reused",
                 },
                 "checked_at": At::now(),
+                "normalization_version": format!("company-lists/1:{}", self.means),
                 "compared": self.compared,
                 "records": self.records,
                 "list_version": (!self.parts.is_empty()).then(|| version(&self.parts)),
@@ -284,7 +285,8 @@ impl Answer {
         let complete = matches!(status, "matched" | "no_name_candidate") && !self.cut;
         // What counts is when the list was read, not when somebody looked at the copy.
         let read = self.read_at.unwrap_or_else(At::now);
-        Evidence::new(EvidenceKind::Screening, self.list.id, &revision, &payload, complete, read)
+        let identity = format!("{subject}:{}", self.list.id);
+        Evidence::new(EvidenceKind::Screening, &identity, &revision, &payload, complete, read)
             .map(Some)
     }
 }

@@ -10,6 +10,7 @@ mod once;
 mod people;
 mod secret;
 mod tx;
+mod vault;
 
 use std::{path::Path, sync::Arc, time::Duration};
 
@@ -24,6 +25,7 @@ pub use people::{Names, Person};
 pub use rusqlite::{self, Row, named_params, params, params_from_iter};
 pub use secret::{Pepper, write_private};
 pub use tx::Tx;
+pub use vault::Vault;
 
 include!(concat!(env!("OUT_DIR"), "/migrations.rs"));
 

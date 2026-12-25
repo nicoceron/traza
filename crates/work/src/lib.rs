@@ -1,11 +1,43 @@
-//! Portfolios, batches, watches, changes and webhooks.
+//! Work that repeats: reviewing many counterparties at once, watching them, and telling people
+//! and other systems when something about one of them changes.
+
+mod api;
+mod batch;
+mod change;
+mod compare;
+mod hooks;
+mod lease;
+mod portfolio;
+mod refresh;
+mod said;
+mod store;
+mod ui;
+mod unfinished;
+mod watch;
+mod webhook;
+
+use std::time::Duration;
 
 use traza_web::{App, Routes};
 
+use batch::unattended::{self, Drivers};
+use watch::schedule;
+use webhook::address::Courier;
+
+pub use hooks::Hooks;
+pub use ui::pending;
+
 pub fn routes() -> Routes {
-    Routes::new()
+    api::routes().merge(ui::routes())
 }
 
+/// Stops the program when the operator's file of addresses cannot be read, instead of sending
+/// messages to fewer places than they think.
 pub fn install(app: App) -> App {
-    app
+    let courier = Courier::new(&app.cfg).unwrap_or_else(|error| panic!("{error}"));
+    app.with(courier)
+        .with(Drivers::default())
+        .job("watches", Duration::from_secs(30), schedule::run)
+        .job("batches", Duration::from_secs(20), unattended::run)
+        .job("webhooks", Duration::from_secs(10), webhook::send::run)
 }

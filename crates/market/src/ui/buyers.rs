@@ -1,6 +1,6 @@
 //! The buyers of what a person sells, in the order that helps to plan a sale.
 
-use traza_kit::{Error, Result, fmt, time};
+use traza_kit::{Error, Result, fmt, text::capital, time};
 use traza_net::Evidence;
 use traza_source::capability;
 use traza_web::{
@@ -13,8 +13,8 @@ use super::{
     address::{Address, Stage, YEARS, coverage, place, since, topic},
     announced,
     parts::{
-        EXTRA, MAIN, narrower, notice, on_pause, opening, page_of, seller, sorting, sourced, step,
-        unread, within, worth,
+        EXTRA, MAIN, narrower, notice, on_pause, page_of, seller, sorting, sourced, step, unread,
+        within, worth,
     },
 };
 use crate::{
@@ -155,7 +155,7 @@ fn form(address: &Address, search: &Search) -> Html {
         classes.insert(0, Choice::new(class.digits(), class.name()));
     }
     let years = [1, 2, YEARS, 5].map(|years| {
-        let label = opening(&since(&Search { years, ..Search::default() }));
+        let label = capital(&since(&Search { years, ..Search::default() }));
         Choice::new(years.to_string(), label)
     });
     html! {
@@ -310,7 +310,7 @@ pub fn expected(rhythm: &Rhythm) -> Html {
     html! {
         @match rhythm.due {
             Due::Ahead if rhythm.firm => {
-                (ui::mark(if near(rhythm) { Mark::Due } else { Mark::Open }, &opening(&month)))
+                (ui::mark(if near(rhythm) { Mark::Due } else { Mark::Open }, &capital(&month)))
             }
             Due::Ahead => (ui::mark(Mark::Open, &format!("Quizá en {month}"))),
             Due::Late => (ui::mark(Mark::Due, &format!("Se esperaba en {month}"))),

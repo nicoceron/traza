@@ -90,11 +90,11 @@ impl Cases {
                 continue;
             }
             let old = prior.evidence(&item.evidence_id);
+            // A new edition of a list that says the same keeps what a person concluded.
             let same = old.is_some_and(|old| {
-                old.source_revision == item.source_revision
-                    && answer(old).is_ok_and(|(_, was, kept)| {
-                        was == status && kept["candidates"] == check["candidates"]
-                    })
+                answer(old).is_ok_and(|(_, was, kept)| {
+                    was == status && kept["candidates"] == check["candidates"]
+                })
             });
             changed |= !same;
             let before = draft.content.find_check(&id).cloned();

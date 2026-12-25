@@ -13,10 +13,7 @@ use super::{
     },
     text::{UNSAFE, normalized},
 };
-use crate::tabular::key;
-
-/// Leading characters that make a spreadsheet run a cell as a formula.
-pub const FORMULA: [char; 7] = ['=', '+', '-', '@', '\t', '\r', '\n'];
+use crate::tabular::{key, strict::FORMULA};
 
 /// What was read from one row.
 #[derive(Default)]

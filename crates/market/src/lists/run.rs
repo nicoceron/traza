@@ -1,7 +1,7 @@
 //! One check of a case against the lists, from the moment it is admitted until its answers are
 //! kept in the case. Repeating the same request never asks or charges twice.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chrono::TimeDelta;
 use serde_json::{Value, json};
@@ -29,6 +29,8 @@ use crate::companies::known;
 const PATIENCE: Duration = Duration::from_secs(40);
 /// How long a check may take before anybody can close it.
 const LEASE: TimeDelta = TimeDelta::minutes(5);
+/// How long a repeated request waits for the check that the first one began.
+const COMPANY: Duration = Duration::from_secs(20);
 
 /// Which lists a check asks when the case has no policy that says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,7 +57,8 @@ fn subject(work: &Revision) -> Result<&Evidence> {
     }
 }
 
-/// The lists a case has to be checked against. A policy decides when the case has one.
+/// The lists a case has to be checked against. A policy decides when the case has one, and it may
+/// leave every check to people or to private lists.
 fn lists_for(work: &Revision, reach: Reach) -> Result<Vec<&'static List>> {
     let Some(policy) = traza_cases::policy::pinned(&work.evidence)? else {
         let published = |list: &&List| traza_cases::screening::LISTS.contains(&list.id);
@@ -70,17 +73,9 @@ fn lists_for(work: &Revision, reach: Reach) -> Result<Vec<&'static List>> {
     let checks = policy.content.checks.iter().filter(|check| {
         check.collection == Collection::Reader && check.requirement != Requirement::NotApplicable
     });
-    let asked: Vec<&str> = checks.map(|check| check.source_id.as_str()).collect();
-    if asked.is_empty() {
-        return Err(Error::invalid(
-            "WORK_POLICY_NO_AUTOMATIC_CHECKS",
-            "La política de este caso no pide ninguna lista que Traza consulte por su cuenta.",
-        ));
-    }
-    asked
-        .iter()
-        .map(|id| {
-            list(id).ok_or_else(|| {
+    checks
+        .map(|check| {
+            list(&check.source_id).ok_or_else(|| {
                 Error::invalid(
                     "WORK_POLICY_SOURCE_SCOPE_INVALID",
                     "La política de este caso pide una lista que Traza no consulta.",
@@ -88,6 +83,12 @@ fn lists_for(work: &Revision, reach: Reach) -> Result<Vec<&'static List>> {
             })
         })
         .collect()
+}
+
+/// Identifiers of the lists that Traza would ask by itself about the company of a case.
+pub fn asked(work: &Revision, reach: Reach) -> Result<Vec<&'static str>> {
+    subject(work)?;
+    Ok(lists_for(work, reach)?.iter().map(|list| list.id).collect())
 }
 
 /// Checks the company of a case and keeps every answer in it. Closing the page does not lose
@@ -130,14 +131,20 @@ async fn run(
         return Ok(done);
     }
     if let Some(prior) = prior {
-        return outcome(caller, prior);
+        return follow(caller, prior, key, &request).await;
     }
     same_version(work.revision, body.expected_revision)?;
     subject(&work)?;
     let lists = lists_for(&work, reach)?;
-    let admitted = caller.write(|tx| begin(tx, cases, &work, &lists, key, &request))?;
-    if admitted.state != Progress::Running {
-        return outcome(caller, admitted);
+    if lists.is_empty() {
+        return Err(Error::invalid(
+            "WORK_POLICY_NO_AUTOMATIC_CHECKS",
+            "La política de este caso no pide ninguna lista que Traza consulte por su cuenta.",
+        ));
+    }
+    let (admitted, mine) = caller.write(|tx| begin(tx, cases, &work, &lists, key, &request))?;
+    if !mine || admitted.state != Progress::Running {
+        return follow(caller, admitted, key, &request).await;
     }
     let done = match of_case(&caller.app, &work, reach).await {
         Ok(found) => caller.write(|tx| finish(tx, cases, key, &request, body, found)),
@@ -150,7 +157,8 @@ async fn run(
 }
 
 /// What the lists of a case say today about its company, as evidence to keep in it. Batches and
-/// watches use it too, and count what it used with [`ending`].
+/// watches use it too, and count what it used with [`ending`]. A case whose policy asks no list
+/// gets nothing.
 pub async fn of_case(app: &Shared, work: &Revision, reach: Reach) -> Result<Vec<Evidence>> {
     let company = subject(work)?;
     let lists = lists_for(work, reach)?;
@@ -197,6 +205,7 @@ async fn about(app: &App, company: &Evidence) -> Result<Subject> {
     subject.map_or_else(kept, Ok)
 }
 
+/// Admits a check, and says whether this request is the one that has to do it.
 fn begin(
     tx: &Tx,
     cases: &Cases,
@@ -204,11 +213,11 @@ fn begin(
     lists: &[&'static List],
     key: &Key,
     request: &str,
-) -> Result<Operation> {
+) -> Result<(Operation, bool)> {
     tx.require("entity:read")?;
     tx.require("case:write")?;
     if let Some(prior) = Execution::find(tx, cases, key, request)? {
-        return prior.publish(tx, cases);
+        return Ok((prior.publish(tx, cases)?, false));
     }
     let current = cases.get(tx, &work.case_id, None)?;
     same_version(current.revision, work.revision)?;
@@ -261,7 +270,7 @@ fn begin(
     if next.state == Progress::Running {
         next.audit(tx, "admitted", None)?;
     }
-    next.publish(tx, cases)
+    Ok((next.publish(tx, cases)?, true))
 }
 
 /// Saves the answers and closes the execution, both or neither.
@@ -303,6 +312,21 @@ fn fail(tx: &Tx, cases: &Cases, key: &Key, request: &str, code: &str) -> Result<
         Err(error) if error.is("USAGE_NOT_READY") => Ok(()),
         closed => closed,
     }
+}
+
+/// Answers a repeated request with what the first one gets, once it ends.
+async fn follow(
+    caller: &Caller,
+    mut known: Operation,
+    key: &Key,
+    request: &str,
+) -> Result<Revision> {
+    let end = Instant::now() + COMPANY;
+    while known.state == Progress::Running && !known.lease_expired && Instant::now() < end {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        known = caller.read(|tx| operation(tx, caller.get::<Cases>(), key, request))?;
+    }
+    outcome(caller, known)
 }
 
 /// What a finished or stopped execution answers to the request that started it.

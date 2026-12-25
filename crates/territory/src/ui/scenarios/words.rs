@@ -4,7 +4,10 @@
 use std::str::FromStr as _;
 
 use rust_decimal::Decimal;
-use traza_kit::{fmt, text::slug};
+use traza_kit::{
+    fmt,
+    text::{capital, slug},
+};
 use traza_web::ui::Choice;
 
 use super::super::listed;
@@ -90,9 +93,7 @@ pub fn tax(code: &str) -> String {
     if code.len() <= 4 {
         return code.to_uppercase();
     }
-    let name = code.replace('_', " ");
-    let mut letters = name.chars();
-    letters.next().map_or(String::new(), |first| first.to_uppercase().chain(letters).collect())
+    capital(&code.replace('_', " "))
 }
 
 /// The name of a tax as a scenario keeps it.

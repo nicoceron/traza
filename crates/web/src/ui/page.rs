@@ -59,7 +59,7 @@ const MAIN: &[Entry] = &[
 
 const FOLLOW: &[Entry] = &[
     guarded(Section::Review, "/review-queue", "Por revisar", "case:read"),
-    guarded(Section::Work, "/work", "Trabajo recurrente", "case:read"),
+    guarded(Section::Work, "/work", "Seguimiento", "case:read"),
     guarded(Section::Research, "/investigations", "Investigaciones", "investigation:read"),
     guarded(Section::Scenarios, "/scenarios", "Escenarios", "case:read"),
     guarded(Section::Lists, "/lists", "Listas propias", "private_list:screen"),
@@ -464,7 +464,7 @@ fn rail(section: Section, viewer: Option<&crate::Viewer>) -> Html {
                 }
             }
             @if viewer.is_some() {
-                h2 { "Seguimiento" }
+                h2 { "Trabajo" }
                 ul { @for entry in FOLLOW.iter().filter(visible) { (link(entry)) } }
                 h2 { "Espacio de trabajo" }
                 ul { (link(&SETTINGS)) }

@@ -8,17 +8,34 @@ use std::{
 };
 
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
+use sha2::{Digest, Sha256};
 use traza_kit::{Error, Result};
 use url::Url;
 
-/// Result of one delivery attempt.
+/// Largest answer that is read. A receiver only has to say that it got the message.
+const ANSWER: usize = 4096;
+
+/// Endings of names that only mean something inside a network.
+const INSIDE: [&str; 5] = [".localhost", ".local", ".internal", ".test", ".invalid"];
+
+/// How far one message got.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Failure {
+    /// The server said no.
+    Refused,
+    /// The server says it accepted the message in an answer too long to be read.
+    TooLong,
+    /// Nobody knows whether it arrived.
+    Unknown,
+}
+
+/// Result of sending one message.
 #[derive(Debug, Clone)]
 pub struct Delivery {
     pub status: Option<u16>,
-    /// Stable reason when nothing was delivered.
-    pub failure: Option<&'static str>,
-    pub millis: u64,
-    pub retry_after: Option<u64>,
+    pub failure: Option<Failure>,
+    /// Digest of the answer, which is not kept.
+    pub answer_sha256: Option<String>,
 }
 
 pub struct Outbound {
@@ -78,7 +95,7 @@ impl Outbound {
             Some(url::Host::Ipv4(ip)) => !public(ip.into()),
             Some(url::Host::Ipv6(ip)) => !public(ip.into()),
             Some(url::Host::Domain(name)) => {
-                !name.contains('.') || name.ends_with(".local") || name.ends_with(".internal")
+                !name.contains('.') || INSIDE.iter().any(|ending| name.ends_with(ending))
             }
             None => true,
         };
@@ -94,35 +111,39 @@ impl Outbound {
         headers: &[(&'static str, String)],
         body: String,
     ) -> Delivery {
-        let started = std::time::Instant::now();
         let mut request =
             self.client.post(url).header(http::header::CONTENT_TYPE, "application/json").body(body);
         for (name, value) in headers {
             request = request.header(*name, value);
         }
-        let answer = request.send().await;
-        let millis = started.elapsed().as_millis() as u64;
-        match answer {
-            Ok(answer) => Delivery {
-                status: Some(answer.status().as_u16()),
-                failure: (!answer.status().is_success()).then_some("RECEIVER_REFUSED"),
-                millis,
-                retry_after: answer
-                    .headers()
-                    .get("retry-after")
-                    .and_then(|value| value.to_str().ok())
-                    .and_then(|value| value.parse().ok()),
-            },
-            Err(error) => Delivery {
-                status: None,
-                failure: Some(if error.is_timeout() {
-                    "RECEIVER_TIMEOUT"
-                } else {
-                    "RECEIVER_UNREACHABLE"
-                }),
-                millis,
-                retry_after: None,
-            },
+        let unknown =
+            |status| Delivery { status, failure: Some(Failure::Unknown), answer_sha256: None };
+        let Ok(mut answer) = request.send().await else { return unknown(None) };
+        let status = answer.status();
+        let mut digest = Sha256::new();
+        let mut read = 0;
+        loop {
+            match answer.chunk().await {
+                Ok(Some(chunk)) => {
+                    read += chunk.len();
+                    if read > ANSWER {
+                        break;
+                    }
+                    digest.update(&chunk);
+                }
+                Ok(None) => break,
+                Err(_) => return unknown(Some(status.as_u16())),
+            }
+        }
+        let failure = if !status.is_success() {
+            Some(Failure::Refused)
+        } else {
+            (read > ANSWER).then_some(Failure::TooLong)
+        };
+        Delivery {
+            status: Some(status.as_u16()),
+            failure,
+            answer_sha256: (read <= ANSWER).then(|| hex::encode(digest.finalize())),
         }
     }
 }

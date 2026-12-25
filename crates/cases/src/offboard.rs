@@ -48,7 +48,7 @@ pub fn impact(tx: &Tx) -> Result<Impact> {
     let (tenant, now) = (tx.tenant()?, tx.now());
     let count = |sql: &str| tx.count(sql, (tenant, now));
     Ok(Impact {
-        people: tx.people()?.iter().filter(|person| person.principal_type == "user").count() as i64,
+        people: tx.people()?.iter().filter(|person| person.human()).count() as i64,
         sessions: count(
             "SELECT count(*) FROM identity_customer_session
              WHERE tenant_id = ? AND revoked_at IS NULL AND expires_at > ?",

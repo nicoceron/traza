@@ -1,10 +1,13 @@
 //! From published figures to tables: which ones share a table, and what its rows and columns are.
 
-use traza_kit::{digest, text::fold};
+use traza_kit::{
+    digest,
+    text::{fold, small},
+};
 
 use super::{
     Line, Question, Split, Table,
-    names::{Read, TOTAL, lower, negative, note, positive},
+    names::{Read, TOTAL, negative, note, positive},
 };
 use crate::{brief::care::Annex, estimates::Estimate};
 
@@ -187,7 +190,7 @@ impl Names {
             (Some(item), _) if self.asked.contains(&read.item) => item.clone(),
             // `Personas que leyeron revistas` already say what they do every day.
             (Some(item), Some(answer)) if !fold(&read.population).contains(&fold(item)) => {
-                format!("{item}, {}", lower(answer))
+                format!("{item}, {}", small(answer))
             }
             (_, Some(answer)) => answer.clone(),
             (item, None) => item.clone().unwrap_or_else(|| TOTAL.into()),

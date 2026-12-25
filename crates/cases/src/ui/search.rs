@@ -66,7 +66,7 @@ const fn place(
     Place { title, detail, href, permission, words, asks: None }
 }
 
-const PLACES: [Place; 19] = [
+const PLACES: [Place; 20] = [
     place(
         "Compradores",
         "Entidades públicas que compran lo que vendes",
@@ -174,11 +174,11 @@ const PLACES: [Place; 19] = [
         "borrar retencion restringir restringidos cuarentena cerrar espacio",
     ),
     place(
-        "Trabajo recurrente",
-        "Preguntas que Traza repite por ti",
+        "Seguimiento",
+        "Empresas vigiladas, lo que cambió en ellas y revisiones de muchas a la vez",
         "/work",
         "case:read",
-        "vigilar avisos alertas cambios programar repetir",
+        "vigilar vigilancia avisos alertas cambios programar repetir lote lotes masivo portafolio trabajo recurrente",
     ),
     place(
         "Escenarios",
@@ -200,6 +200,13 @@ const PLACES: [Place; 19] = [
         "/team",
         "search:read",
         "personas usuarios roles permisos invitar invitaciones",
+    ),
+    place(
+        "Integraciones",
+        "Claves para otros programas y avisos automáticos",
+        "/integrations",
+        "service_account:manage",
+        "api webhook webhooks token conectar notificar",
     ),
     place(
         "Ajustes",

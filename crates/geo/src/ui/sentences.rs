@@ -1,8 +1,11 @@
 //! What a reading says, in sentences a person would use.
 
-use traza_kit::fmt;
+use traza_kit::{
+    fmt,
+    text::{capital, small},
+};
 
-use super::words::{capital, distance, distribution, figure, percent, pesos, thing, total};
+use super::words::{distance, distribution, figure, percent, pesos, thing, total};
 use crate::{
     ground::disc,
     layers::{Ask, Filter, Layer, Reading, Theme},
@@ -20,12 +23,6 @@ fn largest(distribution: Option<&Distribution>) -> Option<(&Share, f64)> {
     let sum: f64 = items.iter().map(|item| item.value).sum();
     let first = items.iter().filter(|item| item.value > 0.0);
     first.max_by(|a, b| a.value.total_cmp(&b.value)).map(|item| (item, 100.0 * item.value / sum))
-}
-
-/// To continue a sentence with something that begins one.
-fn small(text: &str) -> String {
-    let mut letters = text.chars();
-    letters.next().map(|first| first.to_lowercase().chain(letters).collect()).unwrap_or_default()
 }
 
 /// Where the reading was made, to continue a sentence.

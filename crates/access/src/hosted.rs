@@ -29,6 +29,10 @@ impl Gate for HostedGate {
     fn admits(&self, app: &App, viewer: &Viewer, path: &str) -> Result<()> {
         Billing::admits(app, viewer, path)
     }
+
+    fn works(&self, app: &App, tenant: &str) -> bool {
+        Billing::works(app, tenant)
+    }
 }
 
 impl Gate for LinkGate {

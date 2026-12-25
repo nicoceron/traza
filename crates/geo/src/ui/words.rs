@@ -116,8 +116,3 @@ pub fn thing(layer: &Layer) -> (&'static str, &'static str) {
         Reading::Zones => ("manzana", "manzanas"),
     }
 }
-
-pub fn capital(text: &str) -> String {
-    let mut letters = text.chars();
-    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
-}

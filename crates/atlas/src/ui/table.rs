@@ -1,7 +1,7 @@
 //! One table of the national catalogue: what each row is, what each column means, what it joins
 //! with and how it would be brought here.
 
-use traza_kit::{fmt, text::excerpt, time};
+use traza_kit::{Result, fmt, text::excerpt, time};
 use traza_net::{Lake, lake::Select};
 use traza_web::{
     Caller, Html, Out, html,
@@ -178,8 +178,17 @@ fn filled(table: &Table, column: &Published) -> Html {
     }
 }
 
-/// The first rows of the copy this installation has, already converted.
+/// The first rows of the copy this installation has. The page does without them when the file
+/// of the copy is damaged, and the help page says so.
 fn sample(caller: &Caller, table: &Table, reading: &Reading) -> Out<Option<Html>> {
+    match first_rows(caller, table, reading) {
+        Err(error) if error.is("TABLE_DAMAGED") => Ok(None),
+        found => Ok(found?),
+    }
+}
+
+/// The first rows of the copy, already converted.
+fn first_rows(caller: &Caller, table: &Table, reading: &Reading) -> Result<Option<Html>> {
     let Some(lake) = caller.app.find::<Lake>() else { return Ok(None) };
     let Some(local) = lake.local(&table.id)? else { return Ok(None) };
     let stored: Vec<&str> = local.manifest.columns.iter().map(|(name, _)| name.as_str()).collect();

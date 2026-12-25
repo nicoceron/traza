@@ -83,7 +83,7 @@ pub fn status(tx: &Tx, app: &App) -> Result<Status> {
             part(
                 tx,
                 "scheduled_work",
-                "Trabajo recurrente",
+                "Seguimiento",
                 Health::Working,
                 "Los seguimientos y los lotes se hacen solos.",
             )
@@ -91,7 +91,7 @@ pub fn status(tx: &Tx, app: &App) -> Result<Status> {
             part(
                 tx,
                 "scheduled_work",
-                "Trabajo recurrente",
+                "Seguimiento",
                 Health::Off,
                 "Aquí no se hace solo. Los seguimientos esperan a que alguien lo encienda.",
             )

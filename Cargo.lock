@@ -4510,6 +4510,7 @@ name = "traza-db"
 version = "2.0.0"
 dependencies = [
  "argon2",
+ "aws-lc-rs",
  "base64 0.23.1",
  "chrono",
  "hmac",
@@ -4787,13 +4788,18 @@ dependencies = [
 name = "traza-work"
 version = "2.0.0"
 dependencies = [
+ "base64 0.23.1",
  "chrono",
+ "csv",
  "futures",
+ "hmac",
  "http",
  "maud",
+ "rand 0.10.5",
  "rust_decimal",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "tokio",
  "tracing",
  "traza-access",
@@ -4802,6 +4808,7 @@ dependencies = [
  "traza-kit",
  "traza-market",
  "traza-net",
+ "traza-reports",
  "traza-source",
  "traza-web",
  "url",

@@ -74,6 +74,14 @@ const STARTS: &[Start] = &[
 struct Mine {
     waiting: Waiting,
     recent: Vec<Revision>,
+    /// Changes in the companies they watch, and what is still running.
+    pending: Option<Html>,
+}
+
+impl Mine {
+    fn busy(&self) -> bool {
+        self.waiting.cases > 0 || !self.recent.is_empty() || self.pending.is_some()
+    }
 }
 
 async fn home(caller: Caller) -> Out<Page> {
@@ -93,6 +101,7 @@ async fn home(caller: Caller) -> Out<Page> {
     };
     Ok(page.body(html! {
         @if supply == Supply::Off && caller.can(PERMISSION) { (first()) }
+        @if let Some(pending) = &mine.pending { (pending) }
         @if !mine.recent.is_empty() {
             section {
                 div.row.between {
@@ -103,7 +112,7 @@ async fn home(caller: Caller) -> Out<Page> {
             }
         }
         section {
-            @if mine.waiting.cases > 0 || !mine.recent.is_empty() { h2 { "Empieza algo nuevo" } }
+            @if mine.busy() { h2 { "Empieza algo nuevo" } }
             ul.starts {
                 @for start in STARTS.iter().filter(|start| start.permission.is_none_or(|needed| caller.can(needed))) {
                     li { a href=(start.href) { strong { (start.title) } span { (start.gives) } } }
@@ -117,7 +126,7 @@ fn mine(caller: &Caller) -> traza_kit::Result<Mine> {
     let cases = caller.get::<Cases>();
     caller.read(|tx| {
         let recent = cases.revisions(tx, &WorkFilter::default(), None, 5)?.items;
-        Ok(Mine { waiting: queue::waiting(tx)?, recent })
+        Ok(Mine { waiting: queue::waiting(tx)?, recent, pending: traza_work::pending(tx, cases)? })
     })
 }
 

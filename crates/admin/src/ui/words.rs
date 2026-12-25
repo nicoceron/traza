@@ -13,7 +13,7 @@ const AREAS: [(&str, &str); 31] = [
     ("", "Inicio"),
     ("ajustes", "Ajustes"),
     ("cases", "Casos"),
-    ("changes", "un cambio de Trabajo recurrente"),
+    ("changes", "un cambio de una empresa vigilada"),
     ("customers", "Compradores"),
     ("datos", "el Atlas de fuentes"),
     ("drafts", "los borradores"),
@@ -40,7 +40,7 @@ const AREAS: [(&str, &str); 31] = [
     ("suscripcion", "la suscripción"),
     ("team", "el equipo"),
     ("usage", "Consumo"),
-    ("work", "Trabajo recurrente"),
+    ("work", "Seguimiento"),
 ];
 
 /// Parts of a case, by the word that follows its identifier.

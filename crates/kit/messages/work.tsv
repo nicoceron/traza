@@ -1,0 +1,49 @@
+ATTEMPT_LIMIT	Se intentó tres veces sin terminar.
+BATCH_AUTHORIZER_REVOKED	Quien empezó el lote ya no tiene acceso.
+BATCH_CASE_ID_INVALID	Esto no es el código de un caso.
+BATCH_CELL_CONTROL_REJECTED	Esta fila tiene caracteres que no se ven.
+BATCH_COMPANY_UNKNOWN	No aparece en los directorios públicos.
+BATCH_DIRECTORY_UNAVAILABLE	No aparece en los directorios que Traza pudo leer. Prueba más tarde.
+BATCH_DV_INVALID	El dígito de verificación no corresponde a ese NIT.
+BATCH_FORMULA_REJECTED	Esta fila trae una fórmula de hoja de cálculo.
+BATCH_IMPORT_EMPTY	El archivo no tiene filas con datos.
+BATCH_IMPORT_INVALID_ROWS	El archivo tiene filas con problemas. Corrígelas y vuelve a subirlo.
+BATCH_IMPORT_ROWS_MISMATCH	Las filas que mandaste no son las del archivo.
+BATCH_MAPPING_CONFIRMATION_REQUIRED	Confirma qué tiene cada columna.
+BATCH_MAPPING_INVALID	Esa columna no existe en el archivo.
+BATCH_MAPPING_REQUIRED	Di cuál columna tiene los casos.
+BATCH_NAME_INVALID	Escribe el NIT o el nombre completo de la empresa.
+BATCH_NIT_INVALID	Ese número no es el NIT de una empresa. Tiene nueve números y empieza por 8 o por 9.
+BATCH_ROWS_REQUIRED	Escribe al menos una empresa.
+BATCH_ROW_EMPTY	Esta fila no dice cuál empresa es.
+BATCH_ROW_ID_INVALID	El nombre de una fila solo puede tener letras, números, guiones y puntos.
+BATCH_ROW_REPEATED	Hay dos filas con el mismo nombre.
+BATCH_ROW_WIDTH_INVALID	Esta fila tiene más o menos columnas que las demás.
+CASE_REVISION_CHANGED	El caso cambió después de que se armó el lote.
+CASE_UNAVAILABLE	El caso ya no existe o no tienes acceso.
+POLICY_VERSION_CHANGED	La política del caso cambió mientras se revisaba.
+POLICY_VERSION_MISMATCH	Su caso sigue otra política.
+PORTFOLIO_MEMBER_REPEATED	La misma empresa está dos veces en el portafolio.
+RELATIONSHIP_CASE_REQUIRED	Ese caso no es la verificación de una empresa.
+REPEAT_OWNER_INVALID	Quien responde por el caso ya no está en el equipo.
+REPEAT_REFRESH_SCOPE	Su política no pide ninguna lista que Traza pueda consultar.
+SCHEDULED_EXECUTION_FAILED	La lectura falló tres veces seguidas.
+SELECTED_SOURCE_IDENTITY_REQUIRED	El caso no dice cuál empresa del directorio es.
+SOURCE_INCOMPLETE	Alguna lista no se pudo leer completa.
+SOURCE_REFRESH_FAILED	Las listas no respondieron.
+WATCH_AUTHORIZER_REVOKED	Quien guardó el seguimiento ya no tiene acceso.
+WATCH_CONFIGURATION_CHANGED	El seguimiento cambió antes de esa lectura.
+WATCH_HOURS_INVALID	Elige un plazo entre 1 hora y 365 días.
+WEBHOOK_ACKNOWLEDGEMENT_REQUIRED	Marca la casilla para confirmar que vas a guardar el secreto.
+WEBHOOK_AUTHORITY_REVOKED	Quien creó el aviso ya no tiene acceso.
+WEBHOOK_CONFIGURATION_UNAVAILABLE	Ya no se puede leer el secreto de este aviso. Retíralo y crea otro.
+WEBHOOK_ENDPOINT_KEY_INVALID	Elige una dirección de la lista.
+WEBHOOK_ENDPOINT_REJECTED	La dirección ya no está permitida.
+WEBHOOK_HTTP_REJECTED	La dirección lo rechazó.
+WEBHOOK_PAYLOAD_BOUND	El mensaje es demasiado grande para enviarlo.
+WEBHOOK_PAYLOAD_INVALID	El mensaje guardado no coincide con su sello.
+WEBHOOK_RESPONSE_BOUND	Lo recibió, con una respuesta demasiado larga.
+WEBHOOK_REVOKED	El aviso se retiró antes de enviarlo.
+WEBHOOK_REVOKED_AFTER_SEND	El aviso se retiró mientras se enviaba.
+WEBHOOK_TRANSPORT_UNKNOWN	La dirección no respondió a tiempo.
+WORKER_INTERRUPTED	El programa se cerró a la mitad.

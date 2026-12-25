@@ -1,6 +1,8 @@
 /** What official lists say about a company or a person, and what a case keeps of it. */
 import { expect, test, type Page } from "@playwright/test";
+import { fresh, integration } from "./integration.js";
 import { answer, press, said, title, unfold, unique } from "./market.js";
+import { idOf, openCase } from "./reports.js";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -126,4 +128,14 @@ test("a case keeps what every list said and lets a person review it", async ({ p
   await page.goto(`/w/cpdi-default/findings/${address.split("/").at(-1)}?revision=1&check=source-OFAC_SDN`);
   await expect(page).toHaveURL(new RegExp(`${address}/verificaciones#source-OFAC_SDN$`));
   await expect(found).toHaveAttribute("open", "");
+});
+
+test("the same check sent several times at once is done once", async ({ page }) => {
+  const call = integration(page.request);
+  const about = { case_id: idOf(await openCase(page.request, { title: unique("Verificación repetida") })) };
+  const key = fresh();
+  const order = () => call<{ revision: number; sha256: string }>("workflows.screening", about, { body: { expected_revision: 1 }, key });
+  const answers = await Promise.all(Array.from({ length: 6 }, order));
+  expect(new Set(answers.map((work) => `${work.revision} ${work.sha256}`)).size).toBe(1);
+  expect((await call<{ revision: number }>("workflows.get", about)).revision).toBe(2);
 });

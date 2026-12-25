@@ -271,6 +271,18 @@ pub fn mentions(text: &str, question: &str) -> bool {
     words(question).iter().all(|word| text.contains(word.as_str()))
 }
 
+/// A text that begins with a capital letter.
+pub fn capital(text: &str) -> String {
+    let mut letters = text.chars();
+    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+}
+
+/// The same text to continue a sentence that already began.
+pub fn small(text: &str) -> String {
+    let mut letters = text.chars();
+    letters.next().map(|first| first.to_lowercase().chain(letters).collect()).unwrap_or_default()
+}
+
 /// Folded words joined with `_`: a stable key for a column or label.
 pub fn slug(value: &str) -> String {
     words(value).join("_")

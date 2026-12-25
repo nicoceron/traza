@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use traza_kit::{At, Check, Digest, Identifier, List, Rule, choice, digest, nit, rule, unchecked};
 
 use super::text::{Line, Lines, normalized};
+use crate::tabular::strict::Delimiter;
 
 pub const MAX_ENTRIES: usize = 5_000;
 pub const MAX_ALIASES: usize = 10;
@@ -261,19 +262,6 @@ choice! {
     pub enum Mode {
         Append = "append" => "Agregar a lo que ya hay",
         Replace = "replace" => "Reemplazar toda la lista",
-    }
-}
-choice! {
-    pub enum Delimiter { Comma = "," => "Coma", Semicolon = ";" => "Punto y coma", Tab = "\t" => "Tabulación" }
-}
-
-impl Delimiter {
-    pub fn char(self) -> char {
-        match self {
-            Self::Comma => ',',
-            Self::Semicolon => ';',
-            Self::Tab => '\t',
-        }
     }
 }
 

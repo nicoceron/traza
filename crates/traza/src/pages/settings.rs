@@ -51,6 +51,11 @@ const GROUPS: &[(&str, &[Entry])] = &[
                 "Claves para tus sistemas y avisos automáticos.",
                 "api_client:create",
             ),
+            entry(
+                "/support",
+                "Ayuda",
+                "Si todo está funcionando y lo que tu equipo ha preguntado.",
+            ),
         ],
     ),
     (

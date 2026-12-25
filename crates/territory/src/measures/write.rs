@@ -1,7 +1,10 @@
 //! How a figure of each unit is written for a person.
 
 use rust_decimal::Decimal;
-use traza_kit::fmt::{cop, cop_short, dec, float};
+use traza_kit::{
+    fmt::{cop, cop_short, dec, float},
+    text::capital,
+};
 
 /// A figure with its unit, as a person would write it.
 pub fn written(unit: &str, value: Decimal) -> String {
@@ -118,9 +121,7 @@ pub fn unit_words(unit: &str) -> &'static str {
 
 /// `Alimentos Y Bebidas No Alcohólicas` as a person would write it.
 pub fn sentence(text: &str) -> String {
-    let lower = text.trim().to_lowercase();
-    let mut letters = lower.chars();
-    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+    capital(&text.trim().to_lowercase())
 }
 
 /// A survey estimate with its unit.

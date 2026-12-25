@@ -29,6 +29,16 @@ pub(super) fn compared(list: &List, subject: &Subject, accounts: bool) -> &'stat
     }
 }
 
+/// What tells the subject apart in a list. Answers found by different means say nothing about
+/// what changed in the list between them.
+pub(super) fn means(list: &List, subject: &Subject, accounts: bool) -> &'static str {
+    match (list.compares, subject.number.is_some()) {
+        (Compares::Number | Compares::SomeNumbers, true) => "number",
+        (Compares::Account, _) if accounts => "account",
+        _ => "name",
+    }
+}
+
 /// A record with everything that speaks for and against it.
 pub(super) fn hit(
     subject: &Subject,

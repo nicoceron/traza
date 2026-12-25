@@ -245,12 +245,6 @@ pub fn inside(text: &str) -> String {
     }
 }
 
-/// First letter in upper case.
-pub fn opening(text: &str) -> String {
-    let mut chars = text.chars();
-    chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
-}
-
 /// Text that travels as one step of an address.
 pub fn step(text: &str) -> String {
     let mut out = String::new();

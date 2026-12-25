@@ -17,7 +17,7 @@ use traza_db::{Db, rusqlite};
 use traza_kit::{At, Error, Result, time};
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use crate::folder::{COPIES, DATABASE, FILES, Folder, PEPPER, create};
+use crate::folder::{COPIES, DATABASE, FILES, Folder, PEPPER, VAULT, create};
 
 const ABOUT: &str = "traza.json";
 const FORMAT: &str = "traza-copy/1";
@@ -72,6 +72,10 @@ fn write(folder: &Path, db: &Db, partial: &Path, database: &Path, files: Files) 
     };
     add(DATABASE.into(), database)?;
     add(PEPPER.into(), &folder.join(PEPPER))?;
+    // It exists since the first secret was sealed.
+    if folder.join(VAULT).exists() {
+        add(VAULT.into(), &folder.join(VAULT))?;
+    }
     let kept = kept(folder)?;
     if files == Files::Inside {
         for name in &kept {
@@ -207,7 +211,7 @@ fn swap(folder: &Path, fresh: &Path) -> Result<Option<PathBuf>> {
     let before = folder.join(format!("anterior-{}", At::now().local().format("%Y-%m-%d-%H%M%S")));
     let sidecars = ["-wal", "-shm"].map(|end| format!("{DATABASE}{end}"));
     let brought = |name: &str| fresh.join(name).exists() || name.starts_with(DATABASE);
-    let names = FILES.into_iter().chain([PEPPER]).chain(sidecars.iter().map(String::as_str));
+    let names = FILES.into_iter().chain([PEPPER, VAULT]).chain(sidecars.iter().map(String::as_str));
     let mut moved = false;
     for name in names.chain([DATABASE]).filter(|name| brought(name)) {
         if folder.join(name).exists() {
@@ -273,7 +277,7 @@ fn allowed(name: &str) -> bool {
     let plain =
         name.split('/').all(|part| !matches!(part, "" | "." | "..") && !part.contains('\\'));
     let kept = name.split_once('/').is_some_and(|(root, _)| FILES.contains(&root));
-    plain && (kept || matches!(name, DATABASE | PEPPER))
+    plain && (kept || matches!(name, DATABASE | PEPPER | VAULT))
 }
 
 /// Opens the copied workspace as Traza will, which also brings it up to date.

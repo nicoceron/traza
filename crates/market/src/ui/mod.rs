@@ -15,7 +15,8 @@ mod suppliers;
 
 use traza_web::Routes;
 
-pub(crate) use parts::{explained, opening, step};
+pub use parts::unread_all;
+pub(crate) use parts::{explained, step};
 
 pub(crate) fn routes() -> Routes {
     Routes::new()

@@ -5,7 +5,7 @@
 
 use traza_db::Tx;
 use traza_kit::{
-    Result, choice, nit,
+    Result, canonical, choice, nit,
     text::{fold, words},
 };
 
@@ -154,6 +154,21 @@ pub struct Mention {
     pub name: String,
     pub nit: Option<String>,
     pub ending: Option<String>,
+}
+
+/// Cases about companies with these numbers, as number and case. Cases saved without the whole
+/// number are found by the identifier of the company, with [`crate::cases_about`].
+pub fn cases_of(tx: &Tx, nits: &[String]) -> Result<Vec<(String, String)>> {
+    tx.all(
+        &format!(
+            "SELECT DISTINCT n.nit, n.case_id FROM work_company n
+             JOIN cases_case c ON c.tenant_id = n.tenant_id AND c.case_id = n.case_id
+             WHERE n.tenant_id = ?1 AND n.part = 'company' AND {VISIBLE}
+               AND n.nit IN (SELECT value FROM json_each(?2))"
+        ),
+        (tx.tenant()?, canonical(&nits)),
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )
 }
 
 /// Records looked at when searching for the same company.

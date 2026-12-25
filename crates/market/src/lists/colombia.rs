@@ -3,7 +3,10 @@
 
 use chrono::{Days, Months, NaiveDate};
 use rust_decimal::Decimal;
-use traza_kit::{Result, text::words};
+use traza_kit::{
+    Result,
+    text::{capital, words},
+};
 use traza_net::{
     Expr, Rec,
     lake::{Rows, Select, all, has_any, one_of},
@@ -193,9 +196,7 @@ fn sentence(text: &str) -> String {
     if text.chars().any(char::is_lowercase) {
         return text.to_owned();
     }
-    let lower = text.to_lowercase();
-    let mut letters = lower.chars();
-    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+    capital(&text.to_lowercase())
 }
 
 fn fiscal(row: &Rec) -> Option<Entry> {
