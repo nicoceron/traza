@@ -64,6 +64,21 @@ impl Meaning {
         }
     }
 
+    /// Nobody says what it means: it stays as it was published.
+    pub fn literal() -> Self {
+        Self {
+            thing: None,
+            says: None,
+            detail: String::new(),
+            convert: "texto",
+            unit: None,
+            sure: Sure::Literal,
+            why: Why::Nothing,
+            privacy: None,
+            fixed: false,
+        }
+    }
+
     /// Keeps the thing and changes what is said about it.
     fn turn(&mut self, says: &'static Trait) {
         self.says = Some(says);
@@ -87,17 +102,7 @@ pub fn read(model: &Model, name: &str, column: &Column) -> Meaning {
         .or_else(|| by_words(model, &words, column.kind))
         .or_else(|| by_description(model, column))
         .or_else(|| by_type(model, column.kind))
-        .unwrap_or_else(|| Meaning {
-            thing: None,
-            says: None,
-            detail: String::new(),
-            convert: "texto",
-            unit: None,
-            sure: Sure::Literal,
-            why: Why::Nothing,
-            privacy: None,
-            fixed: false,
-        });
+        .unwrap_or_else(Meaning::literal);
     settled(model, column, meaning)
 }
 

@@ -54,7 +54,7 @@ medicamento: my7f-awtq nb9i-r4bk pdap-e8qd
 prestador_salud: 54i9-zshx 7zh4-qvvv 9g6h-b4r7 da5n-q53b fa2g-cdft fgfq-enis h6a9-w24y jatu-69z8 pray-e47y
 morbilidad: 7qg5-b5ty cagz-2cba hfwb-66jh n6um-p2vn xixh-9v9h w4zx-wbff rpqd-dc8v
 atencion_salud: 4ike-xz34 55hy-jitg 5k38-dew4 6fig-bbc5 7cyg-rujb 8cm4-3anv 9ngu-5gpf bkik-kg7p cbvh-93gn d2vu-3459 y7xb-mvwm 63ng-au4u izfv-6qvv
-afiliacion: 85y5-8ac5 ecwz-hfm7
+afiliacion: 85y5-8ac5 ecwz-hfm7 8hwz-6ugn
 nutricion: 4e5t-9b6q
 sanidad: 7cvn-vcm5 f6q7-ajpm fwsu-jxw6 k8uj-trmw m9fu-8zyz rbvn-xj2w tquh-ds28 wzxu-r26k
 programa_academico: 3ufh-qvsi 7r56-fuj4 upd7-iccu
@@ -68,7 +68,7 @@ apoyo: 3btf-kkkp 3tjc-wxm9 bis6-3he6 hhke-grva wbbn-6839 xv6a-p4mn
 cultivo: 8qez-p9r4 e7k2-6jf2
 pecuario: cwp8-x5fy twdr-7jdx w877-w4d7
 productor: 6x2s-gbs9 bwdn-t8zg djxf-pqrs qas9-5tya
-animal_compania: ey28-i24r
+animal_compania: ey28-i24r 8pgf-shbz
 arbol: 7h9i-7gun 7u4m-3vt8 8z4r-uue4 ixdm-x3wd ph89-ffx7
 licencia_ambiental: acrw-g46v anxd-qb3i c2pd-vhyj ess2-dxwg
 aire_clima: ypts-dn9q

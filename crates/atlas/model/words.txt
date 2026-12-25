@@ -254,3 +254,5 @@ adquisicion: adquisiones adquisisciones adquiciones adquisisiones
 
 # In the weather tables of Bucaramanga "Est." is a station and not a state
 estacion: est_san est_lagos est_santa est_laciudadela
+presunto: presunta presuntos presuntas
+procesado: procesada procesados procesadas

@@ -69,7 +69,7 @@ sede | Sede | office | sede, sucursal, centro atencion |
 facultad | Facultad | office | facultad, escuela academica, departamento academico |
 prestador_salud | Prestador de salud | office | ips, ese, upgd, prestador salud, hospital, clinica, centro salud, puesto salud, institucion salud, empresa social estado, unidad primaria generadora | prestador_salud
 aseguradora | Aseguradora de salud | company | eps, eapb, aseguradora, administradora, entidad administradora, epsi | eps
-juzgado | Juzgado o tribunal | office | juzgado, tribunal, corte, sala, magistrado, juez, consejo estado |
+juzgado | Juzgado o tribunal | office | juzgado, tribunal, corte constitucional, corte suprema, sala, magistrado, juez, consejo estado |
 fuerza | Fuerza pública o grupo armado | office | fuerza publica, policia, ejercito, estacion policia, grupo armado, estructura armada, bloque, frente, fuerza, armado |
 biblioteca | Biblioteca o espacio cultural | office | biblioteca, museo, casa cultura, archivo historico cultural, teatro, espacio cultural |
 

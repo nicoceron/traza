@@ -404,7 +404,7 @@ disponibilidad mes => presupuesto.valor@disponibilidad del mes
 disponibilidad acumulado => presupuesto.valor@disponibilidad acumulada
 centro costo => dependencia.codigo@centro de costos
 valor economico => expediente.valor
-numero ekogui => expediente.cantidad
+numero ekogui => expediente.codigo@ekogui
 
 ## Education
 facultad => facultad.nombre
@@ -622,7 +622,7 @@ otro hecho simultaneo => delito.categoria@otro hecho
 caso relacionado => delito.codigo@caso relacionado
 id caso => delito.codigo
 fuerza grupo armado organizado pertenece combatiente => fuerza.nombre
-grupo mayor menor edad => persona.grupo_edad
+grupo mayor menor edad => persona.grupo_edad@mayoria de edad
 infraccion => infraccion.nombre
 codigo infraccion => infraccion.codigo
 comparendo => infraccion.codigo@comparendo
@@ -943,9 +943,9 @@ estu pais reside => pais.nombre@residencia
 == estu nse establecimiento => institucion_educativa.categoria@nivel socioeconomico
 == estu nse individual => estudiante.categoria@nivel socioeconomico
 == estu inse individual => estudiante.tasa@indice socioeconomico
-== estu horassemanatrabaja => estudiante.duracion@trabajo semanal
+== estu horassemanatrabaja => estudiante.duracion@trabajo semanal #categoria
 == estu semestrecursa => estudiante.semestre
-== estu valormatriculauniversidad => estudiante.valor@matricula
+== estu valormatriculauniversidad => estudiante.valor@matricula #categoria
 == estu exterior => estudiante.marca@vive en el exterior
 == estu cole termino => institucion_educativa.nombre@donde termino el bachillerato
 == estu otrocole termino => institucion_educativa.nombre@donde termino el bachillerato
@@ -967,8 +967,8 @@ estu pais reside => pais.nombre@residencia
 == estu estadoinvestigacion => estudiante.estado@validez del resultado
 == estu generacion e => estudiante.categoria@generacion e
 == estu tieneetnia => estudiante.etnia
-== estu dedicacionlecturadiaria => estudiante.duracion@lectura diaria
-== estu dedicacioninternet => estudiante.duracion@internet diario
+== estu dedicacionlecturadiaria => estudiante.duracion@lectura diaria #categoria
+== estu dedicacioninternet => estudiante.duracion@internet diario #categoria
 == estu tiporemuneracion => estudiante.tipo@remuneracion
 == estu estadocivil => estudiante.estado_civil
 == estu etnia => estudiante.etnia
@@ -976,12 +976,14 @@ estu pais reside => pais.nombre@residencia
 == estu trabaja => estudiante.marca@trabaja
 == estu repite => estudiante.marca@repite
 == estu veces estado => estudiante.cantidad@presentaciones del examen
-== fami cuantoscompartebano => hogar.cantidad@personas que comparten el bano
+== fami cuantoscompartebano => hogar.cantidad@personas que comparten el bano #categoria
+== fami personashogar => hogar.cantidad@personas #categoria
+== fami cuartoshogar => hogar.cantidad@cuartos #categoria
 == fami comecerealfrutoslegumbre => hogar.frecuencia@come cereales frutos y legumbres
 == fami comelechederivados => hogar.frecuencia@come leche y derivados
 == fami comecarnepescadohuevo => hogar.frecuencia@come carne pescado y huevo
 == fami situacioneconomica => hogar.categoria@situacion economica
-== fami numlibros => hogar.cantidad@libros
+== fami numlibros => hogar.cantidad@libros #categoria
 == fami tienehornomicroogas => hogar.marca@tiene horno
 == fami tieneconsolavideojuegos => hogar.marca@tiene consola
 == fami tieneserviciotv => hogar.marca@tiene television por suscripcion
@@ -1020,20 +1022,20 @@ desem => prueba_saber.categoria@desempeno
 desempeno => prueba_saber.categoria@desempeno
 
 ## Register of victims (Unidad para las Víctimas)
-== nom rpt => informacion.fecha@corte del reporte
+== nom rpt => informacion.nombre@reporte
 == per sa => victima.cantidad@sujetas a atencion
 == per decla => victima.cantidad@declaracion
 == per ubic => victima.cantidad@ubicacion
 == per llegada => victima.cantidad@llegada
 == param hecho => delito.codigo@hecho victimizante
-== eventos => evento.cantidad
+== eventos => delito.cantidad@eventos
 == cod dt => dependencia.codigo@direccion territorial
 == dir territorial => dependencia.nombre@direccion territorial
 == cod estado depto => departamento.codigo
 == estado depto => departamento.nombre
 == cod ciudad muni => municipio.codigo
 == ciudad municipio => municipio.nombre
-ciclo vital => persona.grupo_edad
+ciclo vital => *.grupo_edad@curso de vida
 
 ## Cadastral registers 1 and 2 (IGAC)
 habitacion/n => predio.cantidad@habitaciones
@@ -1129,8 +1131,8 @@ etc => entidad.nombre@entidad territorial certificada
 nunique => expediente.cantidad
 cilindraje => vehiculo.volumen@cilindraje
 index => *.tecnico
-ancestro racial => persona.etnia
-pertenencia grupal => victima.categoria@pertenencia grupal
+ancestro racial => persona.etnia@ancestro racial
+pertenencia grupal => victima.poblacion_especial@pertenencia grupal
 militante politico => victima.categoria@militancia politica !sensitive
 lugar expedicion documento => municipio.nombre@expedicion del documento
 lug expedicion => municipio.nombre@expedicion del documento
@@ -1296,7 +1298,7 @@ cargo consumo => servicio.valor@cargo por consumo
 subsidio contribucion => servicio.valor@subsidio o contribucion
 
 ## Weather stations that publish in English
-direccion viento => aire.tasa@direccion del viento
+direccion viento => aire.resultado@direccion del viento
 velocidad viento => aire.velocidad@viento
 gust => aire.velocidad@rafaga
 lluvia => agua.volumen@lluvia
@@ -1304,12 +1306,12 @@ precipitacion => agua.volumen@lluvia
 dewpoint => aire.temperatura@punto de rocio
 windchill => aire.temperatura@sensacion termica
 light => aire.concentracion@luz
-presion relativa => aire.concentracion@presion atmosferica
-presion atmosferica => aire.concentracion@presion atmosferica
+presion relativa => aire.resultado@presion atmosferica
+presion atmosferica => aire.resultado@presion atmosferica
 humedad => aire.porcentaje@humedad
 humedad relativa => aire.porcentaje@humedad
-radiacion solar => aire.concentracion@radiacion solar
-relative pressure => aire.concentracion@presion atmosferica
+radiacion solar => aire.resultado@radiacion solar
+relative pressure => aire.resultado@presion atmosferica
 
 ## Asset registers, the names that remain
 confidencialidad => informacion.confidencialidad #categoria
@@ -1473,3 +1475,156 @@ caudal => agua.resultado@caudal #decimal
 # How much a course lasts and what a fund yields
 intensidad horario => *.duracion@intensidad horario
 rentabilidad => *.porcentaje@rentabilidad
+
+# The date until which the data goes, not a court
+= corte => *.periodo@corte
+ano corte => *.anio@corte
+mes corte => *.mes@corte
+periodo corte => *.periodo@corte
+corte reinstalacion => servicio.valor@corte y reinstalacion
+vigencia desde => *.fecha_inicio@vigencia
+vigencia hasta => *.fecha_fin@vigencia
+
+# The stages of life of the national policy are not ages in groups of five years
+ciclo vida => *.grupo_edad@curso de vida
+curso vida => *.grupo_edad@curso de vida
+
+# Who somebody is or loves
+condicion sexual => *.orientacion_sexual
+orient sex => *.orientacion_sexual
+== origsex => *.orientacion_sexual
+transgenero => *.sexo@transgenero !sensitive
+identidad genero => *.sexo@identidad de genero !sensitive
+edad gestacional => persona.edad@gestacional
+regimen legal => *.categoria@regimen legal
+= caracterizacion => *.poblacion_especial
+caracterizacion poblacion => *.poblacion_especial
+
+# Where and how a violent act happened
+localidad hecho => localidad.nombre@hecho
+barrio hecho => barrio.nombre@hecho
+lugar hecho departamento => departamento.nombre@hecho
+lugar hecho municipio => municipio.nombre@hecho
+contexto hecho => delito.categoria@contexto
+mecanismo causal => delito.medio@mecanismo
+mecanismo muerte => defuncion.medio@mecanismo
+dia incapacidad medicolegal => delito.duracion@incapacidad medicolegal
+grado delito => delito.categoria@grado
+
+# Lawsuits against the State by their number in eKOGUI
+numero ekogui nunique => expediente.cantidad
+numero ekogui nunique porcentaje => expediente.porcentaje
+
+# Rooms of a hospital
+salas parto => prestador_salud.capacidad@salas de parto
+salas quirofano => prestador_salud.capacidad@quirofanos
+
+# Fields of knowledge are a class and not a surface
+area conocimiento => *.categoria@area de conocimiento
+nucleo basico conocimiento => *.categoria@nucleo basico de conocimiento
+
+# Parts of the Saber tests
+== punt sociales ciudadanas => prueba_saber.puntaje@sociales y ciudadanas
+== punt c naturales => prueba_saber.puntaje@ciencias naturales
+== punt comp ciud => prueba_saber.puntaje@competencias ciudadanas
+== punt comu escr => prueba_saber.puntaje@comunicacion escrita
+== punt lect crit => prueba_saber.puntaje@lectura critica
+== punt razo cuant => prueba_saber.puntaje@razonamiento cuantitativo
+== desemp sociales ciudadanas => prueba_saber.categoria@desempeno sociales y ciudadanas
+== desemp c naturales => prueba_saber.categoria@desempeno ciencias naturales
+== percentil sociales ciudadanas => prueba_saber.mediana@percentil sociales y ciudadanas
+== percentil c naturales => prueba_saber.mediana@percentil ciencias naturales
+
+# Grass that is cut, by its surface
+pasto corte => cultivo.area@pasto de corte
+== fechaobservacion => *.fecha@observacion
+
+# The modules of the exam at the end of a degree
+== mod competen ciudada punt => prueba_saber.puntaje@competencias ciudadanas
+== mod competen ciudada desem => prueba_saber.categoria@desempeno competencias ciudadanas
+== mod competen ciudada pnal => prueba_saber.mediana@percentil nacional competencias ciudadanas
+== mod competen ciudada pnbc => prueba_saber.mediana@percentil en el nucleo basico competencias ciudadanas
+== mod comuni escrita punt => prueba_saber.puntaje@comunicacion escrita
+== mod comuni escrita desem => prueba_saber.categoria@desempeno comunicacion escrita
+== mod comuni escrita pnal => prueba_saber.mediana@percentil nacional comunicacion escrita
+== mod comuni escrita pnbc => prueba_saber.mediana@percentil en el nucleo basico comunicacion escrita
+== mod ingles punt => prueba_saber.puntaje@ingles
+== mod ingles desem => prueba_saber.categoria@desempeno ingles
+== mod ingles pnal => prueba_saber.mediana@percentil nacional ingles
+== mod ingles pnbc => prueba_saber.mediana@percentil en el nucleo basico ingles
+== mod lectura critica punt => prueba_saber.puntaje@lectura critica
+== mod lectura critica desem => prueba_saber.categoria@desempeno lectura critica
+== mod lectura critica pnal => prueba_saber.mediana@percentil nacional lectura critica
+== mod lectura critica pnbc => prueba_saber.mediana@percentil en el nucleo basico lectura critica
+== mod razona cuantitat punt => prueba_saber.puntaje@razonamiento cuantitativo
+== mod razona cuantitat desem => prueba_saber.categoria@desempeno razonamiento cuantitativo
+== mod razona cuantitat pnal => prueba_saber.mediana@percentil nacional razonamiento cuantitativo
+== mod razona cuantitat pnbc => prueba_saber.mediana@percentil en el nucleo basico razonamiento cuantitativo
+== mod razona cuantitativo punt => prueba_saber.puntaje@razonamiento cuantitativo
+== mod razona cuantitativo desem => prueba_saber.categoria@desempeno razonamiento cuantitativo
+== mod razona cuantitativo pnal => prueba_saber.mediana@percentil nacional razonamiento cuantitativo
+== mod razona cuantitativo pnbc => prueba_saber.mediana@percentil en el nucleo basico razonamiento cuantitativo
+== mod adm => estudiante.tipo@modalidad de admision
+== mod ins => estudiante.tipo@modalidad de inscripcion
+
+# Votes are counted
+= votos => votacion.cantidad
+== numero de votos => votacion.cantidad
+
+# Who hurt somebody, cut short
+== sexo agre => agresor.sexo
+== edad agre => agresor.edad
+
+# How far a plan went in the year is not a year
+== avance de la vigencia => indicador.porcentaje@avance de la vigencia
+
+# The forensic institute names the fact and the examined person alike in ten tables
+municipio hecho dane => municipio.nombre@hecho
+departamento hecho dane => departamento.nombre@hecho
+rango hora hecho x 3 hora => delito.hora@rango de 3 horas #categoria
+diagnostico topografico lesion => enfermedad.nombre@lugar del cuerpo lesionado
+diagnostico topografico lesion fatal => enfermedad.nombre@lugar del cuerpo lesionado
+diagnostico topografico lesion no fatal => enfermedad.nombre@lugar del cuerpo lesionado
+razon suicidio => delito.causa@razon del suicidio
+
+# The National University: who applied, enrolled, took the exam and graduated. PAES admits by people,
+# region and conflict; PEAMA, those born near its small campuses
+== cods nac => pais.codigo@nacimiento iso
+== codn nac => pais.codigo@nacimiento numero iso
+== ciu proc => municipio.nombre@procedencia
+== dep proc => departamento.nombre@procedencia
+== cod ciu proc => municipio.codigo@procedencia
+== cod dep proc => departamento.codigo@procedencia
+== lat ciu proc => municipio.latitud@procedencia
+== lon ciu proc => municipio.longitud@procedencia
+== ciu res => municipio.nombre@procedencia
+== dep res => departamento.nombre@procedencia
+== cod ciu res => municipio.codigo@procedencia
+== cod dep res => departamento.codigo@procedencia
+== lat ciu res => municipio.latitud@procedencia
+== lon ciu res => municipio.longitud@procedencia
+== snies sede => sede.codigo
+== snies sede adm => sede.codigo@admision
+== snies sede mat => sede.codigo@matricula
+== sede nombre adm => sede.nombre@admision
+== sede nombre mat => sede.nombre@matricula
+== ins sede nombre => sede.nombre@inscripcion
+== sede finalizacion => sede.nombre@finalizacion
+== snies progra => programa_academico.codigo
+== area cine => programa_academico.categoria@area cine
+== areac snies => programa_academico.categoria@area de conocimiento snies
+== tipo nivel => programa_academico.tipo@pregrado o posgrado
+== paes => estudiante.poblacion_especial@admision por paes
+== peama => estudiante.tipo@admision por peama
+== mov peama => estudiante.estado@fase de movilidad de peama
+== adm peama andina => sede.nombre@admision por peama
+== tipo adm => estudiante.tipo@admision
+== tipo ins => estudiante.tipo@inscripcion
+== tipo disc => estudiante.discapacidad@tipo
+== tipo col => institucion_educativa.tipo@colegio de origen
+== mat pvez => estudiante.marca@primera matricula
+== pbm => estudiante.puntaje@basico de matricula
+== ptotal => estudiante.puntaje@prueba de admision
+
+# The brand of a car
+marca vehiculo => vehiculo.marca_comercial
