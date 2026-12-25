@@ -5,6 +5,7 @@ mod api;
 mod batch;
 mod change;
 mod compare;
+mod follow;
 mod hooks;
 mod lease;
 mod portfolio;
@@ -24,6 +25,7 @@ use batch::unattended;
 use watch::schedule;
 use webhook::address::Courier;
 
+pub use follow::{example, made};
 pub use hooks::Hooks;
 pub use ui::pending;
 
@@ -36,7 +38,10 @@ pub fn routes() -> Routes {
 pub fn install(app: App) -> App {
     let courier = Courier::new(&app.cfg).unwrap_or_else(|error| panic!("{error}"));
     app.with(courier)
+        .follower(ui::Follows)
         .job("watches", Duration::from_secs(30), schedule::run)
         .job("batches", Duration::from_secs(20), unattended::run)
         .job("webhooks", Duration::from_secs(10), webhook::send::run)
+        .job("looks", Duration::from_secs(60), follow::look::run)
+        .job("news-letters", Duration::from_secs(300), follow::letters::run)
 }

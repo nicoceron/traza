@@ -135,7 +135,7 @@ impl Search {
     }
 
     /// Words, class and place, without dates or states.
-    fn topic(&self) -> Expr {
+    pub(crate) fn topic(&self) -> Expr {
         let mut parts: Vec<Expr> =
             self.needles().iter().map(|word| has("descripcion_del_proceso", word)).collect();
         if let Some(class) = &self.class {

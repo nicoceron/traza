@@ -104,7 +104,8 @@ fn used(tx: &Tx, tenant: &str, what: Measure) -> Result<i64> {
     match what {
         Measure::People => people(tx, tenant),
         Measure::Watched => tx.count(
-            "SELECT COUNT(*) FROM repeat_watch WHERE tenant_id = ? AND enabled = 1",
+            "SELECT (SELECT COUNT(*) FROM repeat_watch WHERE tenant_id = ?1 AND enabled = 1)
+                  + (SELECT COUNT(*) FROM follow_thing WHERE tenant_id = ?1)",
             [tenant],
         ),
         Measure::Checks => tx.count(

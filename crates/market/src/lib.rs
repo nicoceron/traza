@@ -6,6 +6,7 @@ pub mod companies;
 pub mod contracts;
 pub mod entities;
 mod finder;
+pub mod followed;
 mod hooks;
 pub mod life;
 pub mod lists;

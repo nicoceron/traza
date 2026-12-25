@@ -6,7 +6,7 @@ use std::fmt::Write;
 
 use maud::{DOCTYPE, Html, html};
 
-use crate::letter::{Letter, Part};
+use crate::letter::{Change, Letter, Part};
 
 const FONT: &str = "font-family:Archivo,Helvetica,Arial,sans-serif;";
 const BODY: &str = "margin:0;padding:0;background:#edf2ee;";
@@ -24,6 +24,7 @@ color:#ffffff;font-weight:600;text-decoration:none;";
 const CELL: &str = "padding:4px 16px 4px 0;vertical-align:top;";
 const FOOT: &str = "padding:18px 28px 24px;border-top:1px solid #cfdad3;font-size:14px;\
 line-height:1.5;color:#3f5b51;";
+const SOURCE: &str = "font-size:14px;color:#3f5b51;";
 /// Text that a mailbox shows next to the subject and the letter itself does not.
 const HIDDEN: &str = "display:none;max-height:0;overflow:hidden;";
 
@@ -76,14 +77,20 @@ fn shown(part: &Part) -> Html {
                 }
             }
         },
-        Part::Change { what, before, now, source } => html! {
+        Part::Change(change) => html! {
             p style=(TEXT) {
-                strong { (what) }
-                @if let Some(before) = before { br; "Antes: " (before) }
-                br;
-                @if before.is_some() { "Ahora: " }
-                (now)
-                @if let Some((name, href)) = source { br; a href=(href) style=(LINK) { (name) } }
+                strong { (change.what) }
+                @match &change.about {
+                    Some((name, Some(href))) => { br; a href=(href) style=(LINK) { (name) } },
+                    Some((name, None)) => { br; (name) },
+                    None => {},
+                }
+                @if let Some(detail) = &change.detail { br; (detail) }
+                @if let Some(before) = &change.before { br; "Antes: " (before) }
+                @if let Some(now) = &change.now { br; "Ahora: " strong { (now) } }
+                @if let Some((name, href)) = &change.source {
+                    br; span style=(SOURCE) { "Fuente: " a href=(href) style=(LINK) { (name) } }
+                }
             }
         },
         Part::Facts(rows) => html! {
@@ -108,6 +115,29 @@ fn end(letter: &Letter) -> Html {
     }
 }
 
+fn written(out: &mut String, change: &Change) -> std::fmt::Result {
+    writeln!(out, "{}", change.what)?;
+    if let Some((name, href)) = &change.about {
+        writeln!(out, "{name}")?;
+        if let Some(href) = href {
+            writeln!(out, "{href}")?;
+        }
+    }
+    if let Some(detail) = &change.detail {
+        writeln!(out, "{detail}")?;
+    }
+    if let Some(before) = &change.before {
+        writeln!(out, "Antes: {before}")?;
+    }
+    if let Some(now) = &change.now {
+        writeln!(out, "Ahora: {now}")?;
+    }
+    if let Some((name, href)) = &change.source {
+        writeln!(out, "Fuente: {name}, {href}")?;
+    }
+    Ok(())
+}
+
 /// The same letter for whoever reads mail without pages.
 pub(crate) fn plain(letter: &Letter) -> String {
     let mut out = format!("{}\n", letter.subject);
@@ -119,21 +149,7 @@ pub(crate) fn plain(letter: &Letter) -> String {
             Part::Button { text, href } => writeln!(out, "{text}:\n{href}"),
             Part::Heading { text, href: Some(href) } => writeln!(out, "{text}\n{href}"),
             Part::Heading { text, href: None } => writeln!(out, "{text}"),
-            Part::Change { what, before, now, source } => {
-                let _ = writeln!(out, "{what}");
-                match before {
-                    Some(before) => {
-                        let _ = writeln!(out, "Antes: {before}\nAhora: {now}");
-                    }
-                    None => {
-                        let _ = writeln!(out, "{now}");
-                    }
-                }
-                match source {
-                    Some((name, href)) => writeln!(out, "{name}: {href}"),
-                    None => Ok(()),
-                }
-            }
+            Part::Change(change) => written(&mut out, change),
             Part::Facts(rows) => {
                 rows.iter().try_for_each(|(name, value)| writeln!(out, "{name}: {value}"))
             }

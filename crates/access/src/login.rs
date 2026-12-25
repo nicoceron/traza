@@ -358,7 +358,7 @@ pub(crate) fn sweep(tx: &Tx) -> Result<()> {
 
 /// A page of this installation to open after signing in. Whatever could lead to another site,
 /// or back to the door, is dropped.
-pub(crate) fn safe_back(origin: &Url, text: &str) -> Option<String> {
+pub fn safe_back(origin: &Url, text: &str) -> Option<String> {
     let odd = |c: char| c.is_control() || c.is_whitespace() || c == '\\';
     if !text.starts_with('/') || text.len() > 2000 || text.contains(odd) {
         return None;

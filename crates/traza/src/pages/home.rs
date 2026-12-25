@@ -74,7 +74,7 @@ const STARTS: &[Start] = &[
 struct Mine {
     waiting: Waiting,
     recent: Vec<Revision>,
-    /// Changes in the companies they watch, and what is still running.
+    /// News of what they follow, changes in the companies they watch and what is still running.
     pending: Option<Html>,
 }
 
@@ -85,7 +85,7 @@ impl Mine {
 }
 
 async fn home(caller: Caller) -> Out<Page> {
-    let mine = if caller.can("case:read") { mine(&caller)? } else { Mine::default() };
+    let mine = mine(&caller)?;
     let supply = caller.get::<Arc<Supplier>>().now();
     let page = match mine.waiting.cases {
         0 => Page::new("¿Qué quieres averiguar?", Section::Home),
@@ -123,10 +123,14 @@ async fn home(caller: Caller) -> Out<Page> {
 }
 
 fn mine(caller: &Caller) -> traza_kit::Result<Mine> {
-    let cases = caller.get::<Cases>();
+    let (cases, made) = (caller.get::<Cases>(), traza_work::made(caller));
     caller.read(|tx| {
+        let pending = traza_work::pending(tx, cases, made)?;
+        if !tx.can("case:read") {
+            return Ok(Mine { pending, ..Mine::default() });
+        }
         let recent = cases.revisions(tx, &WorkFilter::default(), None, 5)?.items;
-        Ok(Mine { waiting: queue::waiting(tx)?, recent, pending: traza_work::pending(tx, cases)? })
+        Ok(Mine { waiting: queue::waiting(tx)?, recent, pending })
     })
 }
 

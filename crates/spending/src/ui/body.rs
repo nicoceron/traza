@@ -8,9 +8,9 @@ use traza_territory::{
     places::{self, Level, Place},
 };
 use traza_web::{
-    Caller, Html, Out, Page, Path, Query, Response, Routes,
+    Caller, Html, Out, Page, Path, Query, Response, Routes, Topic,
     axum::response::IntoResponse as _,
-    html, redirect,
+    follow, html, redirect,
     ui::{self, Origin},
 };
 
@@ -177,8 +177,12 @@ async fn shown(caller: &Caller, subject: &Subject, address: &Address) -> Result<
     let Some(report) = history.choose(year, month) else {
         return Ok(sourced(head, caller.get(), [&history.evidence], silent(subject)));
     };
+    let button = subject
+        .place
+        .map(|place| follow(caller, &Topic { kind: "place", key: place.code, title: &place.name }));
     let head = head.lead(lead(report));
     if !whole {
+        let head = head.actions(html! { @if let Some(button) = &button { (button) } });
         let body = html! {
             (figures(report))
             (closed("En qué gasta y con quién contrata vienen con un plan"))
@@ -186,7 +190,11 @@ async fn shown(caller: &Caller, subject: &Subject, address: &Address) -> Result<
         };
         return Ok(sourced(head, caller.get(), [&history.evidence], body));
     }
-    let head = head.actions(save::order(caller, subject, report)?);
+    let order = save::order(caller, subject, report)?;
+    let head = head.actions(html! {
+        (order)
+        @if let Some(button) = &button { (button) }
+    });
     let parts = Parts::read(caller, subject, address, report).await;
     let body = html! {
         (moments(report.cut, history.reports.iter().map(|report| report.cut)))
@@ -208,7 +216,7 @@ async fn shown(caller: &Caller, subject: &Subject, address: &Address) -> Result<
 }
 
 /// The whole report in one or two sentences.
-pub(super) fn lead(report: &Report) -> String {
+pub(crate) fn lead(report: &Report) -> String {
     let this = report.total(Budget::This);
     let before = report.total(Budget::Before);
     let span = report.cut.span();

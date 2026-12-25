@@ -6,9 +6,9 @@ use rust_decimal::Decimal;
 use traza_kit::fmt;
 use traza_source::capability;
 use traza_web::{
-    Caller, Html, Out, Page, Path, Response, Routes,
+    Caller, Html, Out, Page, Path, Response, Routes, Topic,
     axum::response::IntoResponse as _,
-    html, redirect,
+    follow, html, redirect,
     ui::{
         self, Column, cell,
         chart::{Chart, Series},
@@ -40,13 +40,13 @@ async fn place(caller: Caller, headers: HeaderMap, Path(code): Path<String>) -> 
     let open = paused.is_none();
     let surveys = surveys_open(&caller);
     let page = match (paused, place.level) {
-        (Some(why), _) => without_figures(place, &why),
+        (Some(why), _) => without_figures(&caller, place, &why),
         (None, Level::Department) => department(place, surveys),
         _ => municipality(place, surveys),
     };
     let keeps = open && (caller.can("case:create") || caller.can("case:write"));
     let page = page.actions(html! {
-        (ui::btn(&spending(place), "En qué gasta su dinero"))
+        (money(&caller, place))
         (ui::btn(&address("/markets/comparar", &[("lugar", place.code)]), "Comparar con otro lugar"))
         @if keeps {
             (ui::btn(&address("/markets/guardar", &[("lugar", place.code)]), "Guardar en un caso"))
@@ -56,15 +56,23 @@ async fn place(caller: Caller, headers: HeaderMap, Path(code): Path<String>) -> 
     Ok(pick::remember(page.into_response(), &headers, opened))
 }
 
+/// What its government does with its money, and the way to hear about it.
+fn money(caller: &Caller, place: &Place) -> Html {
+    html! {
+        (ui::btn(&spending(place), "En qué gasta su dinero"))
+        (follow(caller, &Topic { kind: "place", key: place.code, title: &place.name }))
+    }
+}
+
 /// Where a place is and what can still be asked about it.
-fn without_figures(place: &'static Place, why: &Html) -> Page {
+fn without_figures(caller: &Caller, place: &'static Place, why: &Html) -> Page {
     let department = place.department();
     let page = page(place.name.as_str());
     let page = match place.level {
         Level::Department => page,
         _ => page.crumb(department.href(), department.name.as_str()),
     };
-    let page = page.actions(ui::btn(&spending(place), "En qué gasta su dinero"));
+    let page = page.actions(money(caller, place));
     page.origin(ui::Origin::new(map::CREDIT)).body(html! {
         div.split {
             div.stack { (why) }

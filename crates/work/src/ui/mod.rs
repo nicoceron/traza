@@ -3,6 +3,7 @@
 
 mod batches;
 mod changes;
+mod follows;
 mod home;
 mod messages;
 mod new_batch;
@@ -19,14 +20,17 @@ use traza_web::{
     ui::{self, Choice, Section, Tab},
 };
 
-use crate::change::history;
+use crate::{change::history, follow, store::READ};
 
+pub(crate) use changes::{Told, told};
+pub use follows::Follows;
 pub use home::pending;
 pub use panel::panel;
 
 pub fn routes() -> Routes {
     Routes::new()
         .merge(home::routes())
+        .merge(follows::routes())
         .merge(changes::routes())
         .merge(watches::routes())
         .merge(new_batch::routes())
@@ -37,14 +41,19 @@ pub fn routes() -> Routes {
 
 /// One of the lists of this part, with the others at hand.
 fn listing(tx: &Tx, title: &str, body: impl ToHtml) -> Result<Page> {
-    let waiting = history::waiting(tx)?;
-    let tabs = [
+    let mut tabs = vec![
         Tab::new("/work", "Resumen"),
-        Tab::new("/work/cambios", "Cambios").count(waiting),
-        Tab::new("/work/seguimientos", "Empresas vigiladas"),
-        Tab::new("/work/lotes", "Revisiones"),
-        Tab::new("/work/portafolios", "Portafolios"),
+        Tab::new(follow::NEWS, "Novedades"),
+        Tab::new(follow::HERE, "Lo que sigues"),
     ];
+    if tx.can(READ) {
+        tabs.extend([
+            Tab::new(CHANGES.0, CHANGES.1).count(history::waiting(tx)?),
+            Tab::new(WATCHES.0, WATCHES.1),
+            Tab::new(BATCHES.0, BATCHES.1),
+            Tab::new(PORTFOLIOS.0, PORTFOLIOS.1),
+        ]);
+    }
     Ok(Page::new(title, Section::Work)
         .body(html! { (ui::tabs("Partes del seguimiento", &tabs)) (body) }))
 }

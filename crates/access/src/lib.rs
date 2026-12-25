@@ -35,6 +35,7 @@ use traza_web::App;
 pub use api::routes;
 pub use hosted::{HostedGate, LinkGate};
 pub use local::LocalGate;
+pub use login::safe_back;
 pub use settings::{Settings, settings};
 
 /// Whether the workspaces of this installation pay for themselves.

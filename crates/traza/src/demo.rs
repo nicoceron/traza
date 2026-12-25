@@ -1,9 +1,9 @@
 //! The demonstration: its own folder, made-up companies and a small team to work with.
 
-use traza_access::local::add_person;
+use traza_access::local::{OWNER, TENANT, add_person};
 use traza_db::Actor;
 use traza_kit::Result;
-use traza_web::App;
+use traza_web::Shared;
 
 /// Beside the workspace of the person, never inside it.
 pub const FOLDER: &str = "demostracion";
@@ -17,7 +17,7 @@ const TEAM: [(&str, &str, &str); 5] = [
     ("usr_vera", "Vera Quintana", "viewer"),
 ];
 
-pub fn prepare(app: &App) -> Result<()> {
+pub async fn prepare(app: &Shared) -> Result<()> {
     app.db.write(&Actor::system("setup"), |tx| {
         for (id, name, role) in TEAM {
             if !tx.exists("SELECT 1 FROM identity_principal WHERE principal_id = ?", [id])? {
@@ -25,5 +25,10 @@ pub fn prepare(app: &App) -> Result<()> {
             }
         }
         Ok(())
-    })
+    })?;
+    // It still opens without them.
+    if let Err(error) = traza_work::example(app, TENANT, [OWNER, "usr_ana"]).await {
+        tracing::warn!(%error, "nothing followed in the demonstration");
+    }
+    Ok(())
 }

@@ -37,6 +37,15 @@ pub use versions::Version;
 
 use crate::{Fetch, Net, http::Via};
 
+tokio::task_local! { static SINCE: At }
+
+/// Runs some work that wants to know what is different since a moment. An answer that was read
+/// before it is asked for again, and a source that does not answer is an error, because an older
+/// answer would look as if nothing had changed.
+pub async fn anew<F: Future>(since: At, work: F) -> F::Output {
+    SINCE.scope(since, work).await
+}
+
 /// National open data portal.
 pub const PORTAL: &str = "www.datos.gov.co";
 /// Largest answer that a question to the portal may bring.
@@ -195,6 +204,10 @@ impl Lake {
             .timeout(select.timeout)
             .fresh(select.fresh)
             .max_bytes(ANSWER_BYTES);
+        if let Ok(since) = SINCE.try_with(|since| *since) {
+            let age = (At::now() - since).num_seconds().max(0).unsigned_abs();
+            fetch = fetch.fresh(age.min(select.fresh)).strict();
+        }
         if let Some(token) = &self.token {
             fetch = fetch.header("x-app-token", token);
         }

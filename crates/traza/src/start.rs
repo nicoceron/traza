@@ -75,7 +75,7 @@ pub async fn run(options: &Options, demo: bool) -> Result<()> {
     let app = Arc::new(assemble(cfg, demo)?);
     Supplier::apply(&app)?;
     if demo {
-        demo::prepare(&app)?;
+        demo::prepare(&app).await?;
     }
     let home = app.cfg.origin.as_str().trim_end_matches('/').to_owned();
     folder.announce(&home)?;

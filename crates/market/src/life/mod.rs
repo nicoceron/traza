@@ -18,7 +18,7 @@ use traza_web::App;
 
 pub use after::{After, Shift, after};
 pub use changes::{Change, changes};
-pub use fines::{Fine, fines};
+pub use fines::{Fine, fines, of_accounts as fines_of};
 pub use guarantees::{Guarantee, guarantees};
 pub use one::{Facts, One, one};
 pub use pauses::{Pause, Stop, pauses, stops};

@@ -15,7 +15,7 @@ use traza_db::{Key, Safe};
 use traza_kit::Result;
 use traza_web::App;
 
-pub use letter::Letter;
+pub use letter::{Change, Letter};
 pub use post::Trouble;
 pub use queue::{Kind, Last, Order, State, about, last, standing, written};
 pub use settings::{Settings, settings};

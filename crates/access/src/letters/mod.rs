@@ -4,7 +4,7 @@ pub(crate) mod account;
 mod reader;
 
 pub(crate) use reader::{Pick, Wants, ask, confirm, preview, save, stop, sweep, wants};
-pub use reader::{Reader, What, reader, readers};
+pub use reader::{Reach, Reader, What, reach, reader, readers};
 
 /// A name that somebody wrote, to put in a letter for somebody else. One that carries an address
 /// could turn a letter of Traza into bait, so `other` takes its place.

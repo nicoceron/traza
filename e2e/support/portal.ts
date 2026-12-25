@@ -142,9 +142,19 @@ export class Portal {
     this.#refusal = { status, times };
   }
 
-  /** One table stops answering while the rest of the portal goes on. */
+  /** One table stops answering while the rest of the portal goes on, until it `recovers`. */
   fail(dataset: string) {
     this.#failing.add(dataset);
+  }
+
+  recover(dataset: string) {
+    this.#failing.delete(dataset);
+  }
+
+  /** Rows as they are now, to publish others that look like them. */
+  rows(dataset: string, where: string): Record<string, unknown>[] {
+    const columns = this.#table(dataset).columns.map(([name]) => `"${name}"`).join(", ");
+    return this.#db.prepare(`SELECT ${columns} FROM "${dataset}" WHERE ${where}`).all();
   }
 
   /** Publishes a table, or replaces it as a publisher that uploads everything again. */

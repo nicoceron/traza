@@ -10,7 +10,7 @@ use traza_kit::{
 use traza_net::Evidence;
 use traza_source::capability;
 use traza_web::{
-    Caller, Html, Out, Page, Query, Response, Routes, Shared, html,
+    Caller, Html, Out, Page, Query, Req, Response, Routes, Shared, Topic, follow, html,
     ui::{self, Cell, Choice, Column, Mark, Section, Tab, Tone, cell},
 };
 
@@ -64,7 +64,10 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
         Stage::Plans => (announced::plans(&address, &search, &board), Vec::new()),
     };
     let title = format!("Quién compra {}", topic(&search));
-    let mut page = Page::new(title, Section::Buyers).crumb("/customers", "Compradores");
+    let asked = Req::current().map(|req| req.query.clone()).unwrap_or_default();
+    let button = follow(&caller, &Topic { kind: "search", key: &asked, title: &title });
+    let mut page =
+        Page::new(title, Section::Buyers).crumb("/customers", "Compradores").actions(button);
     if let Ok(found) = &board.buyers {
         page = page.lead(summary(found, &search));
     }

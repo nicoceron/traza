@@ -16,7 +16,7 @@ use traza_kit::{
     time,
 };
 use traza_web::{
-    Caller, Html, Out, Page, Path, Query, Response, Routes, html,
+    Caller, Html, Out, Page, Path, Query, Response, Routes, Topic, follow, html,
     ui::{self, Section, Tone, chart::Chart},
 };
 
@@ -103,15 +103,16 @@ async fn page(
     let rhythm = contracts.rhythm();
     let saves = about && !contracts.contracts.is_empty();
     let open = found.processes.as_ref().and_then(|found| found.as_ref().ok());
-    let mut page = new(name).lead(html! {
+    let lead = html! {
         (lead(contracts, &rhythm, &search))
         @if let Some(open) = open.and_then(|found| open_now(found.items.iter())) {
             " Tiene " a href="#procesos" { (open) } "."
         }
+    };
+    let page = new(name).lead(lead).actions(html! {
+        @if saves { (ui::main_btn("#guardar", "Guardar como oportunidad")) }
+        (follow(&caller, &Topic { kind: "body", key: &key, title: name }))
     });
-    if saves {
-        page = page.actions(ui::main_btn("#guardar", "Guardar como oportunidad"));
-    }
     let title = format!("{} para {name}", capital(&topic(&search)));
     let habits = html! {
         (habits::payments(&caller.app, &key, newest.buyer.nit.as_deref(), &found.payments))

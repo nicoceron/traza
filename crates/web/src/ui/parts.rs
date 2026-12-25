@@ -116,6 +116,13 @@ pub fn chips(name: &str, current: Option<&str>, options: &[(Option<&str>, String
     }
 }
 
+/// The same text with amounts and percentages that never part from their sign at the end of a
+/// line.
+pub(super) fn joined(text: impl ToHtml) -> Html {
+    let text = text.to_html().into_string();
+    Html::from_already_escaped(text.replace("$ ", "$\u{a0}").replace(" %", "\u{a0}%"))
+}
+
 /// One entry of a list of records.
 pub struct Item {
     pub href: String,
@@ -131,12 +138,12 @@ impl Item {
     }
     #[must_use]
     pub fn body(mut self, body: impl ToHtml) -> Self {
-        self.body = Some(body.to_html());
+        self.body = Some(joined(body));
         self
     }
     #[must_use]
     pub fn meta(mut self, meta: impl ToHtml) -> Self {
-        self.meta.push(meta.to_html());
+        self.meta.push(joined(meta));
         self
     }
     #[must_use]
@@ -150,9 +157,13 @@ pub fn items(items: impl IntoIterator<Item = Item>) -> Html {
     html! {
         ul.items {
             @for item in items {
+                @let away = item.href.starts_with("https://");
                 li {
                     div {
-                        h3 { a href=(item.href) { (item.title) } }
+                        h3 {
+                            a href=(item.href) target=[away.then_some("_blank")]
+                                rel=[away.then_some("noreferrer")] { (item.title) }
+                        }
                         @if let Some(body) = item.body { p { (body) } }
                         @if !item.meta.is_empty() {
                             div.meta { @for meta in item.meta { span { (meta) } } }

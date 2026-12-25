@@ -8,6 +8,7 @@ mod bodies;
 mod body;
 mod detail;
 mod finder;
+pub mod followed;
 mod history;
 mod money;
 mod nation;

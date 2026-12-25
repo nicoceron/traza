@@ -7,6 +7,7 @@ mod parts;
 mod project;
 mod save;
 
+pub(crate) use body::lead;
 use rust_decimal::{Decimal, prelude::ToPrimitive};
 use serde::Deserialize;
 use traza_kit::{Str, fmt, unchecked};

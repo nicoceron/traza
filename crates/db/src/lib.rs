@@ -26,7 +26,7 @@ pub use once::Key;
 pub use people::{Names, Person};
 pub use rusqlite::{self, Row, named_params, params, params_from_iter};
 pub use secret::{Pepper, write_private};
-pub use tx::Tx;
+pub use tx::{Tx, json_column};
 pub use vault::{Safe, Vault};
 
 include!(concat!(env!("OUT_DIR"), "/migrations.rs"));

@@ -14,7 +14,7 @@ use traza_kit::{
 };
 use traza_net::Evidence;
 use traza_web::{
-    App, Caller, Html, Out, Page, Path, Routes, Shared, html,
+    App, Caller, Html, Out, Page, Path, Routes, Shared, Topic, follow, html,
     ui::{self, Section, Tone},
 };
 
@@ -181,7 +181,8 @@ async fn page(caller: Caller, Path(typed): Path<String>) -> Out<Page> {
     }
     let title = excerpt(one.facts.object.as_deref().unwrap_or(&contract.object), TITLE);
     let title = if title.is_empty() { format!("Contrato {id}") } else { title };
-    let page = new(title).crumb(place, &*contract.buyer.name).lead(lead(&one));
+    let button = follow(&caller, &Topic { kind: "contract", key: &id, title: &title });
+    let page = new(title).crumb(place, &*contract.buyer.name).lead(lead(&one)).actions(button);
     if !plan::opens(&caller, Product::Contract) {
         return Ok(sourced(page, caller.get(), [&one.evidence], short(&one)));
     }

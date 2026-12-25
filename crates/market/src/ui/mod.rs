@@ -1,7 +1,7 @@
 //! Pages of the market: who buys, who supplies and what the official lists say.
 
 mod activity;
-mod address;
+pub(crate) mod address;
 mod announced;
 mod buyer;
 mod buyers;

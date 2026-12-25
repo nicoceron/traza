@@ -89,7 +89,6 @@ const PLAN_COLUMNS: [&str; 13] = [
 
 /// Processes open today that match a search, the first to close first.
 pub async fn processes(app: &App, search: &Search) -> Result<Announced> {
-    let today = time::today();
     let mut parts = words(search, "descripci_n_del_procedimiento");
     if let Some(class) = &search.class {
         parts.push(starts("codigo_principal_de_categoria", &format!("V1.{class}")));
@@ -97,6 +96,16 @@ pub async fn processes(app: &App, search: &Search) -> Result<Announced> {
     if let Some(names) = search.department.as_deref().and_then(places::published) {
         parts.push(one_of("departamento_entidad", names));
     }
+    open(app, parts).await
+}
+
+/// Processes that one buying unit has open today, in the same order.
+pub async fn processes_of(app: &App, buyer: &str) -> Result<Announced> {
+    open(app, vec![search::rows_of(&[buyer.to_owned()], true, "entidad")]).await
+}
+
+async fn open(app: &App, mut parts: Vec<Expr>) -> Result<Announced> {
+    let today = time::today();
     parts.push(eq("estado_de_apertura_del_proceso", "Abierto"));
     parts.push(gte("fecha_de_publicacion_del", today - TimeDelta::days(365)));
     parts.push(any([null("fecha_de_recepcion_de"), gte("fecha_de_recepcion_de", today)]));
@@ -122,6 +131,15 @@ pub async fn processes(app: &App, search: &Search) -> Result<Announced> {
 /// Plans of this year and the next that match a search and have not started yet, soonest
 /// first. Plans do not say in which department the buyer is.
 pub async fn plans(app: &App, search: &Search) -> Result<Announced> {
+    planned(app, search, LIMIT).await
+}
+
+/// The same with enough of them to tell which ones are new.
+pub async fn every_plan(app: &App, search: &Search) -> Result<Announced> {
+    planned(app, search, 10 * LIMIT).await
+}
+
+async fn planned(app: &App, search: &Search, limit: u32) -> Result<Announced> {
     let today = time::today();
     let mut parts = words(search, "descripcion");
     if let Some(class) = &search.class {
@@ -138,7 +156,7 @@ pub async fn plans(app: &App, search: &Search) -> Result<Announced> {
         .filter(all(parts))
         .asc("annio")
         .asc(":id")
-        .limit(LIMIT)
+        .limit(limit)
         .fresh(FRESH);
     let mut found = read(app, &select, Phase::Plans, |row| Details {
         name: "nombre_entidad",

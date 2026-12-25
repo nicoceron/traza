@@ -12,9 +12,9 @@ use traza_kit::{Error, Result, Str, fmt, nit, text::slug, time, unchecked};
 use traza_net::Evidence;
 use traza_reports::tabular::Format;
 use traza_web::{
-    Caller, Html, Out, Page, Path, Query, Response, Routes, Shared,
+    Caller, Html, Out, Page, Path, Query, Response, Routes, Shared, Topic,
     axum::response::IntoResponse,
-    html, redirect,
+    follow, html, redirect,
     ui::{self, Section},
 };
 
@@ -184,7 +184,7 @@ async fn page(
     let delivered = found.delivered.as_ref();
     let mut page = Page::new(&name, Section::Suppliers)
         .crumb("/suppliers", "Proveedores")
-        .actions(actions(&nit, &described));
+        .actions(actions(&caller, &nit, &name, &described));
     let around = found.around.as_ref().ok();
     let bids = around.and_then(|around| around.bids.as_ref().ok());
     if let Ok(delivered) = delivered {
@@ -248,10 +248,11 @@ async fn file(
     Ok(files::send(&caller, address.formato, &name, sheet, read)?)
 }
 
-fn actions(nit: &str, known: &Described) -> Html {
+fn actions(caller: &Caller, nit: &str, name: &str, known: &Described) -> Html {
     let candidate = known.companies.first().map(|company| company.candidate_id.as_str());
     html! {
         (ui::main_btn(&format!("/screening?empresa={nit}"), "Revisar en listas oficiales"))
+        (follow(caller, &Topic { kind: "company", key: nit, title: name }))
         @if let Some(id) = candidate {
             (ui::btn(&format!("/suppliers?para={}&empresa={id}", Purpose::Compare), "Comparar con otras"))
             (ui::btn(&verify_href(id), "Abrir un caso de contraparte"))

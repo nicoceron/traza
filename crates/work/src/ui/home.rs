@@ -12,11 +12,13 @@ use traza_web::{
     ui::{self, Column, Item, Mark},
 };
 
-use super::{BATCHES, CHANGES, PORTFOLIOS, WATCHES, changes, listing, new_batch, watches, words};
+use super::{
+    BATCHES, CHANGES, PORTFOLIOS, WATCHES, changes, follows, listing, new_batch, watches, words,
+};
 use crate::{
     batch,
     change::{State, history},
-    portfolio, store,
+    follow, portfolio, store,
     store::{READ, WRITE},
     unfinished::{self, About, Kind, Run},
     watch::{self, Activity, Pace, Watch},
@@ -80,23 +82,37 @@ async fn home(caller: Caller, Query(old): Query<Old>) -> Out<Response> {
     }
     let cases = caller.get::<Cases>();
     let starts = caller.can("case:create") && caller.can(WRITE);
+    let made = follow::made(&caller);
     let page = caller.read(|tx| {
+        let news = follows::news::latest(tx, made, 5)?;
+        let follows = !follow::things(tx, made)?.is_empty();
+        // Somebody who may not open cases can still follow what is public.
+        if !tx.can(READ) {
+            let body = html! {
+                @if let Some(news) = &news { (news) }
+                @else if follows { (quiet()) }
+                @else { (first(false, false)) }
+            };
+            return listing(tx, "Seguimiento", body);
+        }
         let names = tx.names()?;
         let watched = watch::board(tx, MOST)?;
         let waiting = waiting(tx, cases, &names)?;
         let running = running(tx)?;
         let due = due(tx, cases)?;
-        let empty = watched.is_empty()
+        let empty = !follows
+            && watched.is_empty()
             && batch::recent(tx, None, 1)?.0.is_empty()
             && portfolio::all(tx)?.is_empty();
         let body = html! {
+            @if let Some(news) = &news { (news) }
             @if let Some(waiting) = &waiting { (waiting) }
             @if let Some(running) = &running { (running) }
             @if !watched.is_empty() { (reads(&watched)) }
             @if !due.is_empty() { (reviews(&due, &names)) }
-            @if empty { (first(starts)) }
-            @else if waiting.is_none() && running.is_none() && due.is_empty() {
-                p { "No hay cambios por revisar ni nada en curso." }
+            @if empty { (first(starts, true)) }
+            @else if news.is_none() && waiting.is_none() && running.is_none() && due.is_empty() {
+                (quiet())
             }
         };
         listing(tx, "Seguimiento", body)
@@ -106,13 +122,22 @@ async fn home(caller: Caller, Query(old): Query<Old>) -> Out<Response> {
         .into_response())
 }
 
-/// What this part does, for a workspace that has not used it.
-fn first(starts: bool) -> Html {
+fn quiet() -> Html {
+    html! { p { "No hay novedades, cambios por revisar ni nada en curso." } }
+}
+
+/// What this part does, for a workspace that has not used it. `cases` tells whether whoever
+/// looks may open them.
+fn first(starts: bool, cases: bool) -> Html {
     let watch = format!("{}?vigilar={}", new_batch::NEW, Pace::Week);
     html! {
         section {
             h2 { "Deja de repetir la misma revisión a mano" }
             ul.starts {
+                li { a href=(follow::HERE) {
+                    strong { "Seguir entidades, contratos y búsquedas" }
+                    span { "Traza los mira cada mañana y te dice qué hay de nuevo, con lo que decía antes y lo que dice ahora." }
+                } }
                 @if starts {
                     li { a href=(new_batch::NEW) {
                         strong { "Revisar muchas empresas de una vez" }
@@ -123,10 +148,12 @@ fn first(starts: bool) -> Html {
                         span { "Traza vuelve a leer las listas cada semana, o cuando digas, y avisa si una empresa aparece en una nueva." }
                     } }
                 }
-                li { a href="/work/portafolios" {
-                    strong { "Repartir las empresas en grupos" }
-                    span { "Proveedores, clientes o lo que uses, cada empresa con quien responde por ella y la fecha en que toca volver a mirarla." }
-                } }
+                @if cases {
+                    li { a href="/work/portafolios" {
+                        strong { "Repartir las empresas en grupos" }
+                        span { "Proveedores, clientes o lo que uses, cada empresa con quien responde por ella y la fecha en que toca volver a mirarla." }
+                    } }
+                }
             }
         }
     }
@@ -270,14 +297,14 @@ fn reviews(due: &[Due], names: &Names) -> Html {
 
 /// What the first page of Traza shows of this part, when it has something to say to whoever
 /// opens it.
-pub fn pending(tx: &Tx, cases: &Cases) -> Result<Option<Html>> {
-    if !tx.can(READ) {
-        return Ok(None);
-    }
-    let (waiting, running) = (waiting(tx, cases, &tx.names()?)?, running(tx)?);
-    let something = waiting.is_some() || running.is_some();
+pub fn pending(tx: &Tx, cases: &Cases, made: bool) -> Result<Option<Html>> {
+    let news = if tx.can(follow::READ) { follows::news::latest(tx, made, 3)? } else { None };
+    let (waiting, running) =
+        if tx.can(READ) { (waiting(tx, cases, &tx.names()?)?, running(tx)?) } else { (None, None) };
+    let something = news.is_some() || waiting.is_some() || running.is_some();
     Ok(something.then(|| {
         html! {
+            @if let Some(news) = news { (news) }
             @if let Some(waiting) = waiting { (waiting) }
             @if let Some(running) = running { (running) }
         }

@@ -189,7 +189,7 @@ base("it asks the tables in SQL and cites their rows", async ({ desk, page }) =>
   desk.claude.will(
     () => reads(["tablas", { tabla: null }]),
     (talk) => {
-      table = /^(\S+): .*[Cc]ontratos/m.exec(talk.last)![1]!;
+      table = /^(\S+): .*Contratos Electr/m.exec(talk.last)![1]!;
       return reads(["tablas", { tabla: table }], ["tablas", { tabla: "no_existe" }]);
     },
     (talk) => {

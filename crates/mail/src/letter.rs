@@ -26,14 +26,22 @@ pub(crate) enum Part {
         text: String,
         href: Option<String>,
     },
-    /// One thing that changed.
-    Change {
-        what: String,
-        before: Option<String>,
-        now: String,
-        source: Option<(String, String)>,
-    },
+    Change(Change),
     Facts(Vec<(String, String)>),
+}
+
+/// One thing that is different.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Change {
+    /// What happened, in a few words.
+    pub what: String,
+    /// To what it happened, and its address when it has a page.
+    pub about: Option<(String, Option<String>)>,
+    pub detail: Option<String>,
+    pub before: Option<String>,
+    pub now: Option<String>,
+    /// Name and address of where it was read.
+    pub source: Option<(String, String)>,
 }
 
 impl Letter {
@@ -71,23 +79,14 @@ impl Letter {
         self.with(Part::Heading { text: text.into(), href })
     }
 
-    /// One thing that changed: how it was, when there was something before, and how it is now.
-    /// `source` is the name and the address of where it was read.
     #[must_use]
-    pub fn change(
-        self,
-        what: impl Into<String>,
-        before: Option<String>,
-        now: impl Into<String>,
-        source: Option<(String, String)>,
-    ) -> Self {
-        self.with(Part::Change { what: what.into(), before, now: now.into(), source })
+    pub fn change(self, change: Change) -> Self {
+        self.with(Part::Change(change))
     }
 
     #[must_use]
-    pub fn facts(self, rows: impl IntoIterator<Item = (&'static str, String)>) -> Self {
-        let rows = rows.into_iter().map(|(name, value)| (name.to_owned(), value)).collect();
-        self.with(Part::Facts(rows))
+    pub fn facts(self, rows: impl IntoIterator<Item = (String, String)>) -> Self {
+        self.with(Part::Facts(rows.into_iter().collect()))
     }
 
     /// Why it arrives. Every letter says it.

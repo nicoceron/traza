@@ -140,6 +140,20 @@ pub(crate) fn wants(tx: &Tx) -> Result<Wants> {
     found.ok_or_else(crate::members::missing)
 }
 
+/// Where and from which hour the news of what a person follows arrive.
+pub struct Reach {
+    /// Nobody can write to them without one.
+    pub address: Option<String>,
+    pub news: bool,
+    pub hour: i64,
+}
+
+/// The same for the person of this transaction, as things stand.
+pub fn reach(tx: &Tx) -> Result<Reach> {
+    let wants = wants(tx)?;
+    Ok(Reach { address: wants.address().map(Into::into), news: wants.news, hour: wants.hour })
+}
+
 /// What a person wants to receive. A box that is not ticked does not arrive.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, default)]

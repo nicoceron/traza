@@ -171,7 +171,7 @@ pub(crate) fn charged(tx: &Tx, tenant: &str) -> Result<bool> {
 /// away from people and keys. A report shared by someone else and the files they ask for belong
 /// to another workspace, which answers for its own subscription.
 fn free(path: &str) -> bool {
-    const START: [&str; 19] = [
+    const START: [&str; 20] = [
         "/entrar",
         "/salir",
         "/empezar",
@@ -184,6 +184,8 @@ fn free(path: &str) -> bool {
         "/submit",
         "/sugerencias",
         "/support",
+        // One public body can be followed without a plan, and the rest left.
+        "/work/siguiendo",
         "/v1/auth/",
         "/v1/billing/",
         "/v1/identity/members/",

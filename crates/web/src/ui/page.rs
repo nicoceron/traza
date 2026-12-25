@@ -3,6 +3,7 @@ use http::StatusCode;
 use maud::{DOCTYPE, Html, ToHtml, html};
 use traza_kit::{At, Error, Kind, fmt, time};
 
+use super::parts::joined;
 use crate::{Req, assets};
 
 /// Where a page lives in the navigation.
@@ -59,7 +60,7 @@ const MAIN: &[Entry] = &[
 
 const FOLLOW: &[Entry] = &[
     guarded(Section::Review, "/review-queue", "Por revisar", "case:read"),
-    guarded(Section::Work, "/work", "Seguimiento", "case:read"),
+    guarded(Section::Work, "/work", "Seguimiento", "entity:read"),
     guarded(Section::Research, "/investigations", "Investigaciones", "investigation:read"),
     guarded(Section::Scenarios, "/scenarios", "Escenarios", "case:read"),
     guarded(Section::Lists, "/lists", "Listas propias", "private_list:screen"),
@@ -152,10 +153,7 @@ impl Page {
     /// One sentence that says what this page is for or what it found.
     #[must_use]
     pub fn lead(mut self, lead: impl ToHtml) -> Self {
-        // An amount never parts from its sign at the end of a line.
-        let lead = lead.to_html().into_string();
-        let lead = lead.replace("$ ", "$\u{a0}").replace(" %", "\u{a0}%");
-        self.lead = Some(Html::from_already_escaped(lead));
+        self.lead = Some(joined(lead));
         self
     }
     /// A parent page.

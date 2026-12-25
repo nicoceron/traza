@@ -50,6 +50,7 @@ test("a file is found by what one of its pages says, until somebody erases it", 
   const dialog = page.getByRole("dialog", { name: "Eliminar este documento" });
   await dialog.getByLabel("Por qué lo eliminas").fill("Llegó a la carpeta equivocada.");
   await press(dialog, "Eliminar para siempre");
+  await expect(page.getByRole("status").filter({ hasText: `${letter.name} se eliminó` })).toBeVisible();
   await expect(page.getByRole("link", { name: letter.name })).toHaveCount(0);
   expect((await call<Found>("search.documents", { query: word })).hits).toEqual([]);
   await page.goto(`/search?q=${word}`);
