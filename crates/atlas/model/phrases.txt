@@ -141,7 +141,6 @@ nombre serie => serie_documental.nombre
 nombre serie documental => serie_documental.nombre
 = serie => serie_documental.nombre
 = serie documental => serie_documental.nombre
-serie documental s => serie_documental.nombre
 codigo subserie => serie_documental.codigo@subserie
 nombre subserie => serie_documental.nombre@subserie
 subserie documental => serie_documental.nombre@subserie
@@ -282,7 +281,6 @@ representante legal => representante.nombre
 nombre suplente => representante.nombre@suplente
 grupo niif => empresa.categoria@grupo niif
 personal ocupado => empresa.cantidad@personal ocupado
-per ocu => empresa.cantidad@personal ocupado
 personal => empresa.cantidad@personal
 activo total => estado_financiero.valor@activo total
 total activo => estado_financiero.valor@activo total
@@ -291,7 +289,6 @@ total patrimonio => estado_financiero.valor@patrimonio
 ingreso operacional => estado_financiero.valor@ingreso operacional
 ganancia perdida => estado_financiero.valor@ganancia o perdida
 utilidad => estado_financiero.valor@utilidad
-activo sin ajuste => estado_financiero.valor@activo
 bic ley 1901 => empresa.marca@sociedad de beneficio e interes colectivo
 beneficio ley 1780 => empresa.marca@beneficio ley 1780
 matricula mercantil => matricula.codigo
@@ -461,7 +458,7 @@ fami persona hogar => hogar.cantidad@personas
 fami cuarto hogar => hogar.cantidad@cuartos
 fami trabajo labor padre => padre.ocupacion
 fami trabajo labor madre => madre.ocupacion
-cole => institucion_educativa.dato #texto
+= cole => institucion_educativa.nombre
 desemp => prueba_saber.categoria@desempeno
 punt => prueba_saber.puntaje
 puntaje => prueba_saber.puntaje
@@ -490,17 +487,18 @@ uni med => paciente.unidad@edad
 nombre nacionalidad => paciente.nacionalidad
 per etn => paciente.etnia
 nombre grupo poblacional => paciente.poblacion_especial
-gp => paciente.poblacion_especial
+gp * => paciente.poblacion_especial
 gp discapa => paciente.discapacidad
 gp gestan => paciente.condicion_salud@gestante
 sem ges => paciente.condicion_salud@semanas de gestacion
 tip ss => paciente.regimen_salud
 cod ase => aseguradora.codigo
 pac hos => paciente.marca@hospitalizado !sensitive
-con fin => paciente.estado@final !sensitive
+== con fin => paciente.estado@final !sensitive
+== con fin_ => paciente.estado@final !sensitive
 tip cas => enfermedad.tipo@caso
-ini sin => enfermedad.fecha_inicio@sintomas
-fec con => enfermedad.fecha@consulta
+== ini sin => enfermedad.fecha_inicio@sintomas
+== fec con => enfermedad.fecha@consulta
 fec hos => enfermedad.fecha@hospitalizacion
 fec def => defuncion.fecha
 cer def => defuncion.codigo@certificado !personal
@@ -738,10 +736,626 @@ numerador => indicador.cantidad@numerador #decimal
 denominador => indicador.cantidad@denominador #decimal
 resultado => indicador.resultado
 linea base => indicador.resultado@linea base
-= meta => indicador.resultado@meta
+meta => indicador.resultado@meta
+descripcion meta => indicador.descripcion@meta
+nombre meta => indicador.nombre@meta
+meta producto => indicador.resultado@meta de producto
+codigo meta => indicador.codigo@meta
+tipo meta => indicador.tipo@meta
+avance meta => indicador.resultado@avance
 = indicador => indicador.nombre
 nombre indicador => indicador.nombre
 codigo indicador => indicador.codigo
 formula => indicador.descripcion@formula
 = variable => indicador.nombre@variable
 = dimension => indicador.nombre@dimension
+
+## Names that only mean something written exactly so
+== x => *.este
+== y => *.norte
+== este => *.este
+== norte => *.norte
+== coordenada este => *.este
+== coordenadas este => *.este
+== coor este => *.este
+== coord este => *.este
+== coordenada x => *.longitud
+== coordenadas x => *.longitud
+== coord x => *.longitud
+== coor x => *.longitud
+== coor y => *.latitud
+== coord y => *.latitud
+== coordenada y => *.latitud
+== coordenadas y => *.latitud
+== punto x => *.longitud
+== punto y => *.latitud
+== mar/n => *.resultado@marzo
+== fuente => *.origen_dato
+== fuentes => *.origen_dato
+== fuente primaria => *.origen_dato@primaria
+== fuente de informacion => *.origen_dato
+== fuente de la informacion => *.origen_dato
+== fuente de datos => *.origen_dato
+== fuente del dato => *.origen_dato
+
+## Chambers of commerce: the export of the national registry (RUES)
+== cam prop => propietario.codigo@camara
+== mat prop => propietario.codigo@matricula
+== ide prop => propietario.documento
+== nit prop => propietario.nit
+== nom prop => propietario.nombre
+== dir prop => propietario.direccion
+== mun prop => municipio.nombre@propietario
+== tel 1 prop => propietario.telefono
+== tel 2 prop => propietario.telefono@segundo
+== tel prop 1 => propietario.telefono
+== tel prop 2 => propietario.telefono@segundo
+== email prop => propietario.correo
+== mot can => matricula.causa@cancelacion #texto
+== texto mot can => matricula.causa@cancelacion #texto
+== cod oj => empresa.codigo@organizacion juridica
+== oj => empresa.tipo@organizacion juridica
+== tipo oj => empresa.tipo@organizacion juridica
+== cat oj => empresa.categoria@organizacion juridica
+== desc organizacion => empresa.tipo@organizacion juridica
+== rep legal => representante.documento
+== rep legal 1 => representante.documento
+== rep legal 2 => representante.documento@segundo
+== num ide suplente => representante.documento@suplente
+== num ide suplente 1 => representante.documento@suplente
+== num ide suplente 2 => representante.documento@segundo suplente
+== tip ide repleg => representante.tipo_documento
+== tip ide repleg 1 => representante.tipo_documento
+== tip ide repleg 2 => representante.tipo_documento@segundo
+== tip ide suplente => representante.tipo_documento@suplente
+== tip ide suplente 1 => representante.tipo_documento@suplente
+== tip ide suplente 2 => representante.tipo_documento@segundo suplente
+== nombre suplente 1 => representante.nombre@suplente
+== nombre suplente 2 => representante.nombre@segundo suplente
+== ben ley 1780 mat => empresa.marca@beneficio ley 1780 al matricularse
+== man ley 1780 ren => empresa.marca@mantiene beneficio ley 1780
+== cum ley 1780 ren => empresa.marca@cumple ley 1780
+== ren ley 1780 ren => empresa.marca@renuncia al beneficio ley 1780
+== ben art 7 => empresa.marca@beneficio articulo 7 de la ley 1429
+== bic ley 1901 2018 => empresa.marca@sociedad de beneficio e interes colectivo
+== aut env => empresa.marca@autoriza recibir mensajes
+== importa exporta => empresa.tipo@importa o exporta
+acti => estado_financiero.valor@activos
+fecha pag ren => matricula.fecha@pago de la renovacion
+fren => matricula.fecha@renovacion
+== por ext tot => empresa.porcentaje@capital extranjero
+== por ext pub => empresa.porcentaje@capital extranjero publico
+== por ext pri => empresa.porcentaje@capital extranjero privado
+== por nal tot => empresa.porcentaje@capital nacional
+== por nal pub => empresa.porcentaje@capital nacional publico
+== por nal pri => empresa.porcentaje@capital nacional privado
+== cla gen esadl => organizacion.tipo@clase general
+== cla espe esadl => organizacion.tipo@clase especial
+== cla econ soli => organizacion.tipo@economia solidaria
+== patrim esadl => estado_financiero.valor@patrimonio
+== ing tam empresarial => estado_financiero.valor@ingreso que define el tamano
+== ciiu tam empresarial => actividad_economica.codigo@define el tamano #ciiu
+== ano datos tam empresarial => empresa.anio@datos del tamano
+== fecha datos tam empresarial => empresa.fecha@datos del tamano
+== tam empresa => empresa.categoria@tamano
+== vlr establec => establecimiento.valor@activos vinculados
+== cos ven => estado_financiero.valor@costo de ventas
+== gas imp => estado_financiero.valor@gasto por impuestos
+== gas operacionales => estado_financiero.valor@gasto operacional
+== gas no operac => estado_financiero.valor@gasto no operacional
+== util operacional => estado_financiero.valor@utilidad operacional
+== util neta => estado_financiero.valor@utilidad neta
+== ing operaciones => estado_financiero.valor@ingreso operacional
+== ing no operacionales => estado_financiero.valor@ingreso no operacional
+== pasivo patrim => estado_financiero.valor@pasivo y patrimonio
+== pasivo lrg plazo => estado_financiero.valor@pasivo a largo plazo
+== activo valoriz => estado_financiero.valor@valorizaciones
+== activo otros => estado_financiero.valor@otros activos
+activo corriente => estado_financiero.valor@activo corriente
+activo no corriente => estado_financiero.valor@activo no corriente
+activo fijo => estado_financiero.valor@activo fijo
+pasivo corriente => estado_financiero.valor@pasivo corriente
+pasivo no corriente => estado_financiero.valor@pasivo no corriente
+capital social => estado_financiero.valor@capital social
+capital pagado => estado_financiero.valor@capital pagado
+capital suscrito => estado_financiero.valor@capital suscrito
+== capital autoriz => estado_financiero.valor@capital autorizado
+== aporte total => empresa.valor@aportes
+== aporte trabajo => empresa.valor@aportes en trabajo
+== aporte dinero => empresa.valor@aportes en dinero
+== aporte activos => empresa.valor@aportes en activos
+== aporte laboral => empresa.valor@aportes laborales
+== aporte laboral adi => empresa.valor@aportes laborales adicionales
+== ctr embargo => empresa.marca@embargo
+== ctr afiliacion => empresa.marca@afiliada a la camara
+== fec afil => empresa.fecha@afiliacion a la camara
+== anio ren afil => empresa.anio@renovacion de la afiliacion
+== fec ult pag afil => empresa.fecha@ultimo pago de afiliacion
+== val ult pag afil => empresa.valor@ultimo pago de afiliacion
+== num acta can aflia => empresa.codigo@acta que cancela la afiliacion
+== fec acta can aflia => empresa.fecha@acta que cancela la afiliacion
+== cant est bd => empresa.cantidad@establecimientos
+== cant suc age bd => empresa.cantidad@sucursales y agencias
+== num socios => empresa.cantidad@socios
+== nom seg con => responsable.nombre@segundo contacto !personal
+== car seg con => responsable.ocupacion@segundo contacto
+== proponente => empresa.codigo@registro de proponentes
+== tiempo fun => empresa.duracion@funcionamiento
+== dia mat => matricula.dia
+== mes mat => matricula.mes
+== ano mat => matricula.anio
+== dia ren => matricula.dia@renovacion
+== mes ren => matricula.mes@renovacion
+== ano ren => matricula.anio@renovacion
+== dia can => matricula.dia@cancelacion
+== mes can => matricula.mes@cancelacion
+== ano can => matricula.anio@cancelacion
+== numalcaldia => matricula.codigo@alcaldia
+== empren social => empresa.marca@emprendimiento social
+== estado mat => matricula.estado
+== desc categoria => matricula.categoria
+== mat establecimiento => establecimiento.codigo@matricula
+== tienelibros => empresa.marca@lleva libros de comercio
+== libros comercio => empresa.marca@lleva libros de comercio
+== part muj => empresa.porcentaje@participacion de mujeres
+== porc part muj => empresa.porcentaje@participacion de mujeres
+== cant mujeres => empresa.cantidad@mujeres vinculadas
+== cant mujeres car dir => empresa.cantidad@mujeres en cargos directivos
+== est datos => empresa.estado@datos
+== tipo local => establecimiento.tipo@local
+== tipo propiedad => establecimiento.tipo@propiedad
+== personal => empresa.cantidad@personal
+fecha disolucion => empresa.fecha@disolucion
+
+## Saber tests: the student, the home and the school (ICFES)
+estu disc * => estudiante.discapacidad !sensitive
+estu pais reside => pais.nombre@residencia
+== estu areareside => zona.tipo@residencia
+== estu area reside => zona.tipo@residencia
+== estu pagomatriculabeca => estudiante.marca@paga con beca
+== estu pagomatriculacredito => estudiante.marca@paga con credito
+== estu pagomatriculapadres => estudiante.marca@paga la familia
+== estu pagomatriculapropio => estudiante.marca@paga con recursos propios
+== estu cursodocentesies => estudiante.marca@se preparo con docentes de su institucion
+== estu cursoiesapoyoexterno => estudiante.marca@se preparo con apoyo externo
+== estu cursoiesexterna => estudiante.marca@se preparo en otra institucion
+== estu simulacrotipoicfes => estudiante.marca@hizo un simulacro
+== estu actividadrefuerzoareas => estudiante.marca@reforzo areas
+== estu actividadrefuerzogeneric => estudiante.marca@reforzo competencias genericas
+== estu comocapacitoexamensb11 => estudiante.categoria@como se preparo
+== estu nse ies => institucion_educativa.categoria@nivel socioeconomico
+== estu nse establecimiento => institucion_educativa.categoria@nivel socioeconomico
+== estu nse individual => estudiante.categoria@nivel socioeconomico
+== estu inse individual => estudiante.tasa@indice socioeconomico
+== estu horassemanatrabaja => estudiante.duracion@trabajo semanal
+== estu semestrecursa => estudiante.semestre
+== estu valormatriculauniversidad => estudiante.valor@matricula
+== estu exterior => estudiante.marca@vive en el exterior
+== estu cole termino => institucion_educativa.nombre@donde termino el bachillerato
+== estu otrocole termino => institucion_educativa.nombre@donde termino el bachillerato
+== estu coddane cole termino => institucion_educativa.codigo@donde termino el bachillerato
+== estu cod cole mcpio termino => municipio.codigo@donde termino el bachillerato
+== estu tituloobtenidobachiller => estudiante.nivel_educativo@titulo de bachiller
+== estu metodo prgm => programa_academico.tipo@metodologia
+== estu prgm academico => programa_academico.nombre
+== estu prgm municipio => municipio.nombre@programa
+== estu prgm departamento => departamento.nombre@programa
+== estu prgm codmunicipio => municipio.codigo@programa
+== estu inst municipio => municipio.nombre@institucion
+== estu inst departamento => departamento.nombre@institucion
+== estu inst codmunicipio => municipio.codigo@institucion
+== estu nivel prgm academico => programa_academico.categoria@nivel
+== estu nucleo pregrado => programa_academico.categoria@nucleo basico
+== estu snies prgmacademico => programa_academico.codigo
+== estu tipodocumentosb11 => estudiante.tipo_documento@saber 11
+== estu estadoinvestigacion => estudiante.estado@validez del resultado
+== estu generacion e => estudiante.categoria@generacion e
+== estu tieneetnia => estudiante.etnia
+== estu dedicacionlecturadiaria => estudiante.duracion@lectura diaria
+== estu dedicacioninternet => estudiante.duracion@internet diario
+== estu tiporemuneracion => estudiante.tipo@remuneracion
+== estu estadocivil => estudiante.estado_civil
+== estu etnia => estudiante.etnia
+== estu limita motriz => estudiante.discapacidad
+== estu trabaja => estudiante.marca@trabaja
+== estu repite => estudiante.marca@repite
+== estu veces estado => estudiante.cantidad@presentaciones del examen
+== fami cuantoscompartebano => hogar.cantidad@personas que comparten el bano
+== fami comecerealfrutoslegumbre => hogar.frecuencia@come cereales frutos y legumbres
+== fami comelechederivados => hogar.frecuencia@come leche y derivados
+== fami comecarnepescadohuevo => hogar.frecuencia@come carne pescado y huevo
+== fami situacioneconomica => hogar.categoria@situacion economica
+== fami numlibros => hogar.cantidad@libros
+== fami tienehornomicroogas => hogar.marca@tiene horno
+== fami tieneconsolavideojuegos => hogar.marca@tiene consola
+== fami tieneserviciotv => hogar.marca@tiene television por suscripcion
+== fami tienelavadora => hogar.marca@tiene lavadora
+== fami tienemotocicleta => hogar.marca@tiene motocicleta
+== fami tieneautomovil => hogar.marca@tiene automovil
+== fami tienecomputador => hogar.marca@tiene computador
+== fami tieneinternet => hogar.marca@tiene internet
+== inst cod institucion => institucion_educativa.codigo
+== inst nombre institucion => institucion_educativa.nombre
+== inst caracter academico => institucion_educativa.tipo@caracter academico
+== inst origen => institucion_educativa.tipo@origen
+== cole caracter => institucion_educativa.tipo@caracter
+== cole genero => institucion_educativa.tipo@genero de los estudiantes
+== cole jornada => institucion_educativa.tipo@jornada
+== cole naturaleza => institucion_educativa.tipo@oficial o privada
+== cole bilingue => institucion_educativa.marca@bilingue
+== cole calendario => institucion_educativa.tipo@calendario
+== cole area ubicacion => zona.tipo@colegio
+== cole mcpio ubicacion => municipio.nombre@colegio
+== cole depto ubicacion => departamento.nombre@colegio
+== cole cod mcpio ubicacion => municipio.codigo@colegio
+== cole cod depto ubicacion => departamento.codigo@colegio
+== cole nombre sede => sede.nombre
+== cole nombre establecimiento => institucion_educativa.nombre
+== cole cod dane sede => sede.codigo
+== cole cod dane establecimiento => institucion_educativa.codigo
+== cole cod dane institucion => institucion_educativa.codigo
+== cole codigo icfes => institucion_educativa.codigo@icfes
+== cole cod icfes => institucion_educativa.codigo@icfes
+== cole sede principal => sede.marca@principal
+== gruporeferencia => programa_academico.categoria@grupo de referencia
+pnal => prueba_saber.mediana@percentil nacional
+pnbc => prueba_saber.mediana@percentil en el nucleo basico
+desem => prueba_saber.categoria@desempeno
+desempeno => prueba_saber.categoria@desempeno
+
+## Register of victims (Unidad para las Víctimas)
+== nom rpt => informacion.fecha@corte del reporte
+== per sa => victima.cantidad@sujetas a atencion
+== per decla => victima.cantidad@declaracion
+== per ubic => victima.cantidad@ubicacion
+== per llegada => victima.cantidad@llegada
+== param hecho => delito.codigo@hecho victimizante
+== eventos => evento.cantidad
+== cod dt => dependencia.codigo@direccion territorial
+== dir territorial => dependencia.nombre@direccion territorial
+== cod estado depto => departamento.codigo
+== estado depto => departamento.nombre
+== cod ciudad muni => municipio.codigo
+== ciudad municipio => municipio.nombre
+ciclo vital => persona.grupo_edad
+
+## Cadastral registers 1 and 2 (IGAC)
+habitacion/n => predio.cantidad@habitaciones
+bano/n => predio.cantidad@banos
+piso/n => predio.cantidad@pisos
+local/n => predio.cantidad@locales
+tipificacion/n => predio.codigo@tipificacion
+uso/n => predio.codigo@uso
+zona fisica => predio.codigo@zona homogenea fisica
+zona economica => predio.codigo@zona homogenea economica
+== puntaje 1 => predio.puntaje@construccion 1
+== puntaje 2 => predio.puntaje@construccion 2
+== puntaje 3 => predio.puntaje@construccion 3
+== total registros => informacion.cantidad@registros del predio
+== numero de orden => propietario.codigo@orden
+== numero orden => propietario.codigo@orden
+== numero_orden => propietario.codigo@orden
+
+## Public health events by district (Cali and others)
+== nav f => mujer.cantidad@corregimiento de navarro
+== nav m => hombre.cantidad@corregimiento de navarro
+== tot nav => enfermedad.cantidad@corregimiento de navarro
+== ru f => mujer.cantidad@zona rural
+== ru m => hombre.cantidad@zona rural
+== tot ru => enfermedad.cantidad@zona rural
+
+## Age groups that head a column of counts
+primera infancia/n => persona.cantidad@primera infancia
+infancia/n => persona.cantidad@infancia
+adolescencia/n => persona.cantidad@adolescencia
+juventud/n => persona.cantidad@juventud
+adultez/n => persona.cantidad@adultez
+persona mayor/n => persona.cantidad@persona mayor
+vejez/n => persona.cantidad@persona mayor
+lgtbiq/n => persona.cantidad@poblacion lgtbiq
+indigena/n => persona.cantidad@indigena
+afrocolombiano/n => persona.cantidad@afrocolombiana
+afrodescendiente/n => persona.cantidad@afrodescendiente
+raizal/n => persona.cantidad@raizal
+palenquero/n => persona.cantidad@palenquera
+rrom/n => persona.cantidad@rrom
+no binario/n => persona.cantidad@no binario
+desplazado/n => persona.cantidad@desplazada
+migrante/n => persona.cantidad@migrante
+urbano/n => persona.cantidad@zona urbana
+rural/n => persona.cantidad@zona rural
+
+## Money by source of funds in policy follow-ups
+sgr => ingreso.valor@sistema general de regalias
+recurso gestionado => ingreso.valor@recursos gestionados
+
+## Territorial budgets
+= inicial/n => presupuesto.valor@inicial
+= definitivo/n => presupuesto.valor@definitivo
+estimativo inicial => presupuesto.valor@inicial
+estimativo final => presupuesto.valor@definitivo
+compromiso obligar => presupuesto.valor@compromisos por obligar
+apropiacion no afectada => presupuesto.valor@sin comprometer
+desaplazamiento => presupuesto.valor@desaplazamiento
+reconocimiento anterior => presupuesto.valor@reconocimiento anterior
+cpc => producto.codigo@clasificacion central de productos
+codigo chip => entidad.codigo@chip
+codigochip => entidad.codigo@chip
+
+## Health services
+ambulatorio/t => servicio.marca@ambulatorio
+hospitalario/t => servicio.marca@hospitalario
+domiciliario/t => servicio.marca@domiciliario
+= especialidad => servicio.categoria@especialidad medica
+habilitado/t => servicio.marca@habilitado
+clpr nombre => prestador_salud.tipo
+clpr codigo => prestador_salud.tipo@codigo
+naju nombre => prestador_salud.tipo@naturaleza juridica
+naju codigo => prestador_salud.tipo@codigo de naturaleza juridica
+apgar => nacimiento.puntaje@apgar
+codigo supersalud => aseguradora.codigo@supersalud
+atc => medicamento.codigo@clasificacion anatomica
+
+## Sports, asset registers and other names with one clear reading
+deporte => programa.categoria@deporte
+disciplina deportiva => programa.categoria@deporte
+= problema => proyecto.descripcion@problema
+ambito geografico => informacion.categoria@ambito geografico
+= analogo => informacion.medio_conservacion@analogo #si_no
+= fisica => informacion.medio_conservacion@fisico #si_no
+conservacion digital => informacion.medio_conservacion@digital #si_no
+= parcial => informacion.excepcion@parcial #si_no
+= total/t => informacion.excepcion@total #si_no
+= reservada => informacion.reservada #si_no
+= clasificada => informacion.clasificada #si_no
+= publica/t => informacion.publicada@publica #si_no
+etc => entidad.nombre@entidad territorial certificada
+nunique => expediente.cantidad
+cilindraje => vehiculo.volumen@cilindraje
+index => *.tecnico
+ancestro racial => persona.etnia
+pertenencia grupal => victima.categoria@pertenencia grupal
+militante politico => victima.categoria@militancia politica !sensitive
+lugar expedicion documento => municipio.nombre@expedicion del documento
+lug expedicion => municipio.nombre@expedicion del documento
+lug nacimiento => municipio.nombre@nacimiento
+problema => proyecto.descripcion@problema
+nie => empresa.codigo@identificador de la empresa
+are esp nombre => empresa.nombre@prestador
+are esp codigo => empresa.codigo@prestador
+subsidiado/t => persona.regimen_salud@subsidiado
+contributivo/t => persona.regimen_salud@contributivo
+
+## Single words and short names seen in many tables
+= bandera => aire.categoria@validez del dato
+bandera => aire.categoria@validez del dato
+pdm => programa.nombre@plan de desarrollo municipal
+estamento => persona.categoria@estamento
+esextranjero => paciente.marca@extranjero
+talla/n => persona.distancia@talla
+dane ant => institucion_educativa.codigo@dane anterior
+dane act => institucion_educativa.codigo@dane actual
+dane nombre poblado => centro_poblado.nombre
+= acto => norma.nombre
+= accion => programa.nombre@accion
+= comision => entidad.nombre@comision
+= instrumento => documento.nombre@instrumento
+= literal => norma.codigo@literal
+= numeral => norma.codigo@numeral
+= paragrafo => norma.codigo@paragrafo
+= vinculacion => servidor.tipo@vinculacion
+= alerta => *.observacion@alertas
+= circunstancia => delito.categoria@circunstancia
+= dominio => *.web@dominio
+= preferencial => persona.cantidad@atencion preferencial
+= destino/t => *.objeto@destino
+= calendario => institucion_educativa.tipo@calendario
+expedido => certificado.nombre@quien expide
+= demandado => expediente.nombre@demandado !personal
+= demandante => expediente.nombre@demandante !personal
+= actor => expediente.nombre@demandante !personal
+= fila => *.tecnico
+grse nombre => servicio.categoria@grupo
+grse codigo => servicio.codigo@grupo
+serv nombre => servicio.nombre
+serv codigo => servicio.codigo
+nusd => aseo.codigo@sitio de disposicion final
+ium => medicamento.codigo@ium
+cantidad cum => medicamento.cantidad@presentacion
+consecutivo cum => medicamento.codigo@consecutivo cum
+expediente cum => medicamento.codigo@expediente
+estado cum => medicamento.estado
+nombre rol => medicamento.nombre@titular o fabricante
+tipo rol => medicamento.tipo@rol de la empresa
+registro sanitario => medicamento.codigo@registro sanitario
+principio activo => medicamento.nombre@principio activo
+via administracion => medicamento.tipo@via de administracion
+= concentracion => medicamento.descripcion@concentracion
+forma farmaceutica => medicamento.tipo@forma farmaceutica
+unidad referencia => medicamento.unidad@referencia
+muestra medica => medicamento.marca@muestra medica
+ca cine => programa_academico.codigo@campo amplio cine
+cd cine => programa_academico.codigo@campo detallado cine
+ce cine => programa_academico.codigo@campo especifico cine
+centro comunitario/n => emergencia.cantidad@centros comunitarios afectados
+probability => indicador.porcentaje@probabilidad
+procesador => equipo.descripcion@procesador
+memoria ram => equipo.capacidad@memoria
+disco duro => equipo.capacidad@disco
+propiedad/t => predio.tipo@propiedad
+orientacion => indicador.categoria@orientacion
+discapacitado => persona.discapacidad
+rural disperso => zona.tipo@rural disperso
+
+## Births and deaths as DANE codes them (microdata of vital statistics)
+== a defun => zona.tipo@defuncion
+== areanac => zona.tipo@nacimiento
+== area res => zona.tipo@residencia
+== sit defun => defuncion.categoria@sitio
+== sit parto => nacimiento.categoria@sitio
+== otro sit => nacimiento.categoria@otro sitio
+== est civil => persona.estado_civil
+== est civm => madre.estado_civil
+== niv edum => madre.nivel_educativo
+== niv edup => padre.nivel_educativo
+== nivel edu => persona.nivel_educativo
+== ultcurfal => persona.nivel_educativo@ultimo ano aprobado
+== ultcurmad => madre.nivel_educativo@ultimo ano aprobado
+== ultcurpad => padre.nivel_educativo@ultimo ano aprobado
+== gru ed1 => persona.grupo_edad@codigo dane
+== gru ed2 => persona.grupo_edad@codigo dane
+== muerteporo => defuncion.marca@por la ocupacion
+== simuertepo => defuncion.categoria@por la ocupacion
+== idpertet => persona.etnia
+== codpres => pais.codigo@residencia
+== codptore => departamento.codigo@residencia
+== codmunre => municipio.codigo@residencia
+== codocur => departamento.codigo@hecho
+== codmunoc => municipio.codigo@hecho
+== barriofall => barrio.nombre@residencia
+== veredafall => vereda.nombre@residencia
+== seg social => persona.regimen_salud
+== idadmisalu => aseguradora.codigo
+== idclasadmi => aseguradora.tipo
+== pman muer => defuncion.categoria@manera probable de muerte
+== man muer => defuncion.categoria@manera de muerte
+== cons exp => defuncion.categoria@quien certifica
+== mu parto => defuncion.categoria@momento respecto del parto
+== t parto => nacimiento.tipo@parto
+== tipo emb => nacimiento.tipo@embarazo
+== t ges => nacimiento.duracion@semanas de gestacion
+== peso nac => menor.peso@al nacer
+== talla nac => menor.distancia@talla al nacer
+== n hijosv => madre.cantidad@hijos nacidos vivos
+== n hijosm => madre.cantidad@hijos nacidos muertos
+== emb fal => defuncion.marca@embarazada al morir
+== emb sem => defuncion.marca@embarazada en las seis semanas previas
+== emb mes => defuncion.marca@embarazada en los doce meses previos
+== comocuhec => defuncion.descripcion@como ocurrio el hecho
+== asis med => defuncion.marca@recibio asistencia medica
+== causa 666 => defuncion.causa@lista 6 67 de la ops #codigo
+== causa 667 => defuncion.causa@lista 6 67 de la ops #codigo
+== cau homol => defuncion.causa@lista 105 para colombia #codigo
+== c bas1 => defuncion.causa@causa basica #cie10
+== n bas1 => defuncion.causa@causa basica #texto
+== c dir1 => defuncion.causa@causa directa #cie10
+== n dir1 => defuncion.causa@causa directa #texto
+== aten par => nacimiento.categoria@quien atendio
+== numconsul => nacimiento.cantidad@consultas prenatales
+== mul parto => nacimiento.categoria@multiplicidad
+== idhemoclas => menor.tipo_sangre
+== idfactorrh => menor.tipo_sangre@factor rh
+== fecha nacm => madre.fecha_nacimiento
+== n emb => madre.cantidad@embarazos
+== prop com => vivienda.tipo@tenencia
+
+## Surveillance of public health (SIVIGILA), the names that remain
+== ajuste => enfermedad.estado@ajuste del caso
+== semana => *.semana
+== area => zona.tipo
+== tip ss => paciente.regimen_salud
+== estrato => persona.estrato
+== confirmados => enfermedad.cantidad@casos confirmados
+== est f caso => enfermedad.estado@final del caso
+== tipo de caso => enfermedad.tipo@caso
+
+## Tariffs of public utilities (SUI)
+== gm => servicio.valor@generacion
+== dm => servicio.valor@distribucion
+== cvm => servicio.valor@comercializacion
+== prnm => servicio.valor@perdidas
+== prm => servicio.valor@perdidas
+== rm => servicio.valor@restricciones
+== cuv => servicio.valor@costo unitario variable
+== cuf => servicio.valor@costo unitario fijo
+== cma => servicio.valor@costo medio de administracion
+== cmo => servicio.valor@costo medio de operacion
+== cmi => servicio.valor@costo medio de inversion
+== cmt => servicio.valor@costo medio de tasas ambientales
+== nuap => servicio.codigo@area de prestacion
+== nuid => servicio.codigo@usuario !personal
+refacturacion => servicio.valor@refacturacion
+cargo variable => servicio.valor@cargo variable
+cargo consumo => servicio.valor@cargo por consumo
+subsidio contribucion => servicio.valor@subsidio o contribucion
+
+## Weather stations that publish in English
+direccion viento => aire.tasa@direccion del viento
+velocidad viento => aire.velocidad@viento
+gust => aire.velocidad@rafaga
+lluvia => agua.volumen@lluvia
+precipitacion => agua.volumen@lluvia
+dewpoint => aire.temperatura@punto de rocio
+windchill => aire.temperatura@sensacion termica
+light => aire.concentracion@luz
+presion relativa => aire.concentracion@presion atmosferica
+presion atmosferica => aire.concentracion@presion atmosferica
+humedad => aire.porcentaje@humedad
+humedad relativa => aire.porcentaje@humedad
+radiacion solar => aire.concentracion@radiacion solar
+relative pressure => aire.concentracion@presion atmosferica
+
+## Asset registers, the names that remain
+confidencialidad => informacion.confidencialidad #categoria
+integridad => informacion.integridad #categoria
+excepcion parcial => informacion.excepcion@parcial #si_no
+excepcion total => informacion.excepcion@total #si_no
+publica clasificada => informacion.clasificada #si_no
+publica reservada => informacion.reservada #si_no
+publicada disponible => informacion.publicada #categoria
+= trd => serie_documental.codigo@trd
+= subproceso => dependencia.proceso@subproceso #texto
+sub proceso => dependencia.proceso@subproceso #texto
+mapa proceso => dependencia.proceso #texto
+= tomo => serie_documental.ubicacion@tomo #texto
+= externo => informacion.marca@externo
+= contenedor => informacion.ubicacion@contenedor #texto
+etiquetado => informacion.categoria@etiquetado
+= lenguaje => informacion.idioma #categoria
+= lengua => informacion.idioma #categoria
+
+## Codes of map software that carry a suffix
+st area * => *.tecnico
+st length * => *.tecnico
+st perimeter * => *.tecnico
+shape area * => *.tecnico
+shape len * => *.tecnico
+
+## Others
+= hipotesis => accidente.causa@hipotesis #texto
+factor desencadenante => delito.causa@factor desencadenante #texto
+= derecho => persona.categoria@derecho
+= sentido => via.categoria@sentido
+= navegador => software.nombre@navegador
+= emplazamiento => estacion.nombre@emplazamiento
+carroceria => vehiculo.tipo@carroceria
+= menu => alimento.nombre@menu
+= destinacion => predio.categoria@destinacion
+= residencia/t => municipio.nombre@residencia
+= procedencia/t => lugar.nombre@procedencia
+= recurso/n => presupuesto.codigo@recurso
+= mensual/t => *.frecuencia@mensual
+= pagado/n => presupuesto.valor@pago
+= comprometido/n => presupuesto.valor@compromiso
+recurso auditado => visita.valor@recursos auditados
+reconocimiento final => presupuesto.valor@reconocimiento
+saldo exceso => presupuesto.valor@exceso de recaudo
+ficha catastral => predio.codigo@ficha catastral
+= operadora => operador.nombre
+= lado => via.categoria@lado
+tido codigo => prestador_salud.tipo_documento
+descripcion atc => medicamento.descripcion@clasificacion anatomica
+fecha inactivo => medicamento.fecha_fin
+factor expansion => encuesta.tasa@factor de expansion
+= fex => encuesta.tasa@factor de expansion
+= pilar => programa.nombre@pilar
+multiplicidad => nacimiento.categoria@multiplicidad
+= lunes => *.dato@lunes
+= martes => *.dato@martes
+= miercoles => *.dato@miercoles
+= jueves => *.dato@jueves
+= viernes => *.dato@viernes
+= sabado => *.dato@sabado
+= domingo => *.dato@domingo
+size ent => informacion.cantidad@registros
+sentido agregado => expediente.resultado@sentido de la decision #categoria

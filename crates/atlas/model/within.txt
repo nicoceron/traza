@@ -1,0 +1,43 @@
+# Names whose meaning depends on what the table is.
+# class: exact name => thing.trait[@qualifier] [#conversion] [!privacy]
+
+# Inventories of information assets rate confidentiality, integrity and availability
+activo_informacion: c => informacion.confidencialidad #categoria
+activo_informacion: i => informacion.integridad #categoria
+activo_informacion: d => informacion.disponibilidad #categoria
+
+# Records schedules mark the final disposition with one letter
+retencion_documental: ct => serie_documental.disposicion@conservar #si_no
+retencion_documental: c t => serie_documental.disposicion@conservar #si_no
+retencion_documental: e => serie_documental.disposicion@eliminar #si_no
+retencion_documental: s => serie_documental.disposicion@seleccionar #si_no
+retencion_documental: d => serie_documental.disposicion@digitalizar #si_no
+retencion_documental: m => serie_documental.disposicion@microfilmar #si_no
+retencion_documental: mt => serie_documental.disposicion@medio tecnico #si_no
+retencion_documental: ag => serie_documental.retencion@archivo de gestion #entero
+retencion_documental: ac => serie_documental.retencion@archivo central #entero
+retencion_documental: procedimiento 1 => serie_documental.procedimiento #texto
+retencion_documental: procedimiento 2 => serie_documental.procedimiento@segundo #texto
+retencion_documental: procedimiento 3 => serie_documental.procedimiento@tercero #texto
+retencion_documental: procedimiento => serie_documental.procedimiento #texto
+
+# "PER_OCU" counts victims in one register and employees in the other
+conflicto: per ocu => victima.cantidad@ocurrencia
+empresa: per ocu => empresa.cantidad@personal ocupado
+establecimiento: per ocu => empresa.cantidad@personal ocupado
+empresa: organizacion => empresa.tipo@organizacion juridica
+empresa: categoria => matricula.categoria
+empresa: matricula => matricula.codigo
+empresa: ubicacion => establecimiento.tipo@ubicacion
+empresa: rango => empresa.categoria@rango
+empresa: est matricula => matricula.estado
+
+# Collection routes mark the weekdays with one letter
+residuo: l => ruta.marca@lunes
+residuo: m => ruta.marca@martes
+residuo: mi => ruta.marca@miercoles
+residuo: x => ruta.marca@miercoles
+residuo: j => ruta.marca@jueves
+residuo: v => ruta.marca@viernes
+residuo: s => ruta.marca@sabado
+residuo: d => ruta.marca@domingo

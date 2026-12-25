@@ -20,8 +20,8 @@ const JOINERS: &[&str] = &[
 
 /// Letters and digits that form one word.
 const WHOLE: &[&str] = &[
-    "cie10", "pm10", "pm2", "co2", "no2", "so2", "o3", "m2", "m3", "mg/l", "ug/m3", "g/m3",
-    "t/ha", "ton/ha", "ciiu4",
+    "cie10", "pm10", "pm2", "co2", "no2", "so2", "o3", "m2", "m3", "mg/l", "ug/m3", "μg/m3",
+    "g/m3", "t/ha", "ton/ha",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,11 +31,44 @@ pub struct Word {
     pub known: bool,
 }
 
+/// Short pieces that people glue to the next word: `codmunicipio`, `subcuenca`.
+const PREFIXES: &[&str] =
+    &["cod", "nom", "num", "nro", "fec", "tip", "dir", "sub", "mun", "tel", "val"];
+
+/// Short words that also end a glued name: `codigovia`, `nombrerol`.
+const SHORT: &[&str] = &[
+    "id", "nit", "url", "rol", "via", "fin", "cum", "eps", "ips", "ies", "mes", "ano", "web", "uso",
+];
+
+/// After "no", what is denied instead of numbered: `no oficial`, but `no contrato`.
+const DENIED: &[&str] =
+    &["ado", "ada", "ido", "ida", "ble", "al", "ico", "ica", "ivo", "iva", "ria", "rio"];
+const NUMBERED: &[&str] = &[
+    "radicado",
+    "juzgado",
+    "certificado",
+    "medico",
+    "comunicado",
+    "listado",
+    "municipio",
+    "beneficiario",
+    "formulario",
+    "inventario",
+    "usuario",
+    "predial",
+    "catastral",
+    "fiscal",
+];
+
 /// Every word of the model with the ways people write it.
 #[derive(Default)]
 pub struct Vocabulary {
     variants: HashMap<String, String>,
+    /// Words that only mean something together: `cuenta con`, `sin nombre`.
+    pairs: HashMap<(String, String), String>,
     known: HashSet<String>,
+    /// Correct Spanish that the model does not use. It is never corrected into something else.
+    plain: HashSet<String>,
     /// Known words by their first letter, longest first, to split and to correct.
     by_letter: HashMap<char, Vec<String>>,
     /// Pieces that took work to understand. The same ones repeat in thousands of tables.
@@ -43,6 +76,13 @@ pub struct Vocabulary {
 }
 
 impl Vocabulary {
+    /// Learns a word only if it is not another form of one it already knows.
+    pub fn learn_new(&mut self, word: &str) {
+        if self.lookup(word).is_none() {
+            self.learn(word);
+        }
+    }
+
     pub fn learn(&mut self, word: &str) {
         if !word.is_empty() && !is_joiner(word) {
             self.known.insert(word.to_owned());
@@ -50,7 +90,18 @@ impl Vocabulary {
     }
 
     pub fn variant(&mut self, written: &str, word: &str) {
-        self.variants.insert(written.to_owned(), word.to_owned());
+        match written.split_once('_') {
+            Some((first, second)) => {
+                self.pairs.insert((first.to_owned(), second.to_owned()), word.to_owned());
+            }
+            None => {
+                self.variants.insert(written.to_owned(), word.to_owned());
+            }
+        }
+    }
+
+    pub fn accept(&mut self, word: &str) {
+        self.plain.insert(word.to_owned());
     }
 
     /// Call it once after the last word.
@@ -67,11 +118,34 @@ impl Vocabulary {
 
     /// The words of a name without joiners, in order.
     pub fn read(&self, name: &str) -> Vec<Word> {
-        let mut words = Vec::new();
-        for piece in pieces(name) {
-            self.push(&piece, &mut words);
+        self.explain(name).into_iter().flat_map(|(_, words)| words).collect()
+    }
+
+    /// Each piece of a name with the words it became, to review how names are read.
+    pub fn explain(&self, name: &str) -> Vec<(String, Vec<Word>)> {
+        let pieces = pieces(name);
+        let mut list = Vec::with_capacity(pieces.len());
+        let mut at = 0;
+        while at < pieces.len() {
+            let piece = &pieces[at];
+            let next = pieces.get(at + 1);
+            let pair = next.and_then(|next| self.pairs.get(&(piece.clone(), next.clone())));
+            if let Some((text, next)) = pair.zip(next) {
+                let word = Word { text: text.clone(), plural: false, known: true };
+                list.push((format!("{piece} {next}"), vec![word]));
+                at += 2;
+                continue;
+            }
+            let mut words = Vec::new();
+            if piece == "no" && next.is_some_and(|next| denied(next)) {
+                words.push(Word { text: "no".to_owned(), plural: false, known: true });
+            } else {
+                self.push(piece, &mut words);
+            }
+            list.push((piece.clone(), words));
+            at += 1;
         }
-        words
+        list
     }
 
     fn push(&self, piece: &str, words: &mut Vec<Word>) {
@@ -80,6 +154,10 @@ impl Vocabulary {
             return;
         }
         if is_joiner(piece) {
+            return;
+        }
+        if self.is_plain(piece) {
+            words.push(Word { text: piece.to_owned(), plural: false, known: true });
             return;
         }
         if let Some(solved) = self.solved.read().ok().and_then(|seen| seen.get(piece).cloned()) {
@@ -102,6 +180,10 @@ impl Vocabulary {
         vec![Word { text: corrected.unwrap_or_else(|| piece.to_owned()), plural: false, known }]
     }
 
+    fn is_plain(&self, piece: &str) -> bool {
+        self.plain.contains(piece) || singulars(piece).iter().any(|one| self.plain.contains(one))
+    }
+
     fn lookup(&self, piece: &str) -> Option<Word> {
         let word = |text: &str, plural| Word { text: text.to_owned(), plural, known: true };
         if let Some(text) = self.variants.get(piece) {
@@ -110,10 +192,20 @@ impl Vocabulary {
         if self.known.contains(piece) {
             return Some(word(piece, false));
         }
-        singulars(piece).into_iter().find_map(|single| {
-            let text = self.variants.get(&single).or_else(|| self.known.get(&single))?;
-            Some(word(text, true))
-        })
+        let find = |form: &String| self.variants.get(form).or_else(|| self.known.get(form));
+        let singles = singulars(piece);
+        if let Some(text) = singles.iter().find_map(find) {
+            return Some(word(text, true));
+        }
+        let other = other_gender(piece).and_then(|form| find(&form).cloned());
+        if let Some(text) = other {
+            return Some(word(&text, false));
+        }
+        let other = singles
+            .iter()
+            .filter_map(|one| other_gender(one))
+            .find_map(|form| find(&form).cloned());
+        other.map(|text| word(&text, true))
     }
 
     /// `nombremunicipioatencion` is three words written together.
@@ -127,9 +219,11 @@ impl Vocabulary {
             let Some(so_far) = best[start].clone() else { continue };
             for end in (start + 2)..=piece.len() {
                 let part = &piece[start..end];
-                let joins = matches!(part, "de" | "del" | "la" | "el" | "en" | "id" | "por");
-                let long = part.len() >= 3 && self.lookup(part).is_some();
-                if !(long || joins && start > 0 || part == "id") {
+                let joins = matches!(part, "de" | "del" | "la" | "el" | "en" | "por");
+                let glued = PREFIXES.contains(&part) && end < piece.len() || SHORT.contains(&part);
+                let long =
+                    part.len() >= 4 && self.lookup(part).is_some_and(|word| whole(part, &word));
+                if !(long || glued || joins && start > 0) {
                     continue;
                 }
                 if best[end].as_ref().is_none_or(|other| other.len() > so_far.len() + 1) {
@@ -139,7 +233,8 @@ impl Vocabulary {
                 }
             }
         }
-        best.pop().flatten().filter(|parts| parts.len() > 1)
+        let shorts = |parts: &Vec<String>| parts.iter().all(|part| part.len() < 4);
+        best.pop().flatten().filter(|parts| parts.len() > 1 && !shorts(parts))
     }
 
     /// A cut word (`departamen`) or one with a single slip (`cateforia`).
@@ -159,6 +254,37 @@ impl Vocabulary {
     }
 }
 
+/// Whether the piece is a full word and not the beginning of one.
+fn whole(piece: &str, word: &Word) -> bool {
+    word.text.starts_with(piece)
+        || singulars(piece).contains(&word.text)
+        || word.text.len() == piece.len()
+}
+
+fn denied(next: &str) -> bool {
+    let single = next.strip_suffix('s').unwrap_or(next);
+    matches!(
+        single,
+        "aplica" | "cumple" | "sabe" | "tiene" | "corriente" | "pos" | "conforme" | "informa"
+    ) || single.len() > 4
+        && DENIED.iter().any(|end| single.ends_with(end))
+        && !NUMBERED.contains(&single)
+}
+
+/// `privada` for `privado`. Only for adjectives, because `carga` is not a `cargo`.
+fn other_gender(word: &str) -> Option<String> {
+    const ENDINGS: &[&str] = &[
+        "ad", "id", "iv", "ic", "ari", "ori", "os", "an", "in", "ern", "ut", "plet", "ect", "duct",
+    ];
+    let (stem, other) = match (word.strip_suffix('a'), word.strip_suffix('o')) {
+        (Some(stem), _) => (stem, 'o'),
+        (_, Some(stem)) => (stem, 'a'),
+        _ => return None,
+    };
+    (word.len() > 5 && ENDINGS.iter().any(|end| stem.ends_with(end)))
+        .then(|| format!("{stem}{other}"))
+}
+
 pub fn is_joiner(word: &str) -> bool {
     JOINERS.contains(&word)
 }
@@ -168,15 +294,16 @@ fn pieces(name: &str) -> Vec<String> {
     let name = mend(name);
     let glued = !name.trim().contains(' ');
     let mut spaced = String::with_capacity(name.len() + 8);
-    let mut before = ' ';
+    let mut low = 0;
     for letter in name.chars() {
-        if glued && letter.is_uppercase() && before.is_lowercase() {
+        // `NombreMunicipio` is two words; `CoDIGO` is one badly written.
+        if glued && letter.is_uppercase() && low >= 2 {
             spaced.push(' ');
         }
         spaced.push(letter);
-        before = letter;
+        low = if letter.is_lowercase() { low + 1 } else { 0 };
     }
-    let folded = fold(&spaced);
+    let folded = numbered(&fold(&spaced));
     let mut list = Vec::new();
     let keep = |c: char| c.is_alphanumeric() || matches!(c, '%' | '#' | '°' | '/' | '$');
     for chunk in folded.split(|c: char| !keep(c)).filter(|chunk| !chunk.is_empty()) {
@@ -192,7 +319,45 @@ fn pieces(name: &str) -> Vec<String> {
             }
         }
     }
+    drop_format(&mut list);
+    let list = drop_letter(&name, list);
     drop_numbering(&name, list)
+}
+
+/// `D_GENERO`, `P_EDAD`: the letter names the form, not the column.
+fn drop_letter(name: &str, mut list: Vec<String>) -> Vec<String> {
+    let mut letters = name.trim_start().chars();
+    let marked =
+        letters.next().is_some_and(|c| c.is_ascii_alphabetic()) && letters.next() == Some('_');
+    if marked && list.len() > 1 && list[0].len() == 1 && list[1].len() > 2 {
+        list.remove(0);
+    }
+    list
+}
+
+/// `(dd/mm/aaaa)` and `(hh:mm)` say how to write the value, not what it is.
+fn drop_format(list: &mut Vec<String>) {
+    let mark = |word: &str| {
+        matches!(word, "dd" | "aaaa" | "yyyy" | "aa" | "hh" | "ddmmaaaa" | "aaaammdd" | "ddmmyyyy")
+    };
+    if list.iter().any(|word| mark(word)) {
+        list.retain(|word| !mark(word) && word != "mm" && word != "ss");
+    }
+}
+
+/// "No." and "N°" count things, whatever comes next.
+fn numbered(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut rest = name;
+    while let Some(at) = ["no.", "n°"].iter().filter_map(|mark| rest.find(mark)).min() {
+        let starts = rest[..at].chars().next_back().is_none_or(|c| !c.is_alphanumeric());
+        let size = if rest[at..].starts_with("no.") { 3 } else { "n°".len() };
+        out.push_str(&rest[..at]);
+        out.push_str(if starts { "numero " } else { &rest[at..at + size] });
+        rest = &rest[at + size..];
+    }
+    out.push_str(rest);
+    out
 }
 
 fn digits_apart(part: &str, list: &mut Vec<String>) {
@@ -214,13 +379,11 @@ fn digits_apart(part: &str, list: &mut Vec<String>) {
 
 /// `B. IDIOMA`, `3) Municipio`: the mark only counts the columns.
 fn drop_numbering(name: &str, mut list: Vec<String>) -> Vec<String> {
-    let marked = name
-        .trim_start()
-        .char_indices()
-        .take_while(|(_, c)| c.is_alphanumeric())
-        .count();
-    let after = name.trim_start().chars().nth(marked);
-    if list.len() > 1 && marked <= 2 && matches!(after, Some('.' | ')' | '-' | ':')) {
+    let name = name.trim_start().trim_start_matches(['(', '[']);
+    let marked = name.char_indices().take_while(|(_, c)| c.is_alphanumeric()).count();
+    let after = name.chars().nth(marked);
+    let is_no = list.first().is_some_and(|first| first == "numero" || first == "no");
+    if list.len() > 1 && marked <= 2 && !is_no && matches!(after, Some('.' | ')' | '-' | ':')) {
         list.remove(0);
     }
     list
@@ -228,8 +391,9 @@ fn drop_numbering(name: &str, mut list: Vec<String>) -> Vec<String> {
 
 /// Repairs text that was decoded twice.
 fn mend(name: &str) -> String {
+    let name = &name.replace(['´', '`', '¨', '\u{2ca}', '\u{2019}', '\''], "");
     if !name.contains(['Ã', 'Â', '\u{fffd}']) {
-        return name.to_owned();
+        return name.clone();
     }
     let bytes: Option<Vec<u8>> = name.chars().map(|c| u8::try_from(u32::from(c)).ok()).collect();
     bytes
@@ -258,7 +422,7 @@ fn singulars(word: &str) -> Vec<String> {
 }
 
 /// Whether two words differ in one letter: changed, missing, extra or swapped with the next.
-fn one_slip(a: &str, b: &str) -> bool {
+pub fn one_slip(a: &str, b: &str) -> bool {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     let same = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
     let (rest_a, rest_b) = (&a[same..], &b[same..]);

@@ -1,16 +1,17 @@
-# id | label
-gobierno | Gobierno abierto
-contratacion | Contratación
-hacienda | Dinero público
-economia | Empresas y economía
-seguridad | Justicia y seguridad
-salud | Salud
-educacion | Educación y ciencia
-campo | Campo
-ambiente | Ambiente
-minas | Minas y energía
-servicios | Servicios y conexión
-territorio | Territorio y vivienda
-transporte | Transporte
-cultura | Cultura y deporte
-poblacion | Población
+# What the tables are about, in broad strokes.
+# id | label | categories of datos.gov.co, apart by `;` | words in the names of the offices that publish it
+gobierno | Gobierno abierto | Función pública; Participación ciudadana; Planeación | archivo general, funcion publica, concejo, personeria
+contratacion | Contratación | Gastos Gubernamentales | colombia compra eficiente, imprenta
+hacienda | Dinero público | Hacienda y Crédito Público; Presupuestos Gubernamentales | hacienda, contaduria, coljuegos, loteria, planeacion nacional
+economia | Empresas y economía | Economía y Finanzas; Comercio, Industria y Turismo; Trabajo | camara comercio, superintendencia sociedad, superintendencia financiera, turismo, superintendencia industria, bancoldex, fondo garantia, banco
+seguridad | Justicia y seguridad | Seguridad y Defensa; Justicia y Derecho; Organismos de Control | policia, defensa, fiscalia, justicia, inpec, unidad victima, ejercito, contraloria, medicina legal, notariado, reincorporacion
+salud | Salud | Salud y Protección Social | salud, hospital, ese, invima, clinica, cancerologia, sanidad
+educacion | Educación y ciencia | Educación; Ciencia, Tecnología e Innovación | universidad, universitaria, sena, icetex, icfes, educacion, escuela, politecnico, minciencias, tecnologico
+campo | Campo | Agricultura y Desarrollo Rural | agropecuario, upra, agrosavia, agricultura, agencia nacional tierra, finagro, pesca
+ambiente | Ambiente | Ambiente y Desarrollo Sostenible | ambiente, corporacion autonoma, ideam, parque nacional, corantioquia, corpoboyaca, cardique, humboldt, ambiental
+minas | Minas y energía | Minas y Energía | hidrocarburo, mineria, minas, energetica, energia, geologico
+servicios | Servicios y conexión | | superintendencia servicio publico, acueducto, agua, tecnologia informacion comunicacion, espectro, comunicacion
+territorio | Territorio y vivienda | Ordenamiento Territorial; Vivienda, Ciudad y Territorio; Mapas Nacionales | igac, agustin codazzi, vivienda, catastro, curaduria
+transporte | Transporte | Transporte | transito, transporte, invias, infraestructura, aeronautica civil, terminal, puerto, movilidad, seguridad vial
+cultura | Cultura y deporte | Cultura; Deporte y Recreación | cultura, deporte, indeportes, recreacion, biblioteca, turismo
+poblacion | Población | Inclusión Social y Reconciliación; Estadísticas Nacionales; Resultados Electorales | dane, registraduria, prosperidad social, bienestar familiar, migracion

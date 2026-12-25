@@ -2,10 +2,10 @@
 ano: anio anno anios anos aio agno ao year
 numero: nro no num nmero nume n° nº n # numeros nos numro numer nùmero nuero
 codigo: cod codi codig cdgo cdigo coigo codg cdigos codido codico codigos cods
-nombre: nom nomb nombr nme nmb nambre nombe mombre
+nombre: name nom nomb nombr nme nmb nambre nombe mombre
 fecha: fec fch fech fechas fcha date
-departamento: dpto depto dep depa departam departamen departament deparamento dept dptos deptos departamentos ndep dto
-municipio: mpio mcpio muni munic mun municip municipi muncipio municpio munici nmun mpios municipios
+departamento: depart dpto depto dep depa departam departamen departament deparamento dept dptos deptos departamentos ndep dto
+municipio: ciu ciud mnpio mpnio munpio mpio mcpio muni munic mun municip municipi muncipio municpio munici nmun mpios municipios
 direccion: dir direcc direccin direcion address
 telefono: tel telef tele telfono telefonos tels phone
 descripcion: desc descrip descr decripcion descripción descripion descricion
@@ -15,7 +15,8 @@ porcentaje: porc pct porcen porcentajes porciento percent
 identificacion: ident iden identif identificacin identificación idenficacion
 documento: doc docum docto dcto docs
 representante: rep repr repre
-promedio: prom avg
+promedio: prom avg mean
+suma: sum
 actividad: activ actividades
 organizacion: org organiz
 institucion: inst instituc instituciones
@@ -26,7 +27,7 @@ presupuesto: ppto presup presupuestos ppt
 kilometro: km kms kilometros
 hectarea: ha has hectareas hect
 metro: metros mts mt
-tonelada: ton t tn toneladas tons tm
+tonelada: ton tn toneladas tons tm
 kilogramo: kg kgs kilogramos kilos kilo
 poblacion: pob poblac
 femenino: fem femenina
@@ -67,7 +68,7 @@ estado: edo est estados
 vereda: ver veredas
 corregimiento: correg corregimientos
 centro: cen ctro
-poblado: poblados
+poblado: poblados poblad
 servicio: servicios
 establecimiento: estab establec establecimientos establ
 habilitacion: habil hab
@@ -88,7 +89,13 @@ personal:
 habitacion:
 seguridad: segur
 pagina: pag pg
-edad: eda edades
+edad: edades
+requiere: requieren requiera
+contiene: contienen
+presenta: presentan
+participa: participan
+utiliza: utilizan
+encuentra: encuentran
 etnico: etnica etnicos etnicas
 educativo: educativa educ educativos educativas
 academico: academica academicos acad academcia
@@ -102,7 +109,7 @@ programa: prog program programas prgm
 profesion: profes
 proceso: procesos proces
 proyecto: proy proyectos
-contrato: contr ctto contratos
+contrato: contr ctto contratos contracto
 inversion:
 ejecutado: ejec ejecut ejecutada ejecutados ejecutar
 programado: programada programados prg
@@ -130,7 +137,7 @@ fuente: fte fuentes
 recurso: recursos
 genero: gen generos
 electronico: elec electronica elect electronicos
-internet: inter
+internet:
 energia: ener
 total: tot totales totals
 inicial: ini inic
@@ -176,7 +183,7 @@ comprobante: cpte
 sucursal: suc
 enero: ene jan january
 febrero: feb febr
-marzo: mar
+marzo:
 abril: abr
 mayo: may
 junio: jun
@@ -186,3 +193,61 @@ septiembre: sep sept setiembre
 octubre: oct
 noviembre: nov
 diciembre: dic
+
+1: uno
+2: dos
+3: tres
+4: cuatro
+5: cinco
+6: seis
+7: siete
+8: ocho
+9: nueve
+10: diez
+humedad: humidity
+viento: wind
+velocidad: speed
+lluvia: rainfall
+presion: pressure
+temperatura: temperature
+modulo: mod
+
+# Two words that mean one thing together
+tiene: cuenta_con
+sino: si_no
+columna: sin_nombre
+privado: no_oficial
+excepto: no_incluye
+
+# Right as they are, although they look like a slip of another word
+mar:
+habil: habiles
+materno: materna maternas
+proyeccion: proyecciones
+novedad: novedades
+operacion: operaciones
+sevilla:
+hass:
+rionegro:
+reps:
+socio: socios
+pesca:
+mineria:
+auditor:
+condena:
+disciplina:
+carbono:
+regla:
+estadio:
+evacuacion:
+tendencia:
+termico: termica
+intermedio: intermedia
+macrocuenca:
+subcuenca:
+investigado:
+caliente:
+condensado:
+compartido:
+novedoso:
+adquisicion: adquisiones adquisisciones adquiciones adquisisiones

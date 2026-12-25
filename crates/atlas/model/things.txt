@@ -39,9 +39,9 @@ madre | Madre | person | madre, gestante, mama |
 padre | Padre | person | padre, papa |
 menor | Niño, niña o adolescente | person | nino, nina, menor, adolescente, infante, nna, primera infancia, bebe, recien nacido, neonato |
 adulto_mayor | Persona mayor | person | adulto mayor, persona mayor, tercera edad, anciano |
-propietario | Propietario | person | propietario, dueno, titular, poseedor, tenedor, arrendatario |
+propietario | Propietario | person | propietario, dueno, titular, poseedor, tenedor, arrendatario, socio, accionista |
 solicitante | Solicitante | person | solicitante, peticionario, proponente, denunciante, demandante, quejoso, reclamante |
-representante | Representante o directivo | person | representante legal, representante, gerente, rector, presidente, director, administrador, alcalde, gobernador, secretario, vicepresidente, tesorero, lider, suplente, revisor fiscal, fiscal, candidato, concejal, delegado |
+representante | Representante o directivo | person | representante legal, representante, gerente, rector, presidente, director, administrador, alcalde, gobernador, secretario, vicepresidente, tesorero, lider, suplente, revisor fiscal, candidato, concejal, delegado |
 responsable | Responsable | person | responsable, encargado, contacto, custodio, supervisor, interventor, coordinador, enlace responsable, ordenador, profesional cargo, asesor |
 conductor | Conductor | person | conductor, chofer, motociclista, ciclista, peaton |
 productor | Productor | person | productor, agricultor, campesino, ganadero, pescador, minero, artesano, artista, deportista, emprendedor, artesana, investigador, vendedor |
@@ -88,7 +88,7 @@ infraccion | Infracción o sanción | act | infraccion, comparendo, sancion, mul
 accidente | Accidente | act | accidente, siniestro, choque, accidente transito, accidentalidad, siniestro vial |
 emergencia | Emergencia o desastre | act | emergencia, desastre, inundacion, incendio, deslizamiento, evento natural, calamidad, sismo, riesgo, amenaza natural, damnificado, afectado, afectacion |
 licencia | Licencia o permiso | act | licencia, permiso, concesion, autorizacion, registro sanitario, licencia ambiental, licencia construccion, acto urbanistico, curaduria, habilitacion, aprovechamiento forestal, vertimiento, acreditacion |
-titulo_minero | Título minero | act | titulo minero, titulo, solicitud minera, frente explotacion, mina, area minera, rucom, regalia minera, barequero | titulo_minero
+titulo_minero | Título minero | act | titulo minero, solicitud minera, frente explotacion, mina, area minera, rucom, regalia minera, barequero | titulo_minero
 certificado | Certificado | act | certificado, certificacion, constancia, diploma, certificador, titulacion, predio certificado |
 matricula | Matrícula o registro | act | matricula, inscripcion, registro, renovacion, registro mercantil, rnt, registro nacional turismo, personeria, personeria juridica | matricula_mercantil
 visita | Visita, auditoría o control | act | visita, auditoria, inspeccion, seguimiento, control, vigilancia, verificacion, hallazgo, plan mejoramiento, interventoria, supervision, evaluacion, mision |
@@ -108,6 +108,7 @@ impuesto | Impuesto o tarifa | money | impuesto, predial, tributo, tasa impositi
 credito | Crédito o cartera | money | credito, cartera, prestamo, microcredito, deuda, mora, leasing, tarjeta credito, garantia, colocacion, desembolso credito |
 deposito | Depósito o ahorro | money | deposito, ahorro, cuenta ahorro, cdt, captacion, cuenta corriente, monto deposito |
 estado_financiero | Estado financiero | money | activo total, pasivo, patrimonio, utilidad, ingreso operacional, ganancia, perdida, estado financiero, razon financiera, ebitda, activo corriente, pasivo corriente, activo fijo, resultado ejercicio, capital |
+juego | Juego de suerte y azar | act | sorteo, loteria, chance, apuesta, premio mayor, billete, juego suerte azar, premio seco, rifa, raspa |
 subsidio | Subsidio o ayuda | money | subsidio, ayuda, auxilio, apoyo, apoyo economico, beca, incentivo, beneficio, estimulo, bono, indemnizacion, credito condonable |
 salario | Salario | money | salario, sueldo, honorario, asignacion basica, remuneracion, prestacion social, prima, escala salarial, nomina |
 moneda | Moneda o tasa de cambio | money | moneda, divisa, trm, tasa cambio, dolar |
@@ -131,7 +132,7 @@ telecomunicacion | Internet y telecomunicaciones | thing | internet, telefonia, 
 servicio | Servicio | thing | servicio, servicio publico, servicio domiciliario, portafolio, cobertura servicio |
 aire | Calidad del aire, clima y ruido | thing | aire, calidad aire, contaminante, pm10, pm2, o3, no2, so2, co, ruido, clima, viento, temperatura ambiente, humedad, radiacion solar, meteorologia, emision, gei, presion atmosferica, inmision |
 cultivo | Cultivo | thing | cultivo, siembra, cosecha, variedad, area sembrada, area cosechada, semilla, pasto, cultivo permanente, cultivo transitorio, coca, areacoca | cultivo
-animal | Animal o ganado | thing | animal, ganado, bovino, porcino, ave, equino, ovino, caprino, bufalo, semoviente, pez, felino, canino, perro, gato, macho, hembra, ternero, vaca, toro, cerdo, gallina, colmena, mascota, acuicola, acuicultura, alevino, inventario ganado |
+animal | Animal o ganado | thing | animal, ganado, pesca, desembarco pesquero, bovino, porcino, ave, equino, ovino, caprino, bufalo, semoviente, pez, felino, canino, perro, gato, macho, hembra, ternero, vaca, toro, cerdo, gallina, colmena, mascota, acuicola, acuicultura, alevino, inventario ganado |
 especie | Especie o árbol | thing | especie, arbol, flora, fauna, genero especie, familia taxonomica, taxon, planta viva, orden taxonomico, reino, individuo arboreo, arbolado, espécimen, especimen | especie
 suelo | Suelo y uso del territorio | thing | suelo, uso suelo, uso, cobertura tierra, aptitud, clasificacion suelo, estrato suelo, pendiente, erosion, pot, tratamiento urbanistico, destino economico, tierra, geologia, falla, unidad geologica, clase agrologica |
 sangre | Sangre y donación | thing | sangre, donacion, factor rh, organo, trasplante |

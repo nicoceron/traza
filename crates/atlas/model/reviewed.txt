@@ -1,0 +1,90 @@
+# Tables whose class was decided by reading them, because their title and columns mislead.
+# class: tables
+indice_reservada: 2h2c-yhcv 5hkf-abte 6rdx-xtbe 738k-jsum 993w-hk3w ehk7-njy5 fivi-5h26 qsjz-qsyi wdsa-pza9
+esquema_publicacion: 2aeu-dmnt aw84-6fag
+retencion_documental: 6md3-cdz4 r5h9-7h58
+activo_informacion: am2s-maa9 eg3f-edri ht2j-8t3k mg4h-jvcd r9v4-u7v9 xbc7-65j4
+tramite: 3wdf-ypyy ff7q-jcdw mqxk-srbz te2s-3j8y v29c-fg4a xxrk-4mc8
+solicitud: 2kqb-fqjz 4h6e-vzxu b346-rc9m cf7h-nvwj e3zx-aq45 kq5j-rna4 nvrx-em2k weis-4ifa xyy7-rn7p y8u7-q37x yn23-73dm
+norma: 3fbf-wags mdd2-pbuw
+corporacion: 3bm5-rs5m 5pt5-nxdp fxe3-y78c r73k-7j2i
+entidad: 4cym-4b76 5nsq-bbj8 66ku-wyca cvgj-b6jz fbf9-ths7 ii2p-naes n73s-wzvs nav4-rbv7 rjax-8qyz rrsw-7xgk rues-vdf5 wh4c-p92i x5jb-phx4 yfmk-86rk
+servidor: 2ecm-y5we b9cu-nrnm by36-9q2h cgyu-cds3 d8pw-pyi8 diav-c4a5 fvq4-wwtz g5bx-sj75 g6mf-eym5 h44k-fvv7 m6r5-5g2i
+participacion: 2fn4-ai3h 2my8-qd6m 2vbe-6gas 35du-x7fi 7s4q-y6ad ewg5-w42y hkhm-fi3c kfcm-k5vw kq55-hxck pbe5-7js7 q2mg-dde7 whgg-hc52 yd42-ttr4
+encuesta: hc5x-8i32
+plan: 9nht-tmxs 9xmf-ps59 g5qe-wz88 h64r-6vxv hdrv-ve5y jrxw-p9jh
+plan_adquisiciones: 8sst-fx4z 9sue-ezhx azeg-sgqg b6m4-qgqv i7ex-cuft mujq-62kw prdx-nxyp
+contrato: 33ar-pqnf 3hdv-smhz 3skv-9na7 3xwx-53wt 6sji-yk9b 7du5-v3an 7fix-nd37 8kpz-m6cc a86w-fh92 b9m8-fgtx cb9c-h8sn cwhv-7fnp d9na-abhe dmgg-8hin f8va-cf4m gjp9-cutm gra4-pcp2 ibyt-yi2f ityv-bxct jbjy-vk9h jffd-39rd kgcd-kt7i mfmm-jqmq nbae-kzan ps88-5e3v rgxm-mmea rpmr-utcd s484-c9k3 skc9-met7 u25v-6uqm u5b4-ae3s u8cx-r425 u99c-7mfm usqp-5nsn uymx-8p3j vq7i-xm7k wwhe-4sq8
+proceso_compra: 36vw-pbq2 b28v-edj8 e2u2-swiw f789-7hwg p6dx-8zbt qddk-cgux wi7w-2nvm
+proveedor: 4ex9-j3n8 ceth-n4bn hgi6-6wh3 qmzu-gj57 tauh-5jvn
+sancion: 4n4q-k399 it5q-hg94 rq4n-pzga
+presupuesto: aaqx-he6s tkyr-nytg ycmz-s9vh
+transferencia: huta-f6fb
+juego_azar: 88hz-j8r8 byuq-ztrq usa4-yg4a
+impuesto: m4rp-7vcv yudp-6nxd
+estado_financiero: 2tvs-cpxh pdkk-zybt r3d5-pipz sb9t-p44u
+proyecto: 2c5c-dn6j rimp-njwf tmk8-iihq
+turismo: 5dcg-jjua 6sp3-jx44 797w-7h28 cyd9-53ts e78p-8394 fkm2-b2yh p722-zhvq peh8-cck9 ufmm-c3f3
+empresa: 9zy2-8u3a nsn3-cgjp nuke-fusu szp3-jfwz xn96-xmae xtay-ctbb
+establecimiento: 28u5-nh98 2mwj-jnjh 4k2q-ykdj 54cv-n3xt 659d-r66y 7b75-c737 9hpr-ppj7 d397-yqtv ehze-ycix gc4x-u4iy hbf3-nvn9 hmjb-btew i86a-845j ick2-dhjh jgyg-quce p3n7-mzfe rxa9-k4gr tw72-2gau yq8a-4szx yqq4-dgbk
+emprendimiento: cstr-w2ku
+financiero: 35qi-guj5 8f4a-rdny aqyn-krsd e967-4a8r frdr-biuv j54b-d3i3 khhm-wccm qsvk-i22y xcga-ji4i ykcc-99ts
+precio: 6api-azum gwbi-fnzs hadm-n448 wgj6-cvyj
+empleo: 7x64-zu3h 8pqf-rmzr bee9-sdwx hf6d-emrx igi5-xu6k sbbt-3tx6 y8mp-h84j
+cooperacion: gium-im4r
+profesional: 6pep-vjyp aifi-nz9h gzys-2yfx my8c-6xkk q9k2-swbk
+conflicto: 2npj-ndd6 33hn-pgph 42pj-3kmt 779c-66kx 86ak-tm3p bv75-hict c7bp-pwr6 d76u-8x6w ejv9-sjsx snu8-n63b v4pt-rnn9 xg7g-dzk4 xr34-dvva
+delito: 3tph-vaui 8hqm-7fdt gr35-i7pm gu2t-2zrh m98b-cdys p2r3-hbie xduh-m3be
+expediente: 2y49-6wik 4uxk-dt6c 59m2-qank evke-icdm hjfm-ynaz ndqi-9ynz t5jp-cvft
+prision: 24zf-4cfu fd7n-f4jp
+auditoria: 9f2r-aqyk ex2k-2rfw jjnk-agdj rr4f-hkec tuzz-a2ab
+defuncion: iyp3-g3ks
+nacimiento: 85rq-255h 9v38-jejb
+vacunacion: ssdk-bw26 xnsw-bdfj
+medicamento: my7f-awtq nb9i-r4bk pdap-e8qd
+prestador_salud: 54i9-zshx 7zh4-qvvv 9g6h-b4r7 da5n-q53b fa2g-cdft fgfq-enis h6a9-w24y jatu-69z8 pray-e47y
+morbilidad: 7qg5-b5ty cagz-2cba hfwb-66jh n6um-p2vn xixh-9v9h
+atencion_salud: 4ike-xz34 55hy-jitg 5k38-dew4 6fig-bbc5 7cyg-rujb 8cm4-3anv 9ngu-5gpf bkik-kg7p cbvh-93gn d2vu-3459 y7xb-mvwm
+afiliacion: 85y5-8ac5 ecwz-hfm7
+nutricion: 4e5t-9b6q
+sanidad: 7cvn-vcm5 f6q7-ajpm fwsu-jxw6 k8uj-trmw m9fu-8zyz rbvn-xj2w tquh-ds28 wzxu-r26k
+programa_academico: 3ufh-qvsi 7r56-fuj4 upd7-iccu
+estudiante: 4hrb-y62g 5vb6-qxuc 8hhi-dazj etyw-fpk3 fck4-8jxm fdge-c8ck gpx5-ij23 mwhv-ftbd qcv7-edgj r9qu-a7uc rtn4-3ete v8uz-mjzi y9ga-zwzy yese-nkse
+docente: q8b9-nv7b
+institucion_educativa: 8cnh-7asj ium2-7ryd muyy-6yw9 n5yy-8nav pnh8-2ry7 w42h-3vge x2ct-wr2e
+matricula_escolar: 2tjw-ymmm 3t3f-dhmr 3y4s-dmxy 54an-effs 55ui-fvbb 5c2k-ahfc 6mnf-x3r5 75st-96rp 77bq-7qm8 9qhf-rbwi b6yg-3vyi bih6-a5jq bmc9-6e5q c4qb-ek68 chg7-cf66 dhqg-4ngc dq48-e44f e4hn-mr8d fh46-geif ftz8-8488 gi8c-bbik gwn7-wfu5 ji8i-4anb k5aq-t8t2 nudc-7mev pv7j-tjup pvpi-9wjb sa75-vdt9 sras-4t5p t9p9-idyr ubju-rcxz ugwd-tee7 uuhz-8xmf v488-qa3u wemp-b8gd ybdx-bnxd yjxp-pua8
+capacitacion: 277x-2wcs 36w9-vyi6 4p94-cmwp 4wxs-jqui 52mk-e3ug 7ffu-67yw 7iuf-9nw6 8xpr-pt4r cks5-23b9 efqk-5fv2 en57-i9yv ewve-y4yp f9qs-bs8g g4ch-dnpp h7xh-wgdw j4e4-dwy4 puct-h3iq s25v-efwz si7m-btda t9rg-8mwv v2kd-8k8j wziy-gz47 y5rj-642s yb6c-b3kw ypxe-q68v
+investigacion: cv7z-pbcq egdv-j34n gd6u-pgwr
+apoyo: 3btf-kkkp 3tjc-wxm9 bis6-3he6 hhke-grva wbbn-6839 xv6a-p4mn
+cultivo: 8qez-p9r4 e7k2-6jf2
+pecuario: cwp8-x5fy twdr-7jdx w877-w4d7
+productor: 6x2s-gbs9 bwdn-t8zg djxf-pqrs qas9-5tya
+animal_compania: ey28-i24r
+arbol: 7h9i-7gun 7u4m-3vt8 8z4r-uue4 ixdm-x3wd ph89-ffx7
+licencia_ambiental: acrw-g46v anxd-qb3i c2pd-vhyj ess2-dxwg
+aire_clima: ypts-dn9q
+area_protegida: 6w76-zs2s 8dgb-bzi7
+residuo: 5up9-w2bx bk68-cter cx9c-9vp9 gyfq-9y5s weq5-ryjx xhge-x3v2 ygej-nbfr
+emergencia: a4bc-a9tq f3tt-aycm napj-gcae qyik-pnfk r7ew-4krw r9rz-qsrf vazf-m4x8 wbu2-8yju xtbx-vy35 yqwr-eyjd
+hidrocarburo: 6sjh-y3zg shbt-hqy9
+energia: nyyd-gdfx
+servicio_publico: 9yrw-ttm5 defy-457p ek3f-5wn4 f8i4-5u9n mxfj-7tb9 pjnu-t9cx r6ub-mryp v7rf-adpn vyqy-8ah6
+telecomunicacion: 3kda-jhhq 4j4m-r8ri 9fy8-c6pq 9q85-9rv8 agi2-ekag dtqy-i97a gg9v-te7e mt2s-mb8c n2dj-aq87 nrst-mwx4
+vivienda: fky2-9rg4 hzr8-9wfa jqt8-35pb r2ve-zvce rm5b-5f33 u8vy-4dkb
+predio: 7yn6-x333
+territorio: 6vk6-j6ze 7esd-c2ka 7p3s-ye9m 8w42-7pfy d7yy-w2mk dbfh-gi8w gi7q-5bgv i3gh-usji iryd-wvq5 jewm-5u37 jhra-s2wa jszg-fb5z pfry-9daj pnhh-ccwd qfsj-uaze rntx-zf96 wpdi-vtc6
+espacio: 4frr-y2jw d3es-jtjd ebes-yny9 fvdt-ftkz i3ev-cswy t8i3-9xka uvch-ee2s ypzw-drjw
+accidente: s65h-7665
+comparendo: 7qyp-8j64 wbem-smzr
+vehiculo: 27gj-hmkg bsrv-jk69
+transporte: 7gj8-j6i3 86jg-vax7 atkg-vhpp eqvs-44n3 iktk-yz4g k9j6-aqtn s53k-ztax t8ux-wikm w6sc-6cef
+via: h78r-dut2 ii3w-jrr6 k5s2-44ec mqi2-ipey scu3-bimy tt26-9cmd wcyh-4y2w x93b-yw3m xmu6-egss
+cultura: 5fmt-nmbp bq7b-e3sb ctpv-3tkj d5w5-gqs5 d9rx-ne4s dkha-ba9h epnc-nh5k htxz-n98v jftc-pwdh mgre-2zyf p68r-quzd pzbt-6ebp
+deporte: 3983-5emv g7eq-ghg3 gnxr-uqt2 kvs2-zsr7 uv4g-i649
+organizacion: 2zn7-bez3 3g88-vybw 3nyq-mrer 3w2w-4jpn 46h7-fnjr 9xdg-hm6t a65q-6den ahbx-upcu cmgp-8z8t e88h-vxzi e8s8-v85a fr8e-58py fwf9-c4xb hs3m-6k3e
+discapacidad: dumb-64d2 ykn4-9ace
+poblacion: 22ik-dpuz 4wbc-urmu 8c7a-y3wh azw3-wsxm efw5-jiej hx5x-ykxm jmky-uei2 jv22-hrma jywz-axg6 s39w-pjx4 ye32-qbqu
+indicador: 36ay-utxu dvpc-mj2r pfxf-ipa7 xyjj-pwxf
+equipo: 577f-9ckm 5cbk-6rg3 jpiq-jzzv mijy-qhpv
+evento: e6yp-e4z5 nir5-8tdd twe9-4sv4 x7n4-kbta
+documento: 3du7-pfkf 7wts-seym 929b-nywn 98ms-bv6s gtzq-iwpw irrs-j2nx nfdm-7zai qq9s-yufk vkix-tp4m wy3n-q9ty

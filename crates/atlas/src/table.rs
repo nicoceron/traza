@@ -1,11 +1,13 @@
 //! Says what a table is: what one row represents, which place and time it speaks about, what
 //! must not be brought here and what it joins with.
 
+use std::collections::HashMap;
+
 use crate::{
+    class::classify,
     column::{self, Meaning, Sure, Why},
     model::{Class, Model, Record, Role, Thing, Trait},
     source::{Column, Kind, Table},
-    words::Word,
 };
 
 /// A table as Traza understands it.
@@ -85,7 +87,10 @@ pub enum Privacy {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Place {
     /// Each row says it, in this column.
-    Column { level: Level, at: usize },
+    Column {
+        level: Level,
+        at: usize,
+    },
     /// The whole table is about one place: its DIVIPOLA code.
     Fixed(String),
     Country,
@@ -113,10 +118,23 @@ pub enum Time {
 
 /// Understands a table and every column of it.
 pub fn read(model: &'static Model, table: &Table) -> Reading {
-    let meanings: Vec<Meaning> = table.cols.iter().map(|col| column::read(model, col)).collect();
+    let m = letter_m(&table.cols);
+    let mut meanings: Vec<Meaning> = table
+        .cols
+        .iter()
+        .map(|col| column::read(model, &spell_sex(col, m).unwrap_or_else(|| col.name.clone()), col))
+        .collect();
     let (record, sure) = classify(model, table, &meanings);
+    if let Some(record) = record {
+        for (meaning, col) in meanings.iter_mut().zip(&table.cols) {
+            if let Some(within) = column::read_within(model, col, record.id) {
+                *meaning = within;
+            }
+        }
+    }
     let subject = record.map(|record| record.thing);
     let people = about_people(&table.cols, &meanings, subject);
+    confirm_wide(&mut meanings, &table.cols);
     let columns: Vec<Mapped> = meanings
         .into_iter()
         .zip(&table.cols)
@@ -125,6 +143,58 @@ pub fn read(model: &'static Model, table: &Table) -> Reading {
     let place = place(table, &columns);
     let time = time(model, table, &columns);
     Reading { record, sure, people, columns, place, time }
+}
+
+/// Several numbers that count the same thing by district, age or sex explain each other.
+fn confirm_wide(meanings: &mut [Meaning], cols: &[Column]) {
+    let key = |meaning: &Meaning, col: &Column| {
+        let says = meaning.says.filter(|says| says.role == Role::Measure)?;
+        (col.kind == Kind::Number && meaning.why != Why::Description)
+            .then(|| (meaning.thing.map(|thing| thing.id), says.id))
+    };
+    let mut times: HashMap<_, usize> = HashMap::new();
+    for (meaning, col) in meanings.iter().zip(cols) {
+        if let Some(key) = key(meaning, col) {
+            *times.entry(key).or_default() += 1;
+        }
+    }
+    for (meaning, col) in meanings.iter_mut().zip(cols) {
+        if meaning.sure == Sure::Likely && key(meaning, col).is_some_and(|key| times[&key] >= 4) {
+            meaning.sure = Sure::Rule;
+        }
+    }
+}
+
+/// What a final "M" counts: men beside an "F", women beside an "H".
+fn letter_m(cols: &[Column]) -> Option<&'static str> {
+    let ends =
+        |letter: &str| cols.iter().any(|col| last_letter(col).is_some_and(|(_, l)| l == letter));
+    match (ends("m"), ends("f"), ends("h")) {
+        (true, true, _) => Some("hombres"),
+        (true, false, true) => Some("mujeres"),
+        _ => None,
+    }
+}
+
+/// The rest of the name and its last letter, when it stands alone and the column counts.
+fn last_letter(col: &Column) -> Option<(&str, String)> {
+    let name = col.name.trim();
+    let (at, last) = name.char_indices().next_back()?;
+    let rest = &name[..at];
+    let alone = rest.is_empty() || rest.ends_with([' ', '_', '-', '.']);
+    (col.kind == Kind::Number && alone).then(|| (rest, last.to_lowercase().to_string()))
+}
+
+fn spell_sex(col: &Column, m: Option<&'static str>) -> Option<String> {
+    let m = m?;
+    let (rest, last) = last_letter(col)?;
+    let word = match last.as_str() {
+        "f" => "mujeres",
+        "h" => "hombres",
+        "m" => m,
+        _ => return None,
+    };
+    Some(format!("{rest} {word}"))
 }
 
 fn place_in_model(
@@ -136,7 +206,11 @@ fn place_in_model(
     let privacy = privacy(&meaning, column, subject, people);
     let thing = meaning.thing.or(meaning.says.and(subject));
     let mut sure = meaning.sure;
-    if meaning.thing.is_none() && subject.is_none() && sure == Sure::Rule && meaning.why != Why::Type {
+    // A name or a class of nobody knows what says less than a date or a coordinate.
+    let depends = meaning.says.is_some_and(|says| {
+        matches!(says.role, Role::Name | Role::Class | Role::Flag | Role::Text | Role::Measure)
+    });
+    if depends && meaning.thing.is_none() && subject.is_none() && sure == Sure::Rule {
         sure = Sure::Likely;
     }
     let mut target = match (thing, meaning.says) {
@@ -166,8 +240,16 @@ fn place_in_model(
 
 /// What identifies a person when the column speaks about one.
 const POINTS_TO: &[&str] = &[
-    "documento", "nit", "nombre", "telefono", "correo", "direccion", "fecha_nacimiento", "imagen",
-    "contacto", "placa",
+    "documento",
+    "nit",
+    "nombre",
+    "telefono",
+    "correo",
+    "direccion",
+    "fecha_nacimiento",
+    "imagen",
+    "contacto",
+    "placa",
 ];
 
 fn privacy(
@@ -177,7 +259,8 @@ fn privacy(
     people: bool,
 ) -> Privacy {
     let Some(says) = meaning.says else { return Privacy::Open };
-    let person = |thing: Option<&'static Thing>| thing.is_some_and(|thing| thing.class == Class::Person);
+    let person =
+        |thing: Option<&'static Thing>| thing.is_some_and(|thing| thing.class == Class::Person);
     let about_person = match meaning.thing {
         Some(_) => person(meaning.thing),
         // Contact data of nobody knows whom is treated as somebody's.
@@ -210,7 +293,8 @@ fn about_people(cols: &[Column], meanings: &[Meaning], subject: Option<&'static 
             .map_or(subject_person, |thing| thing.class == Class::Person && !public_role(thing));
         let text = col.kind != Kind::Checkbox;
         meaning.says.is_some_and(|says| {
-            says.id == "documento" || person && text && matches!(says.id, "nombre" | "fecha_nacimiento")
+            says.id == "documento"
+                || person && text && matches!(says.id, "nombre" | "fecha_nacimiento")
         })
     });
     let counted = says("cantidad");
@@ -220,76 +304,6 @@ fn about_people(cols: &[Column], meanings: &[Meaning], subject: Option<&'static 
 /// People named for their position, not for who they are.
 fn public_role(thing: &Thing) -> bool {
     matches!(thing.id, "representante" | "responsable" | "propietario" | "solicitante")
-}
-
-/// The class that best explains the title, the tags and the columns.
-fn classify(
-    model: &'static Model,
-    table: &Table,
-    meanings: &[Meaning],
-) -> (Option<&'static Record>, Sure) {
-    let title = model.vocabulary.read(&table.name);
-    let tags = model.vocabulary.read(&table.tags.join(" , "));
-    let about = model.vocabulary.read(&table.about);
-    let mut best: Option<(f64, f64, &'static Record)> = None;
-    for record in &model.records {
-        let share = share(record, meanings);
-        let score = title_score(&title, record)
-            + mentions(&tags, record).min(2.0)
-            + mentions(&about, record).min(2.0) * 0.5
-            + 9.0 * share;
-        if best.is_none_or(|(other, _, _)| score > other) {
-            best = Some((score, share, record));
-        }
-    }
-    match best {
-        Some((score, share, record)) if score >= 3.0 => {
-            let sure = if score >= 7.0 || share >= 0.4 { Sure::Rule } else { Sure::Likely };
-            (Some(record), sure)
-        }
-        _ => (None, Sure::Literal),
-    }
-}
-
-fn title_score(title: &[Word], record: &Record) -> f64 {
-    let mut found: Vec<f64> = record
-        .titles
-        .iter()
-        .filter(|cue| contains(title, cue))
-        .map(|cue| 2.0 + 2.0 * cue.len() as f64)
-        .collect();
-    found.sort_by(|a, b| b.total_cmp(a));
-    found.first().copied().unwrap_or(0.0) + 0.5 * found.len().saturating_sub(1).min(3) as f64
-}
-
-fn mentions(words: &[Word], record: &Record) -> f64 {
-    record.titles.iter().filter(|cue| contains(words, cue)).count() as f64
-}
-
-fn contains(words: &[Word], cue: &[String]) -> bool {
-    !cue.is_empty()
-        && words
-            .windows(cue.len())
-            .any(|window| window.iter().zip(cue).all(|(word, wanted)| word.text == *wanted))
-}
-
-/// How much of the table speaks about what the class expects.
-fn share(record: &Record, meanings: &[Meaning]) -> f64 {
-    let useful = meanings.iter().filter(|m| m.says.is_some_and(|says| says.role != Role::Tech)).count();
-    if useful == 0 {
-        return 0.0;
-    }
-    let expected = |meaning: &&Meaning| {
-        record.columns.iter().any(|wanted| {
-            let (wanted, detail) = wanted.split_once('@').map_or((*wanted, None), |(w, d)| (w, Some(d)));
-            let (thing, says) = wanted.split_once('.').map_or((wanted, None), |(t, s)| (t, Some(s)));
-            meaning.thing.is_some_and(|other| other.id == thing)
-                && says.is_none_or(|says| meaning.says.is_some_and(|other| other.id == says))
-                && detail.is_none_or(|detail| meaning.detail.starts_with(detail))
-                || thing == "tecnico" && meaning.says.is_some_and(|other| other.id == "tecnico")
-        })
-    };
-    meanings.iter().filter(expected).count() as f64 / useful as f64
 }
 
 fn place(table: &Table, columns: &[Mapped]) -> Place {
@@ -303,7 +317,8 @@ fn place(table: &Table, columns: &[Mapped]) -> Place {
         column.says.is_some_and(|says| matches!(says.id, "coordenada" | "latitud" | "geometria"))
             && column.privacy == Privacy::Open
     });
-    let municipality = find(&["municipio"], &["codigo"]).or_else(|| find(&["municipio"], &["nombre"]));
+    let municipality =
+        find(&["municipio"], &["codigo"]).or_else(|| find(&["municipio"], &["nombre"]));
     let department = find(&["departamento"], &["codigo", "nombre"]);
     let level = municipality
         .map(|at| (Level::Municipality, at))
@@ -323,7 +338,8 @@ fn place(table: &Table, columns: &[Mapped]) -> Place {
 fn time(model: &Model, table: &Table, columns: &[Mapped]) -> Time {
     let find = |wanted: &[&str]| {
         columns.iter().position(|column| {
-            column.says.is_some_and(|says| wanted.contains(&says.id)) && column.privacy == Privacy::Open
+            column.says.is_some_and(|says| wanted.contains(&says.id))
+                && column.privacy == Privacy::Open
         })
     };
     let at = find(&["fecha"])
@@ -345,8 +361,18 @@ fn year(word: &str) -> Option<i32> {
 }
 
 const MONTHS: &[&str] = &[
-    "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
-    "octubre", "noviembre", "diciembre",
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
 ];
 
 /// `2019`, `2019-03` or `03` when the words that qualify a measure name a period.

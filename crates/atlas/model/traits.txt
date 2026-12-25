@@ -5,7 +5,7 @@
 # Conversions are documented in src/convert.rs.
 
 # Keys
-codigo | Código | key | codigo, id, identificador, consecutivo, clave, llave, referencia, serial, numero identificador, indicativo, numeral, no radicado, secuencia, orden numerico, registro numero | codigo
+codigo | Código | key | codigo, id, identificador, consecutivo, clave, llave, referencia, serial, numero identificador, indicativo, numeral, secuencia, secuencial, orden numerico, registro numero | codigo
 nit | NIT | key | nit, numero nit, nit empresa, rut | nit
 documento | Documento de identidad | key | cedula, documento identidad, numero documento, numero identificacion, numero cedula, nuip, identificacion | documento
 tipo_documento | Tipo de documento | class | tipo documento, tipo identificacion, clase documento, clase identificacion, tipo documento identidad, tipo id, clase id, tipo ide | categoria
@@ -26,13 +26,13 @@ marca_comercial | Marca y modelo | text | marca comercial, modelo, referencia co
 tipo | Tipo | class | tipo, clase, tipologia, subtipo, naturaleza, modalidad, caracter, indole, forma, via administracion | categoria
 categoria | Categoría | class | categoria, subcategoria, clasificacion, grupo, subgrupo, segmento, rango, calificacion, nivel, jerarquia, complejidad, gravedad, prioridad, criticidad, tamano, escala, valoracion, probabilidad, cualificacion, talla empresa, rol, medio, canal, color, formato, idioma, origen, orden, sector | categoria
 estado | Estado | class | estado, situacion, condicion, etapa, fase, estatus, disposicion, decision, tenencia, conclusion estado, vigente | categoria
-marca | Sí o no | flag | aplica, tiene, cuenta con, requiere, existe, contiene, posee, presenta, si no, sino, marque x, es, recibe, participa, cumple, realizo, utiliza, seleccione, seleccionado | si_no
+marca | Sí o no | flag | aplica, tiene, requiere, existe, contiene, posee, presenta, sino, marque x, recibe, participa, cumple, realizo, utiliza, seleccione, seleccionado | si_no
 
 # Time
-fecha | Fecha | time | fecha, fecha hora, marca temporal, timestamp, date | fecha
+fecha | Fecha | time | fecha, fecha hora, marca temporal, timestamp | fecha
 fecha_inicio | Fecha de inicio | time | fecha inicio, fecha inicial, fecha desde, desde, inicio, fecha apertura, fecha ingreso, fecha vinculacion, vigente desde | fecha
 fecha_fin | Fecha de fin | time | fecha fin, fecha final, fecha terminacion, fecha finalizacion, fecha hasta, hasta, fecha vencimiento, vencimiento, fecha cierre, fecha retiro, vigente hasta, fecha entrega, terminacion, finalizacion | fecha
-anio | Año | time | ano, vigencia, vigencia fiscal, year, ano vigencia | anio
+anio | Año | time | ano, vigencia, vigencia fiscal, ano vigencia | anio
 mes | Mes | time | mes, month | mes
 dia | Día | time | dia, dia semana | dia
 semana | Semana | time | semana, semana epidemiologica | entero
@@ -44,14 +44,14 @@ duracion | Duración o plazo | measure | duracion, plazo, tiempo, termino, antig
 frecuencia | Frecuencia | class | frecuencia, periodicidad | categoria
 
 # Place
-direccion | Dirección | place | direccion, domicilio, nomenclatura, address, direccion comercial | direccion
-latitud | Latitud | place | latitud, lat, coordenada y, coord y, latitude | latitud
-longitud | Longitud | place | longitud, long, lng, coordenada x, coord x, lon, longitude | longitud
-norte | Coordenada norte | place | norte, coordenada norte, y | decimal
-este | Coordenada este | place | este, coordenada este, x | decimal
+direccion | Dirección | place | direccion, domicilio, nomenclatura, direccion comercial | direccion
+latitud | Latitud | place | latitud, lat | latitud
+longitud | Longitud | place | longitud, long, lng, coordenada x, lon | longitud
+norte | Coordenada norte | place | coordenada norte | decimal
+este | Coordenada este | place | | decimal
 altitud | Altitud | measure | altitud, elevacion, cota, msnm, altura sobre nivel mar | decimal
-coordenada | Coordenadas | place | coordenada, georeferenciacion, georreferenciacion, geolocalizacion, latitud longitud, geoposicion, punto geografico, georreferenciada, georeferencia | punto
-geometria | Forma en el mapa | shape | the geom, geom, geometry, shape, geometria, wkt, poligono, multipoligono | geometria
+coordenada | Coordenadas | place | coordenada, georeferenciacion, georreferenciacion, geolocalizacion, latitud longitud, geoposicion, punto geografico, georreferenciada, georeferencia, point | punto
+geometria | Forma en el mapa | shape | the geom, geom, geometry, shape, geometria, wkt, poligono, multipoligono, polygon, multipolygon | geometria
 
 # Contact
 telefono | Teléfono | contact | telefono, celular, fax, movil, telefono fijo, extension telefonica, whatsapp, numero contacto, linea atencion, telefono comercial | telefono
@@ -106,7 +106,7 @@ poblacion_especial | Grupo de especial atención | trait | poblacion especial, g
 condicion_salud | Condición de salud | trait | condicion salud, diagnostico principal, diagnostico, antecedente, enfermedad cronica, alergia, imc, talla nino, peso nacer, clasificacion nutricional, sintoma, estado nutricional | delicado
 
 # Left by map software and forms; they mean nothing outside their file
-tecnico | Dato técnico | tech | objectid, object id, fid, oid, gid, globalid, shape area, shape length, shape leng, shape len, gridcode, grid code, ruleid, rule id, override, creator, created user, created date, last edited user, last edited date, created at, updated at, creationdate, editdate, editor, geoda, symbolid, elevation z, st area shape, st length shape, st perimeter shape, st areashape, st lengthshape, st perimetershape, perimeter, join count, target fid, layer, path, orig fid, area geom, unnamed column, columna, column, nueva columna, sin nombre, campo, blanco, shape star, shape stle, computed region | omitir
+tecnico | Dato técnico | tech | objectid, object id, fid, oid, gid, globalid, shape area, shape length, shape leng, shape len, gridcode, grid code, ruleid, rule id, override, creator, created user, created date, last edited user, last edited date, created at, updated at, creationdate, editdate, editor, geoda, symbolid, elevation z, st area shape, st length shape, st perimeter shape, st areashape, st lengthshape, st perimetershape, perimeter, index, join count, target fid, layer, path, orig fid, area geom, unnamed column, columna, column, nueva columna, campo, blanco, shape star, shape stle, computed region | omitir
 
 # Named only by phrases
 idioma | Idioma | class | | categoria
@@ -136,3 +136,5 @@ contacto | Datos de contacto | contact | | texto
 medio | Medio | class | | categoria
 causa | Causa | text | | texto
 dato | Dato publicado | text | | texto
+origen_dato | Fuente del dato | text | | texto
+novedad | Novedad | class | novedad | categoria

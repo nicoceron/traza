@@ -1,0 +1,590 @@
+# Words that at least three publishers use in their descriptions. They are never corrected.
+# cargo run -p traza-atlas --example lint spanish > crates/atlas/model/spanish.txt
+aaaa abandono abarca abarcan abarcando abastecimiento abdominal abierta abiertas abierto abiertos
+abordadas abordados abordajes abreviada abril aburra abuso acacias academia academica academicas
+academico academicos acceder accedieron accedio accesibilidad accesible acceso accesos accidentales
+accidentalidad accidente accidentes accion acciones aceptacion aceptados acerca acercamiento acidez
+acidos aclara aclaracion aclaraciones aclarar acompanamiento acompanante acondicionamiento
+acontecimiento acopio acordado acorde acredita acreditacion acreditada acreditado acredite acta
+actas action actitudes activa activacion activamente activas actividad actividades activo activos
+acto actor actores actos actua actuacion actuaciones actual actuales actualidad actualiza
+actualizacion actualizaciones actualizada actualizado actualizan actualizar actualizara
+actualizarse actualizo actualmente actuan acueducto acueductos acuerdo acuerdos acuicolas
+acuicultura acumulacion acumulada acumuladas acumulado acumulados adaptacion adecuacion adecuada
+adecuadamente adecuadas adecuado adelanta adelantadas adelantado adelantados adelantar adelante
+ademas adeudado adicion adicional adicionales adicionalmente adiciones adjudicacion adjudicado
+adjunta adjuntos administra administracion administrada administradas administrado administrador
+administradora administradoras administrados administran administrar administrativa administrativas
+administrativo administrativos admision admitida admitido admitidos adobe adolescencia adolescente
+adolescentes adopcion adopta adoptada adoptado adoptados adquiera adquiere adquirida adquiridos
+adquiriendo adquirio adquirir adquisicion adquisiciones adquisiones adscrita adscritas adscrito
+aduanas adultez adulto adultos aerea aereo aerolinea aeronautica aeropuerto aeropuertos afecta
+afectacion afectaciones afectada afectadas afectado afectados afectan afectar afecten afectiva
+afiliacion afiliada afiliadas afiliado afiliados afirmacion aforo afro afrocolombiana
+afrocolombiano afrocolombianos afrodescendiente afrodescendientes aftosa agencia agencias agendas
+agente agentes agil agosto agradecemos agrario agregacion agregada agregado agregan agregar
+agremiaciones agresion agresiones agresor agresora agricola agricolas agricultor agricultores
+agricultura agroindustriales agropecuaria agropecuarias agropecuario agropecuarios agrupa
+agrupacion agrupaciones agrupada agrupadas agrupado agrupados agrupan agrupar agua aguas aguazul
+aguda agustin ahora ahorcamiento ahorro aire aislados aislamiento ajustada ajuste ajustes alcalde
+alcaldes alcaldia alcaldias alcalinidad alcance alcantarillado alcanzado alcanzar alcohol
+alcoholicas alerta alertas alfabetizacion alfanumerica alfanumerico alfanumericos alfombra
+algarrobo algo algun alguna algunas alguno algunos alianza alimentacion alimentaria alimentario
+alimento alimentos alineadas alineado alinear alli almacen almacena almacenada almacenado
+almacenados almacenamiento almacenan almacenar aloja alojada alojamiento alrededor alta alteracion
+alternativa alternativas altitud alto altos altura alumbrado aluminio alumnos alusion amable
+amarilla amazonas ambas ambiental ambientales ambiente ambito ambos ambulancia ambulancias
+ambulatoria amenaza amenazadas amenazas america amerindia amonio amortizacion ampara amparada
+amplia ampliacion amplio analisis analitico analiza analizada analizado analizando analizar analogo
+anatomica anatomopatologica ancho anden andenes andina andres anexo angular animacion animal
+animales animo anio anonima anonimizacion anonimizada anonimizado anonimizados anonimo anos
+anotacion anotaciones ante antecede antecedente antecedentes anterior anteriores anterioridad
+anteriormente antes anticorrupcion antigua antiguo antiguos antioqueno antioquia antipersonal
+antirrabica antonio antropicos anual anuales anualmente aparece aparecen aparicion apartamento
+apellido apellidos apertura apgar aplazamientos aplica aplicable aplicables aplicacion aplicaciones
+aplicada aplicadas aplicado aplicados aplican aplicar aplicara aplicaron aplicarse aplicativo
+aplicativos aplico aplique aporta aportada aportan aportar aporte aportes apoya apoyado apoyados
+apoyan apoyar apoyo apoyos aprender aprendizaje aprobacion aprobada aprobadas aprobado aprobados
+aprobar aprobo apropiacion apropiaciones apropiadas aprovechables aprovechamiento aprovechar
+aproximada aproximadamente aproximado aprueba aptitud apto aptos aquel aquella aquellas aquellos
+aqui arancelaria arauca arbol arboles archipielago archivada archivado archivistica archivistico
+archivisticos archivo archivogeneral archivos area areas aritmetica arma armada armadas armado
+armados armas armenia arqueologicos arquitectura arrendamiento arriendo arroyos arte artefactos
+arterial artes artesanal articulacion articulados articulo articulos artistas artistica artisticas
+artralgias ascendencia ascendente asegura asegurado aseguradora aseguramiento asegurando asegurar
+asentamiento aseo asesoria asesorias asexual asigna asignacion asignada asignadas asignado
+asignados asignan asignar asigno asimismo asiste asistencia asistencial asistencias asistente
+asistentes asistiendo asistieron asistio asistir asocia asociacion asociaciones asociada asociadas
+asociado asociados asocian asociar asocio aspecto aspectos aspirante aspirantes aspx asume asunto
+asuntos atencion atenciones atender atendida atendidas atendido atendidos atendiendo atendio
+atiende atienden atlantico atmosferica atmosfericas atmosfericos atraccion atractivo atractivos
+atrato atreves atributo atributos atropello audiencia audiencias audio audiovisual auditada
+auditado auditiva auditor auditoria auditorias aula aumenta aumentar aumento aunque ausencia
+ausente autenticacion auto autodefensas automaticamente automaticas automatico automaticos
+automotor automotores automotriz automovil automoviles autonoma autonomia autonomos autonumerico
+autor autoreconocimiento autoridad autoridades autoriza autorizacion autorizaciones autorizada
+autorizadas autorizado autorizados autorreconocimiento autos auxiliar auxiliares aval avaluo avance
+avances avenida averiadas aves avicola aviso ayuda ayudas azufre bachillerato bacterias baja bajar
+bajo bajos balance baldosa banarse bancarias banco bancos banda banos bares barrancabermeja
+barranquilla barreras barrido barrio barrios basa basada basadas basado basados base bases basica
+basicas basico basicos basilio basura basuras bebe beber bebidas beca becas belleza bello beneficia
+beneficiada beneficiadas beneficiado beneficiados beneficiaria beneficiarias beneficiario
+beneficiarios beneficio beneficios bibliograficas biblioteca bibliotecas bicicleta bien bienal
+bienes bienestar binario binomial biologica biologicas biologico biologicos biometricos
+biopsicosocial bisexual bisexuales blanco bloque bodega bogota bolivar bolsa bolsas bomberos bonos
+bosque bosques botanica boton bovino bovinos boyaca bpin brazos brechas breve brevemente brinda
+brindada brindadas brindado brindamos brindando brindar brindo bruta bruto bucaramanga buen buenas
+buenaventura bueno bufalino bufalos buga burda busca buscan buscando buscar buses busetas busqueda
+cabe cabecera cabeceras cabeza cabezas cabo cada cadena caducidad cafe caida caja cajas cajica
+calcio calcula calculada calculadas calculado calculados calcular calculo caldas calendario cali
+calibracion calidad calido caliente califica calificacion calificada calificado calificados
+califico calle calles camara camaras camas cambiar cambio cambios caminar caminos camion camioneta
+camionetas campana campanas campesina campesino campesinos campo campos cana canal canales
+cancelacion cancelada canceladas cancer candelaria candidatos canina canino caninos cannabis cant
+cantidad cantidades capa capacidad capacidades capacitacion capacitaciones capacitado capas capital
+capitulo capitulos caprinos captacion captura capturada capturado capturan caqueta cara caracter
+caracteres caracteristica caracteristicas caracteriza caracterizacion caracterizada caracterizado
+caracterizan caracterizar carbono carcelaria carcelario carcelarios carga cargada cargadas cargado
+cargar cargo cargos cargue carmen carne carpas carpeta carrera carreras carretera carreteras carro
+carrotanque carrotanques cartagena cartago cartera cartografica casa casado casanare casas casco
+caserio casi casilla caso casos castilla catalina catalogado catalogo catastral catastrales
+catastro catastrofico categoria categorias categorizacion categorizada categorizadas categorizados
+categorizar cauca cauce caudal causa causada causadas causado causal causales causante causar
+causas cdps cedula cefalea celsius celular cemento censada censado censal censo centimetros central
+centrales centralizada centro centros cerca cercania cercano cero cerrada cerrado cerrados cerro
+certeza certifica certificacion certificaciones certificada certificadas certificado certificados
+certificar cesantias cesar cesarea chia chicamocha chinchina chip choca choco choque ciclo ciclos
+cielo ciencia ciencias cientifica cientifico cientificos cierre cierta ciertas cierto ciertos cifra
+cifras ciiu cilindros cinco cine circulacion circulan circular circulares circulo circunscripcion
+circunstancia circunstancias cirugias cita citas ciudad ciudadana ciudadanas ciudadania ciudadano
+ciudadanos ciudades civil civiles clara claramente claridad claro clase clases clasica clasifica
+clasificacion clasificaciones clasificada clasificadas clasificado clasificador clasificados
+clasifican clasificar clasificarse clasifico clave cliente clientes clima climatica climaticas
+climatico climatologica clinica clinico club clubes cobertura coberturas cobija cobro cobros coca
+cocina codazzi codido codifica codificacion codigo codigos cofinanciacion coherente cohorte
+coincide coincidir colaboracion colaborador colaboradores coleccion colecciones colectiva
+colectivas colectivo colectivos colegio colegios coliformes colision colombia colombiana
+colombianas colombiano colombianos color colores column columna columnas combinacion combinado
+combustible combustibles comedor comedores comentario comentarios comer comercial comerciales
+comercializa comercializacion comercializador comercializadores comerciante comerciantes comercio
+comercios cometidos comida comidas comienza comisaria comision comisiones comite comites como
+comodato companero compania companias comparacion comparar comparativo comparendo comparendos
+comparte comparten compartida compartidos compartir compensacion competencia competencias
+competente competentes competitividad competitivo compila compilada compilado complejas complejidad
+complementa complementaria complementario complementarios complemento completa completado completar
+completitud completo completos compone componen componente componentes comportamiento
+comportamientos composicion compra comprados compras compraventas comprende comprenden comprender
+comprendida comprendidas comprendido comprendidos comprensible comprension compresion compromete
+comprometer comprometido comprometidos compromiso compromisos compuesta compuesto compuestos
+computacion computador computadores computo comun comuna comunal comunales comunas comunera comunes
+comunicacion comunicaciones comunicado comunicar comunicarse comunidad comunidades comunitaria
+comunitarias comunitario comunitarios comunmente concedido concejal concejales concejo concentra
+concentracion concentraciones concepcion concepto conceptos concertacion concesion concesionada
+concesionarios concesiones conciencia conciliacion conciliador conciliar concisa concordancia
+concordantes concreta concretas concreto concurso condena condicion condicionado condiciones
+conduccion conducir conducta conductas conductor conductores conectadas conectado conectados
+conectar conectividad conejos conexion conexiones confiabilidad confiable confianza confidencial
+confidencialidad configuracion confirmacion confirmado confirmados conflicto conflictos
+conformacion conformada conformadas conformado conforman conforme conformidad congreso conjunto
+conjuntos conlleva conllevaron connotacion conoce conocer conocida conocido conocidos conocimiento
+conocimientos conozca conpes consagrado consecucion consecuencia consecuencias consecutivo
+conseguir consejo consentimiento conserva conservacion conservados conservan conservar considera
+consideradas considerados consideran considerando consideraron considere consigna consignada
+consignado consiste consistencia consistente consolida consolidacion consolidada consolidadas
+consolidado consolidador consolidados consolidan consolidar consorcio consta constante constantes
+constitucion constitucional constituida constituidas constituido constituir constituye constituyen
+construccion construcciones constructoras construida construidas construido construir construye
+consulados consulta consultada consultadas consultado consultar consultas consulte consultoria
+consultorio consumen consumidor consumidores consumidos consumo consumos contabilidad contabiliza
+contable contables contactar contacto contactos contado contadores contados contaminacion
+contaminante contaminantes contar contempla contemplado contemplados contemplan contencioso
+contenedor contener contenga contenida contenidas contenido contenidos conteo contexto contextos
+contiene contienen continental continente contingencia continua continuacion continuar continuidad
+continuo contra contracreditos contractual contractuales contraloria contralorias contrario
+contratacion contratada contratado contratados contratar contratista contratistas contrato
+contratos contribucion contribuciones contribuir contributivo contribuye contribuyen contribuyendo
+contribuyentes control controla controlada controlar controle controles convencion convencional
+convenio convenios conversion convertirse convierte convivencia conviviente convocatoria
+convocatorias conyugal conyuge cooperacion cooperativa cooperativas coordenada coordenadas
+coordinacion coordinador coordinar copia copias corazon cordenadas cordoba corpoboyaca corporacion
+corporaciones corporal correccion correcta correctamente correctivas correcto corredor corregido
+corregimiento corregimientos correo correos corresponda corresponde corresponden correspondencia
+correspondiente correspondientes corrido corriente corrientes corrupcion corta corte corto cosa
+cosas cosecha cosechada cosechadas cosechas costo costos costumbres cotizacion cotizante covid crea
+creacion creaciones creada creadas creado creador creados crear creciente crecimiento credito
+creditos creg creo criminal criminalidad criterio criterios critica criticidad critico criticos
+cronograma cronologica cronologico cruces crucial cruda cruz cuadrados cuadrante cuadrantes cuadro
+cual cuales cualitativa cualitativo cualquier cualquiera cuando cuantas cuantia cuantifica
+cuantificacion cuantificar cuantitativa cuantitativo cuanto cuantos cuarta cuarto cuartos
+cuatrienio cuatro cubico cubicos cubierta cubiertos cubre cubrir cucunuba cucuta cuenca cuencas
+cuenta cuentan cuentas cuente cuerpo cuerpos cuestion cuidad cuidado cuidadores culminacion
+culminado cultivada cultivo cultivos cultura cultural culturales culturalmente culturas cumplan
+cumple cumplen cumplida cumplido cumplidos cumpliendo cumplieron cumplimiento cumplir cundinamarca
+cupo cupos cups cursado cursar curso cursos custodia custodiar custodio cuya cuyo cuyos dada dadas
+dado dafp damnificados dando dandole dane dano danos darle data dataset dato datos debajo debe
+deben deber debera deberan deberes debida debidamente debido decada decide decimal decimales decir
+decision decisiones declara declaracion declaraciones declarada declaradas declarado declarados
+declaratoria declaro decreto decretos dedica dedicacion dedicado dedicados dedican default defecto
+defensa deficit define definen definicion definiciones definida definidas definido definidos
+definir definitiva definitivas definitivo defuncion defunciones degradacion dejando dela delegada
+delegadas delictiva delictivos delimitacion delimitada delincuencia delito delitos demanda
+demandada demandado demandante demandantes demandas demas demografica demograficas demografico
+demograficos demolicion denegado dengue denomina denominacion denominado denominados denota
+densidad dentro denuncia denuncias departamental departamentales departamento departamentos depende
+dependen dependencia dependencias dependera dependeran dependiendo dependiente dependientes deporte
+deportes deportista deportistas deportiva deportivas deportivo deportivos deposito depositos
+derecho derechos deriva derivada derivado derivados desagrega desagregacion desagregada desagregado
+desagregados desaparecidas desaparecidos desaparicion desarrolla desarrollada desarrolladas
+desarrollado desarrollados desarrollan desarrollar desarrolle desarrollo desastres descarga
+descargar descentralizada descentralizadas desconocida desconocido desconocimiento descontado
+describe describen describiendo describir descripcion descriptivo descrita descritas descrito
+descritos descuentos desde desea desechos desembolsado desembolsados desembolso desembolsos
+desempena desempenado desempenar desempeno deseo desercion desfavorable designa designacion
+designada designado desistimiento desmovilizacion desmovilizada desmovilizadas desmovilizado
+desmovilizados desmovilizaron desnutricion despacho despachos desplazado desplazados desplazamiento
+desplegable despues destina destinacion destinada destinadas destinado destinados destino
+destruccion destruidas detalla detallada detallado detallados detallan detallando detallar detalle
+detalles deteccion detencion determina determinacion determinada determinadas determinado
+determinados determinantes determinar deuda deudor diabetes diagnosticados diagnosticas diagnostico
+diagnosticos dialecto dialectos dialogo diametro dian diaria diario diarios diarrea diarreica dias
+diccionario dicha dichas dicho dichos diciembre dicta dictan diego dieron dietarios diez diferencia
+diferenciacion diferencial diferenciales diferenciando diferenciar diferencias diferente diferentes
+difusion digestion digital digitales digitalizacion digito digitos dijin dilgencia diligencia
+diligenciada diligenciamiento diligenciar diligencias dimension dimensiones dinamica dinamicas
+dinero dios diplomatico direccion direcciones directa directamente directiva directivas directivo
+directivos directo director directorio directorios directos directrices dirige dirigida dirigidas
+dirigido dirigidos dirigir dirijase discapacidad discapacitados disciplina disciplinaria
+disciplinarias disciplinarios disciplinas disco discos discriminacion discriminada discriminado
+discriminados discusion disenado disenar diseno disminucion disminuciones disminuye disolucion
+dispersa dispersas disperso dispone disponen disponibilidad disponibilidades disponible disponibles
+disposicion disposiciones dispositivo dispositivos dispuestas dispuesto dispuestos dispuso
+distancia distingue distinguen distintas distintivo distintivos distintos distribucion distribuidas
+distribuido distribuidos distribuir distribuye distribuyen distrital distritales distrito distritos
+disuelto disueltos diversas diversidad diversos divide divididos dividir divipola division
+divisiones divorciado divorcio divulgacion divulgada divulgar doble docente docentes doctorado
+documentacion documental documentales documentalmente documento documentos docx dolares dolor
+domestica domestico domiciliaria domiciliario domiciliarios domicilio domingo dominio donde dorada
+dormir dosis dosquebradas dpto drenaje drogueria droguerias duena dueno duitama dura duracion
+durante durar duros eapb ecologica economia economica economicamente economicas economico
+economicos ecosistema ecosistemas ecosistemicos ecuador edad edades edema edicion edificacion
+edificaciones edificio edificios ediles editorial educacion educativa educativas educativo
+educativos efectiva efectivamente efectivas efectividad efectivo efectivos efecto efectos efectua
+efectuada efectuadas efectuados efectuar efectuo eficacia eficaz eficiencia eficiente egresados
+egreso egresos ejecucion ejecuta ejecutada ejecutadas ejecutado ejecutados ejecutan ejecutando
+ejecutar ejecutara ejecutaron ejecutiva ejecuto ejecutora ejecutoras ejecutoriada ejemplares
+ejemplo ejemplos ejerce ejercen ejercer ejercicio ejercito ekogui elaboracion elaborada elaborado
+elaborados elaborar elaboro eleccion elecciones electoral electorales electrica electricidad
+electrico electricos electronica electronicamente electronico electronicos elemento elementos
+elevacion elevada eliminacion eliminan ella ellas ello ellos email emanadas emanado embarazada
+embarazo embarazos embargo emergencia emergencias emision emisiones emisora emite emitida emitidas
+emitido emitidos emitio emitir emocional empaque empieza emplea empleada empleadas empleado
+empleador empleados empleo empleos emprendedores emprendimiento emprendimientos empresa empresarial
+empresariales empresarios empresas enajenacion encaminadas encarga encargada encargado encargados
+encima encontraba encontraban encontrada encontrados encontramos encontrar encontrara encontraran
+encontraras encontrarse encuentra encuentran encuentren encuesta encuestado encuestas
+encuestasatisfaccion ende endocrinas energia enero enfermedad enfermedades enfermera enfermeria
+enfermero enfocada enfoque enfrenta enfrentar engorde enlace enlaces enmarca ensenanza ente
+entender entendido entes entidad entidades entiendase entiende entienden entonces entorno entrada
+entradas entrante entrantes entre entrega entregable entregada entregadas entregado entregados
+entregan entregar entrego entrevistas entro entry enunciados envia enviada enviados enviar enviaseo
+envigado envio epidemiologica epidemiologico epidemiologicos epoca epsg equidad equinos
+equipamiento equipamientos equipo equipos equivalente equivalentes erotica error errores erupcion
+escala escenario escenarios escoger escolar escolares escolaridad escriba escribir escrita escrito
+escritura escuela escuelas esencial esenciales esfuerzo esfuerzos esos espacial espacio espacios
+espanol especial especiales especialidad especializacion especializada especializadas especializado
+especializados especialmente especie especies especifica especificacion especificadas especificado
+especificando especificar especificas especifico especificos espera esperado esperados esperan
+esposo esquema esta estaba estabilidad estable establece establecen establecer establecida
+establecidas establecido establecidos establecimiento establecimientos establecio estacion
+estaciones estadistica estadisticas estadistico estadisticos estado estados estamentos estan
+estandar estandares estandarizada estandarizado estando estar estara estas estatal estatales
+estatus estatuto estatutos este esten esterilizacion estilos estima estimacion estimada estimadas
+estimado estimados estimar estimulos estipula estipulado estipulados esto estos estrategia
+estrategias estrategica estrategicas estrategico estrategicos estratificacion estrato estratos
+estrella estrictamente estructura estructurada estructurado estructurados estructuras estudia
+estudiando estudiante estudiantes estudiantil estudiar estudio estudios estupefacientes estuvieron
+estuvo etapa etapas etareo etareos etario etarios etica etiqueta etnia etnias etnica etnico etnicos
+evalua evaluacion evaluaciones evaluado evaluados evaluar evento eventos eventual evidencia
+evitando evitar evolucion exacta exactamente exactitud exacto examen examenes examinada excedentes
+excel excelencia excepcion excepcional excepcionales excepciones exceptua exceptuada exceptuado
+excluidos exclusion exclusiva exclusivamente exclusivas exclusivo excluye exencion exige exigencia
+exigibilidades exigible existe existen existencia existente existentes existia existir exito
+expansion expectativa expedicion expedida expedidas expedido expedidos expediente expedientes
+expendio expendios experiencia expide expidio explica explicacion explicar explicativas
+explicitamente explorar explosivos explotacion explotar exportacion exportaciones exportar
+exposicion expresa expresada expresado expresamente expresan expresar expresion expuesta expuestas
+expuesto expuestos extension extensiones exterior exteriores externa externas externo externos
+extiende extraccion extrae extraida extraidos extranjera extranjeria extranjero extranjeros
+extraordinario extrema fabrica fabricacion fabricante facatativa facil facilidad facilita
+facilitando facilitar facilmente factibilidad factor factores factura facturacion facturado faculta
+facultad facultades fallas fallecida fallecidas fallecido fallecidos fallecimiento fallo fallos
+falta faltas familia familiar familiares familias farc farmaceutica farmaceutico farmaceuticos
+farmacia farmacias fase fases fatal fatales fauna favor favorable febrero fecales fecha fechas
+fecundidad federacion federal felicitacion felicitaciones felina felino felinos femenina femenino
+femeninos fenomeno fenomenos ferreterias fertilizantes fetal fetales feto fibra ficha fichas fiebre
+figura figuras fija fijo fijos fila filas files filtro final finales finalidad finaliza
+finalizacion finalizada finalizado finalizar finalizo finalmente financia financiacion financiado
+financiados financiamiento financiar financiera financieras financiero financieros finanzas finca
+fincas fines firma firmado firme fiscal fiscales fiscalia fiscalizacion fisica fisicamente fisicas
+fisico fisicoquimicos fisicos fisiologica fisiologicas fisiopatologicos flora florencia flores
+floridablanca flujo flujos fluvial focalizacion focalizadas folio folios fomentar fondo fondos
+fonvivienda forense forenses forestal forestales forma formacion formal formales formalizacion
+formalmente forman formar formas formato formatos forms formula formulacion formulado formular
+formulario formularioinscripcion forrajero fortalecer fortaleciendo fortalecimiento forzada forzado
+fotografia fragiles francisco franja franjas frase frecuencia frecuencias frecuente frecuentes
+frente frio frontera fuego fuente fuentes fuera fueron fuerza fuerzas funcion funcional funcionales
+funcionamiento funcionan funcionario funcionarios funciones fundacion fundamental fundamentales
+fundamentalmente fundamento funza furag futbol futura futuras futuro gabinete gacheta gaitan
+galones ganadera ganaderia ganaderos ganado ganador ganadores garantia garantias garantiza
+garantizan garantizando garantizar gases gasolina gasto gastos gato gatos genera generacion
+generaciones generada generado generador generadora generadores generados general generales
+generalmente generan generando generar generaron genere generen genero generos geneticas genital
+gente geoespacial geografia geografica geograficas geografico geolocalizacion geologica geologico
+geometria georeferencia georeferenciacion georeferenciada georreferenciacion georreferenciada
+georreferenciados gerencia gerencias gerente gestacion gestante gestantes gestion gestiona
+gestionadas gestionados gestionan gestionar gestiones gestor gestores gigabytes giro gitano
+glamping global glosario gobernacion gobernaciones gobierno google grado grados graduacion graduado
+graduados graduo grafica grafico gramos gran granada grande grandes grano gratuita gratuito grave
+gravedad graves greenwich gremios grupo grupos guadalajara guadua guaduas guainia guajira guarda
+guardado guardan guardar guarne guaviare gubernamental gubernamentales guia guias gusto habeas
+haber habiles habilidades habilitacion habilitada habilitadas habilitado habilitados habita
+habitaciones habitan habitante habitantes habitat habitos habitual habitualmente habla hace hacen
+hacer hacia hacienda haciendo hacinamiento haga hallazgo hallazgos hara hardware hasta haya hayan
+hdtex hecha hecho hechos hectarea hectareas hematocrito hembra hembras hemorragias hepatitis
+hepatomegalia heridas heridos herramienta herramientas heterosexual hibrido hicieron hidrica
+hidricas hidrico hidricos hidrocarburos hidrografica hidrograficas hidrometeorologicas hierro
+higado hijo hijos hipertension hipervinculo hipotecas hipotension hipotermia hipotesis historia
+historial historias historica historicas historico historicos hizo hogar hogares hoja hojas hombre
+hombres homicidio homicidios homogenea homogeneos homologacion homosexual honda honorarios hora
+horaria horario horarios horas horizontal horizontales hortalizas hospedaje hospital hospitalaria
+hospitalarios hospitales hospitalizacion hospitalizado hostales hotel hoteles html htmls http https
+hubo huertas huila humana humanas humanitaria humanitario humano humanos humedad humedal humedales
+hurto iata ibague icbf idea ideam ideas identidad identifica identificable identificacion
+identificada identificadas identificado identificador identificados identifican identificando
+identificar identifier identifique idioma igac iglesias igual igualdad igualmente ilegalidad
+ilicito ilimitada iluminacion imagen imagenes impacta impacto impactos imparten impedir implementa
+implementacion implementada implementadas implementado implementar implemento implica implicaciones
+implican implique impone importa importacion importador importadores importancia importante
+importantes importar imposicion impreso impuesta impuestas impuesto impuestos impulsan impulsar
+imputacion inactiva inactivo inadecuada inasistencia incapacidad incautacion incendio incentivar
+incentivo incentivos incidencia incidente incidentes incidir inciso incluida incluidas incluido
+incluidos incluir inclusion inclusive incluso incluye incluyen incluyendo inconfundible
+inconsistencia incorpora incorporacion incorporados incrementar incremento incumplimiento incurra
+incurrido indagacion indebido independiente independientemente independientes indeterminado index
+indexado indias indica indicacion indicada indicado indicador indicadores indican indicando indicar
+indicativa indicativo indice indices indigena indigenas indique indirectamente indispensables
+individual individuales individualizacion individualizados individuo individuos indole industria
+industrial industriales industrias inequivocamente infancia infantil infeccion infecciones inferior
+inferiores infivalle influencia influenza info informa informaci informacion informaciones
+informada informadas informado informales informar informatica informatico informaticos informativa
+informativo informe informes infraccion infracciones infractor infraestructura infraestructuras
+infringir ingenieria ingles ingresa ingresado ingresan ingresar ingresaron ingreso ingresos
+inherente inicia iniciadas inicial iniciales inicialmente iniciar iniciativa iniciativas inicio
+inmediata inmediatamente inmediato inmlcf inmobiliaria inmobiliarias inmobiliario inmovilizado
+inmueble inmuebles inmunizacion innovacion inodoro inpec inquietudes inscribe inscribieron
+inscribio inscripcion inscripciones inscrita inscritas inscrito inscritos inspeccion inspecciones
+instalacion instalaciones instalada instaladas instalado instalados instancia instancias
+instantanea instante institucion institucional institucionales institucionalizacion instituciones
+instituto instructores instrumento instrumentos insumo insumos integra integracion integraciones
+integrada integrado integrados integral integrales integran integrante integrantes integrar
+integridad intelectual intelectuales inteligencia inteligente intencion intencional intensidad
+intensivos intentos interaccion interacciones interactuar interadministrativos intercambio interes
+interesa interesada interesadas interesados interesar intereses interfaces interior intermediarios
+interna internacional internacionales internamente internas internet interno internos
+interoperabilidad interpersonal interpretacion interpuestos interrupcion interrupciones
+interseccion intersexual intervalo intervalos intervencion intervenciones intervenidos
+interventoria interviene intervienen intervinientes intima intimidad intoxicaciones intrafamiliar
+intramural intranet inundacion invalidez inventario invernadero inversion inversiones invertir
+investigacion investigaciones investigador investigadores investigados invima invitacion invitamos
+involucra involucrada involucradas involucrado involucrados iones ipat ipiales irca item items
+jardin jefatura jefe jerarquia jerarquico jerarquizacion jorge jornada jornadas jose joven jovenes
+json juan judicial judiciales juegos jueves juicio juicios julio junio junta juntas junto juntos
+juridica juridicamente juridicas juridico juridicos jurisdiccion justicia justifica justificacion
+justifican justificar juvenil juventud juzgamiento kilogramos kilometro kilometros labor labora
+laboral laborales laboran laboratorio laboratorios labores lactancia lado ladrillo lang lanzamiento
+lapso largo latin latitud lavado lavadora leche lectivo lectura leer legajados legal legales
+legalidad legaliza legalizacion legalmente legislacion legislativa legislativo legislativos
+legitima legitimas legitimo lengua lenguaje lesbiana lesion lesionado lesionados lesiones letra
+letras letrina levantamiento levante leve leyes lgbtiq lgtbiq liberacion libertad libre libremente
+libres libro libros licencia licenciado licencias licitacion licores lider lideradas liderazgo
+lideres ligas limita limitacion limitaciones limitada limitando limitantes limite limites limpieza
+linderos linea lineal lineamientos lineas link liquida liquidacion liquidos lista listado listados
+literal literales litros llamadas llamado llega llegada llegado llegan llegar llego lleva llevadas
+llevado llevados llevan llevar llevo lluvia local locales localidad localidades localiza
+localizacion localizada localizar localizarlo logistica logistico lograr logro longitud lopez lote
+loteria lucro luego lugar lugares luis luminarias lunes macho machos macro macroeconomica
+macroproceso madera maderables madr madre madres madrid mads madurez maestria maestro magdalena
+magistrados magna magnesio magnitud maiz malla malo maltrato mama manana mandato maneja manejan
+manejar maneje manejo manera manifestacion manifestaciones manifiesta manipulacion manizales mano
+manos mantener mantenga mantenido mantenimiento mantiene manual manuales manufactura manzana
+manzanas mapa mapas maps maquina maquinaria marca marcado marcar marco margen maria marino marmol
+marta martes marzo masa masculino masculinos masiva masivo matecana materia material materiales
+materializacion materna mathes matricula matriculadas matriculado matriculados matriculas matriculo
+matrimonio matriz maxima maximo mayo mayor mayores mayoria mayorista mecanica mecanismo mecanismos
+medellin media mediana medianas mediano mediante medica medicamento medicamentos medicas medicina
+medicinales medicion mediciones medico medicolegal medicos medida medidas medido medio medios medir
+medula megabytes mejor mejora mejoramiento mejorar mejoras mejores memoria mencion mencionada
+mencionado mencionados mencionar menor menores menos mensaje mensajeria mensajes mensual mensuales
+mensualmente mental mentales menu mercado mercados mercantil meridiano mesa mesas meses meta
+metadatos metales metano metas meteorologicos metodo metodologia metodologias metodologico metodos
+metricas metro metropolitana metros mezcla mezclas mialgias micras micro microbiologicas
+microbiologicos microbuses micrometros microorganismos mide miden miembro miembros mientras
+miercoles migracion migrante migrantes migratoria migratorios miles militar militares millones
+minas minerales mineria minero mineros minima minimizar minimo minimos ministerio minorias
+minorista minsalud mintic minuto minutos mision misional misionales misma mismas mismo mismos
+mitigacion mitigar mixta mixto modalidad modalidades modelo modelos moderada moderado modifica
+modificacion modificaciones modificada modificadas modificado modifican modificar modifique
+modifiquen modo modulo momento moneda monetario monitorear monitoreo monoxido monto mora morbilidad
+morfologicas mortalidad mosquera mostrando mostrar motivo motivos moto motocarros motocicleta
+motocicletas motor motos moverse movil moviles movilidad movilizaba movilizacion movimiento
+movimientos mpeg mpio muchas mucho mucosas muerte muertes muerto muertos muestra muestran muestras
+muestreo mujer mujeres mulato multa multas multiple multiples multiplicidad multiproposito mundial
+mundo municipal municipales municipalizadas municipio municipios muse museo musica nace nacer
+nacido nacidos nacimiento nacimientos nacio nacion nacional nacionales nacionalidad naciones name
+nare narino natalidad nativa nativas nativo natural naturales naturaleza naturistas navegador ndica
+necesaria necesarias necesario necesarios necesidad necesidades necesita necesitan necropsia
+negacion negada negado negativa negativo negativos negocio negocios negra negro neonatal neoplasias
+nervioso neta neto neumococo neutro nina ninas ningun ninguna ninguno nino ninos nitratos nitritos
+nitrogeno nivel niveles nocturna nombra nombramiento nombre nombres nomenclatura norma normal
+normalmente normas normativa normativas normatividad normativo normativos normograma norte nosotros
+nota notaria notariado notarial notariales notas noticia noticias notificacion notificaciones
+notificada notificado notificar notifico novedad novedades noviembre nucleo nucleos nuestra
+nuestras nuestro nuestros nueva nuevas nuevo nuevos nulidad numeracion numeradas numeral numerica
+numerico numero numeros nunero nutricion nutricional nutrientes obedece objetivo objetivos objeto
+objetos obligacion obligaciones obligado obligados obligatoria obligatorias obligatorio obra obras
+observa observacion observaciones observatorio obstante obtencion obtener obtenga obtenida obtenido
+obtenidos obteniendo obtiene obtienen obtuvieron obtuvo ocana ocasion ocasiona ocasionadas
+ocasionales occidente octubre ocular ocupa ocupacion ocupacional ocupaciones ocupada ocupado ocurre
+ocurren ocurrencia ocurridas ocurrido ocurridos ocurrieron ocurrio odontologia oeste oferta
+ofertado ofertados ofertas office oficial oficiales oficialmente oficina oficinas oficio oficios
+ofrece ofrecen ofrecer ofrecidas ofrecido ofrecidos ofreciendo omision opas opcion opciones opera
+operacion operacional operacionales operaciones operador operadora operadores operados operan
+operar operativa operativas operativo operativos opinion oportuna oportunidad oportunidades
+oportuno optica optimizacion optimizar oral orden ordena ordenacion ordenada ordenador ordenamiento
+ordenar ordenes ordinario ordinarios organica organico organicos organismo organismos organiza
+organizacion organizacional organizaciones organizada organizado organizados organizan organizar
+organizativa organo organos orienta orientacion orientaciones orientada orientadas orientado
+orientados orientar oriente origen origina originada original originalmente origino orina orinoquia
+ornamentales otorga otorgada otorgadas otorgado otorgados otorgamiento otorgo otra otras otro otros
+ovino ovinos oxigeno ozono paciente pacientes pacifico pactado padre padres paga pagado pagados
+pagan pagar pagina paginas pago pagos pais paises palabra palabras palenque palenquera palenquero
+palenqueros palma palmira pandemia papa papel paquetes para parafiscales paragrafo parametro
+parametros paramos paratebueno parcial parciales parcialmente pared paredes pareja parentesco
+parque parqueadero parques parrafo parte partes participa participacion participaciones participan
+participante participantes participar participaron participe participo particulado particular
+particulares particulas partida partidas partido partidos partir parto partos pasa pasajero
+pasajeros pasan pasaporte pasar pasivo pasivos paso pasos pasto pastos patios patologia patrimonial
+patrimoniales patrimonio patron patrones pdet peaje peajes peaton peatonal peatonales peatones
+pecuaria pecuarias pecuario pecuarios pedagogicas pedro peligro peligrosas peligrosos pena penal
+penales pendencia pendiente pendientes penitenciario penitenciarios pension pensionado pensionados
+pensiones pentavalente pequena pequenas pequeno pequenos percentil percepcion perdia perdida
+perdidas pereira perfeccionamiento perfil perimetro perinatal periodica periodicamente periodicidad
+periodico periodo periodos perito perjuicio permanece permanecer permanencia permanente
+permanentemente permanentes permiso permisos permita permitan permite permiten permitida permitido
+permitiendo permitir permitiran pero perro perros persecucion persistente persona personal
+personales personalidad personas personeria perspectiva pertenece pertenecen pertenecer pertenecia
+perteneciente pertenecientes pertenencia pertinencia pertinente pertinentes pesar pesca peso pesos
+peticion peticionario peticiones petroleo pgirs picar pico piedecuesta piedra piedras piel pies
+piezas pila pilares piso pisos pitalito placa placas plaguicidas plan planas planeacion planeada
+planes planificacion planificar plano planta plantacion plantaciones plantada plantados plantas
+plantilla plaquetas plasma plastico plataforma plataformas plaza plazo plazos plena plenamente
+pliego plus poblacion poblacional poblacionales poblaciones poblado pobladores poblados pobre
+pobreza poda podemos poder podido podra podran podras podria podrian point policia policial
+policiales policias poligono poligonos polio politica politicas politico politicos poliza
+ponderacion ponderado pondra pone poner popular populares porcentaje porcentajes porcentual
+porcinos porcion porque portafolio portal portales posee poseen poseer posesion posgrado
+posibilidad posible posibles posicion posiciones positiva positivo positivos postal posterior
+posteriores posterioridad posteriormente postulacion postulado postura potable potasio potencia
+potencial potenciales potencialmente pozo pqrds pqrs pqrsd pqrsdf practica practicar practicas
+practicos prado precio precios precipitacion precisa precision predial predio predios predominante
+preescolar prefabricado preferencias prefijo pregrado pregunta preguntas preliminar preliminares
+premio prenatal prenatales prepara preparan preparar presencia presencial presenta presentaba
+presentacion presentada presentadas presentado presentados presentamos presentan presentando
+presentar presentaron presentarse presente presenten presentes presento preservacion preservar
+presidencia presidencial presidente presidentes presion presta prestacion prestado prestador
+prestadora prestadoras prestadores prestados prestamo prestamos prestan prestar presto presume
+presuncion presuntamente presunto presuntos presupuestado presupuestal presupuestales presupuesto
+presupuestos pretendan pretende pretension pretensiones prevalente prevencion prevenir preventiva
+preventivas preventivo previa previamente previo previos prevision previstas previsto primaria
+primarios primer primera primeras primero primeros principal principales principalmente principio
+principios prioridad prioridades prioritaria prioritario prioritarios priorizacion priorizada
+priorizadas priorizado priorizados prision privacidad privacion privada privadas privado privados
+proactiva probabilidad probable problema problemas problematica problematicas procede procedencia
+procedentes procedimiento procedimientos procesada procesadas procesador procesados procesal
+procesamiento proceso procesos procuraduria produccion produce producen producida producidas
+producido producidos producir productiva productivas productividad productivo productivos producto
+productor productora productoras productores productos produjo proferidas proferido profesion
+profesional profesionales profesiones profesor profesores profirio profundidad profundo programa
+programacion programada programadas programado programados programas programatica progreso
+prohibida prohibido promedio promedios promocion promotora promotoras promover promoviendo promueva
+promueve promueven pronunciamiento propia propias propiedad propiedades propietaria propietario
+propietarios propio propios proponente proponentes proporcion proporciona proporcionada
+proporcionados proporcionan proporcionando proporcionar proporciono proposito propositos propuesta
+propuestas prorrogas proteccion protectoras proteger protegida protegidas protegido protocolo
+protocolos provee proveedor proveedores proveer proveniente provenientes providencia proviene
+provienen provincia provision provisional proyeccion proyecciones proyecta proyectada proyectado
+proyectados proyecto proyectos prueba pruebas psicoactivas psicologia psicologica psicosocial
+psiquiatrica psiquiatrico psiquiatricos publica publicable publicacion publicaciones publicada
+publicado publicados publicar publicara publicas publicidad publico publicos pudiendo pudo pueblo
+pueblos pueda puedan puede pueden puedes puente puentes puerto pues puesta puesto puestos pulida
+pulmon pulmonar punible puntaje punto puntos puntuacion puntual puntuales putumayo pyme pymes
+quebrada quebradas queda quedan quedo quehacer queja quejas quien quienes quiere quimica quimicas
+quimico quimicos quindio quinquenales quinta quinto quirurgicos rabia rabico racial raciones
+radiacion radica radicacion radicada radicadas radicado radicados radicar radico radio raizal
+raizales rama ramas rango rangos ranking rapida rapido rasgos rastrear raza razas razon
+razonamiento razones reaccion real reales realice realicen realiza realizacion realizada realizadas
+realizado realizados realizan realizando realizar realizaron realizo rebajas recaudado recaudados
+recaudar recaudo recaudos recepcion recepcionadas receptora rechazado recibe reciben recibida
+recibidas recibido recibidos recibieron recibio recibir recibo recicladoras reciclaje reciclar
+recien reciente reclamo reclamos reclutamiento recoge recogidas recoleccion recolecta recolectada
+recolectadas recolectado recolectados recolectar recolectaron recolecto recomendaciones recomendado
+recomienda reconoce reconocen reconocer reconocida reconocidas reconocido reconocidos
+reconocimiento reconocimientos reconstruccion recopila recopilacion recopilada recopilados
+recopilar recopilo recorre recorrido recreacion recreativos rector recuento recuerda recuperacion
+recuperado recuperados recuperar recurso recursos redactada redacted redes reduccion reducciones
+reducir referencia referenciada referenciado referencial referencias referente referentes referido
+referirse refiera refiere refieren refleja reflejan reforma refuerzo regalias regimen regimenes
+region regional regionales regiones registra registrada registradas registrado registrados
+registral registran registrando registrar registraron registrarse registro registros regla
+reglamenta reglamentacion reglamentado reglamentario reglas regula regulacion regulaciones regulada
+regulado regular regulares regularidad regularizacion rehabilitacion reincorporacion reintegracion
+relacion relaciona relacionada relacionadas relacionado relacionados relacional relacionamiento
+relacionan relacionando relacionar relaciones relativa relativas relativo relato relevancia
+relevante relevantes religiosas religioso religiosos relleno remision remitalos remite remitidas
+remitido remocion remuneracion rendicion rendimiento rendimientos renovables renovacion
+renovaciones renovadas renovado renta rentas renueva renuncia renunciado reparacion repitencia
+reporta reportada reportadas reportado reportados reportan reportando reportar reportaron reporte
+reportes reporto reposa reposan reposicion repositorio representa representacion representada
+representan representante representantes representativa reproduccion reproductivas reproductivos
+reps republica requerida requerido requeridos requerimiento requerimientos requerir requiera
+requieran requiere requieren requisito requisitos resaltar resena reserva reservada reservadas
+reservado reservados resguardo resguardos reside residen residencia residencial residenciales
+residencias residentes residia residual residuales residuo residuos resistencia resolucion
+resoluciones resolver respalda respaldada respaldo respecta respectiva respectivas respectivo
+respectivos respecto respeto respiratoria responde responden responder responsabilidad
+responsabilidades responsable responsables respuesta respuestas restablecimiento restauracion
+restaurante restaurantes restitucion resto restrepo restriccion restricciones restringida
+restringido resueltas resuelve resulta resultado resultados resultan resultante resultantes
+resultaron resume resumen resumida retencion retirado retiro retorno reune reunion reuniones
+reutilizacion reutilizar revela revelada revisa revisada revisadas revisar revision revista riego
+riesgo riesgos rige rigen rinon rionegro rios riqueza risaralda rlcpd roja roldanillo roles ronda
+rosal rotavirus rrom ruaf rubeola rubro rubros runt rural rurales rusd ruta rutas sabado sabana
+sabaneta sabe saber saberes sacos sacrificio sala salarial salario salarios salas saldana saldo
+saldos sales salida salidas saliente salientes salieron salud saludable salvaguardar salvo
+salvoconducto sancion sancionada sancionado sancionatorios sanciones saneamiento sangre sanguineo
+sanidad sanitaria sanitarias sanitario sanitarios santa santander satelital satelitales
+satisfaccion satisfacer satisfactoriamente sean seccion seccional seccionales secciones seco secop
+secretaria secretarias secretos sector sectores sectorial sectoriales secuencia secuencial
+secuenciales secuestro secundaria secundarias secundario sede sedes sedimentos segmento segovia
+seguido seguimiento seguimientos seguir segun segunda segundo segundos segura seguras seguridad
+seguro seguros seis seleccion selecciona seleccionada seleccionado seleccionar seleccione sello
+semaforos semana semanal semanas sembrada sembradas sembrado sembrados semestral semestre semestres
+semi semiprivado sena senal senala senalados senalando senalar senale sencilla senor sensibilidad
+sensibilizacion sensible sensibles sensor sensores sensorial sentencia sentencias sentido
+separacion separada separado separados septico septiembre sera seran seres serial serie series
+servada servicio servicios servidor servidores sesenta sesion sesiones severas sevilla sexo sexos
+sexta sexto sexual sexuales sgsss shapefile sido siembra siembras siempre siendo siete sigep sigla
+siglas significa significado significan significativo signo signos sigue siguiendo siguiente
+siguientes siif silvestre silvestres simat similar similares simple simples simplificado sindicatos
+siniestro siniestros sino sintesis sintomas sintomatologia sipi siquica sirgas sirve sirven sisben
+sistema sistemas sistematico sites sitio sitios situ situacion situaciones sivigila smlmv snies
+sobe sobre sobrevivencia social sociales sociedad sociedades socio sociodemograficas socioeconomica
+socioeconomicas socioeconomico socioeconomicos socios sodio software sogamoso sola solar solicita
+solicitada solicitado solicitados solicitante solicitantes solicitar solicitarla solicito solicitud
+solicitudes solidaria solidario solidas solidos solo soltero solucion soluciones solventes somete
+sometido sopo soportan soporte sorteo sospecha sostenibilidad sostenible sostenibles spoa sspd
+suarez subcategoria subcategorias subconjunto subcuenta subcuentas subdireccion subdivision
+subdivisiones subgrupo subgrupos subindice subproceso subprograma subregion subregiones subsector
+subserie subseries subsidiado subsidio subsidios subsistencia subterraneas subtipo subzona sucede
+sucedieron suceso sucesos sucre sucursal sucursales suele suelo suelos suero suficientes sufrido
+sufrio sugerencia sugerencias suicida suicidio suicidios suit sujeta sujetas sujeto sujetos sultado
+suma sumatoria suministra suministrada suministrado suministrados suministran suministrar
+suministro suntuario superado superar superficial superficiales superficie superficies
+superintendencia superior superiores superstite supervision supervisor suplementos suplente surge
+susceptibilidad susceptibles suscribe suscripcion suscriptor suscriptores suscrito suscritos
+suspende suspender suspendida suspendido suspendidos suspension suspensiones sustancia sustancias
+sustenta sustitucion svca tabla tablas tablero tablet tableta talento talentos tales talla taller
+talleres tamano tambien tampoco tanque tantas tanto tapia tarde tardo tarea tareas tarifa tarifaria
+tarifario tarifas tarjeta tasa tasas tausa taxi taxonomica teatro tecnica tecnicamente tecnicas
+tecnico tecnicos tecnologia tecnologias tecnologica tecnologicas tecnologico tecnologicos tejido
+telecomunicaciones telefonia telefonica telefonico telefonicos telefono telefonos television tema
+temas tematica tematicas tematico temperatura temporal temporales temporalmente temprana tendencias
+tendra tendran tenemos tenencia tener tenga tengan tenia tenido teniendo tenjo tension teorica
+terapeutico tercer tercera terceras tercero terceros terminacion terminado terminados terminal
+termino terminos terreno terrenos terrestre terrestres territorial territoriales territorio
+territorios tesoreria tesoro texto tiempo tiempos tienda tiendas tiene tienen tierra tierras tiff
+tipifica tipificacion tipo tipologia tipos titulacion titular titulares titulo titulos tocancipa
+toda todas todo todos tolima toma tomada tomado toman tomando tomar tome tomo toneladas torno
+torres total totales totalidad totalizada totalmente trabaja trabajador trabajadores trabajamos
+trabajan trabajando trabajar trabajo trabajos tradicional tradicionales tradiciones trafico
+tramitada tramitadas tramitados tramitar tramite tramites tramo tramos tranquilidad transaccion
+transacciones transcurre transcurrido transcurridos transferencia transferencias transferidos
+transferir transfiere transforma transformacion transformaciones transforme transgenero transicion
+transito transitoria transitorios transmision transmisores transparencia transparente transportados
+transportan transportar transporte transversal transversales tras traslada trasladada traslado
+traslados trasparencia trastorno trastornos trata tratada tratado tratados tratamiento tratar trate
+trauma traumaticos traves trazabilidad trazado trece treinta tres triage tributaria tributario
+trimestral trimestre trimestres triple tuberculos tuberculosis tulua tunja turismo turista turistas
+turistica turisticas turistico turisticos tutela tuvieron tuvo uariv ubica ubicacion ubicaciones
+ubicada ubicadas ubicado ubicados ubican ubicar ultima ultimo ultimos unas unica unicamente unicas
+unico unicos unidad unidades unidadvictimas unidas unidos uniformado uniforme union unitario
+universal universalmente universidad universidades universitaria universitario universitarios unos
+unspsc upra uraba urbana urbanas urbanisticas urbanizacion urbano urbanos urgencia urgencias
+urgentes uribe usada usado usados usan usando usar usos usted usualmente usuario usuarios util
+utilidad utilidades utiliza utilizable utilizacion utilizada utilizadas utilizado utilizados
+utilizan utilizando utilizar utilizo vacio vacios vacuna vacunacion vacunados vacunas vaginal
+valencia valida validacion validados validar validez valido validos valiosa valle valledupar valor
+valoracion valores valorizacion varia variabilidad variable variables variacion variaciones varian
+variar varias varicela variedad varios vaupes veces vecinos veedurias vegetal vehicular vehiculares
+vehiculo vehiculos veinte vejez velar velocidad vence vencida vencimiento vende vendedores vender
+venezolanos venta ventanilla ventas verbal verdad verde verdes vereda veredas verificacion
+verificados verificar version vertical vertimiento vertimientos vestirse viabilidad viaje viajes
+vial viales vias vicepresidencia victima victimas victimizacion victimizante victimizantes vida
+video viene viento viernes vigencia vigencias vigente vigentes vigila vigiladas vigilado vigilados
+vigilancia vigilar villanueva villavicencio vincula vinculacion vinculada vinculadas vinculado
+vinculados vincular vinculo vinilo violencia violenta viral virtual virtud virus visible vision
+visita visitante visitantes visitas vista visto visual visualiza visualizacion visualizar vital
+vitales viudo vive viven vivido vivienda viviendas vivo vivos vkmjenjsxaydep vocacion volcamiento
+volumen volumenes voluntad voluntaria voluntariamente voluntarias voluntario vomito votacion vuelo
+vuelos vulnerabilidad vulnerable vulnerables wifi word xlsx yopal yumbo yyyy zinc zona zonal zonas
+zonificacion

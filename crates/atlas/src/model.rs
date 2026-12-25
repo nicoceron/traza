@@ -66,6 +66,8 @@ pub struct Trait {
 #[derive(Debug)]
 pub struct Phrase {
     pub words: Vec<String>,
+    /// Whatever follows is only one of its cases: `gp *`.
+    pub open: bool,
     whole: bool,
     kind: Option<Kind>,
     /// `None` when it speaks about whatever the table is about.
@@ -91,7 +93,7 @@ pub struct Record {
     pub row: &'static str,
     pub thing: &'static Thing,
     pub topic: &'static Topic,
-    pub titles: Vec<Vec<String>>,
+    pub titles: Vec<Cue>,
     /// `thing` or `thing.trait` or `thing.trait@detail` expected among its columns.
     pub columns: Vec<&'static str>,
 }
@@ -100,6 +102,26 @@ pub struct Record {
 pub struct Topic {
     pub id: &'static str,
     pub label: &'static str,
+    /// Categories of the portal that hold this topic, folded.
+    pub categories: Vec<String>,
+    /// Words in the names of the offices that publish it.
+    pub offices: Vec<Vec<String>>,
+}
+
+/// Words in a title that point to a class.
+#[derive(Debug)]
+pub struct Cue {
+    pub words: Vec<String>,
+    pub weight: Weight,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Weight {
+    /// Common enough to say little by itself.
+    Weak,
+    Plain,
+    /// It settles the matter.
+    Certain,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -116,6 +138,12 @@ pub struct Model {
     pub records: Vec<Record>,
     terms: HashMap<String, Vec<(Vec<String>, Term)>>,
     phrases: HashMap<String, Vec<Phrase>>,
+    /// Names that only mean something written exactly so.
+    exact: HashMap<String, Vec<Phrase>>,
+    /// Names whose meaning depends on what the table is, by class and name.
+    within: HashMap<(&'static str, String), Vec<Phrase>>,
+    /// Tables whose class was decided by reading them.
+    reviewed: HashMap<&'static str, usize>,
 }
 
 static MODEL: LazyLock<Model> = LazyLock::new(Model::load);
@@ -130,6 +158,10 @@ const WORDS: &str = include_str!("../model/words.txt");
 const PHRASES: &str = include_str!("../model/phrases.txt");
 const RECORDS: &str = include_str!("../model/records.txt");
 const TOPICS: &str = include_str!("../model/topics.txt");
+const WITHIN: &str = include_str!("../model/within.txt");
+const REVIEWED: &str = include_str!("../model/reviewed.txt");
+/// Words that publishers use in their descriptions. `examples/lint.rs` writes the list.
+const SPANISH: &str = include_str!("../model/spanish.txt");
 
 impl Model {
     pub fn thing(&self, id: &str) -> Option<&'static Thing> {
@@ -138,6 +170,11 @@ impl Model {
 
     pub fn says(&self, id: &str) -> Option<&'static Trait> {
         self.says.iter().find(|says| says.id == id)
+    }
+
+    /// The class someone gave a table after reading it, when the rules could not tell.
+    pub fn reviewed(&'static self, table: &str) -> Option<&'static Record> {
+        self.records.get(*self.reviewed.get(table)?)
     }
 
     pub fn record(&self, id: &str) -> Option<&Record> {
@@ -150,7 +187,10 @@ impl Model {
         for (at, word) in words.iter().enumerate() {
             for phrase in self.phrases.get(&word.text).into_iter().flatten() {
                 let whole = phrase.words.len() == words.len();
-                if phrase.whole && !whole || !phrase.fits(kind) || !starts(&words[at..], &phrase.words) {
+                if phrase.whole && !whole
+                    || !phrase.fits(kind)
+                    || !starts(&words[at..], &phrase.words)
+                {
                     continue;
                 }
                 let rank = |p: &Phrase| (p.words.len(), p.whole, p.kind.is_some());
@@ -160,6 +200,20 @@ impl Model {
             }
         }
         best
+    }
+
+    /// The meaning of a name written exactly so, in any table or in tables of one class.
+    pub fn exact(&self, name: &str, record: Option<&str>, kind: Kind) -> Option<&Phrase> {
+        let name = plain(name);
+        let list = match record {
+            None => self.exact.get(&name),
+            Some(record) => {
+                let id = self.records.iter().find(|other| other.id == record)?.id;
+                self.within.get(&(id, name))
+            }
+        };
+        let fits = list?.iter().filter(|phrase| phrase.fits(kind));
+        fits.max_by_key(|phrase| phrase.kind.is_some())
     }
 
     /// The longest thing or characteristic that starts at the first word.
@@ -179,12 +233,18 @@ impl Model {
             vocabulary.learn(word);
             variants.split_whitespace().for_each(|written| vocabulary.variant(written, word));
         }
+        lines(SPANISH).flat_map(str::split_whitespace).for_each(|word| vocabulary.accept(word));
         let things: Vec<(Thing, &str)> = lines(THINGS).map(thing).collect();
         let says: Vec<(Trait, &str)> = lines(TRAITS).map(says).collect();
         let texts = things.iter().map(|(_, words)| *words).chain(says.iter().map(|(_, w)| *w));
-        let patterns = lines(PHRASES).map(|line| line.split("=>").next().unwrap_or_default());
+        let patterns = lines(PHRASES)
+            .filter(|line| !line.starts_with("== "))
+            .map(|line| line.split("=>").next().unwrap_or_default());
         for text in texts.chain(patterns) {
             text.split(|c: char| !c.is_alphanumeric()).for_each(|word| vocabulary.learn(word));
+        }
+        for text in lines(RECORDS).filter_map(|line| line.split('|').nth(5)) {
+            text.split(|c: char| !c.is_alphanumeric()).for_each(|word| vocabulary.learn_new(word));
         }
         vocabulary.close();
 
@@ -209,25 +269,72 @@ impl Model {
 
         let topics: &'static [Topic] = lines(TOPICS)
             .map(|line| {
-                let [id, label] = cells(line);
-                Topic { id, label }
+                let [id, label, categories, offices] = cells(line);
+                let list = |text: &'static str, mark: char| {
+                    text.split(mark).map(str::trim).filter(|text| !text.is_empty())
+                };
+                Topic {
+                    id,
+                    label,
+                    categories: list(categories, ';').map(traza_kit::text::fold).collect(),
+                    offices: list(offices, ',').map(|text| pattern(&vocabulary, text)).collect(),
+                }
             })
             .collect::<Vec<_>>()
             .leak();
         let mut phrases: HashMap<String, Vec<Phrase>> = HashMap::new();
+        let mut exact: HashMap<String, Vec<Phrase>> = HashMap::new();
         for line in lines(PHRASES) {
             let phrase = phrase(line, &vocabulary, things, says);
-            if let Some(first) = phrase.words.first() {
+            if let Some(name) = line.strip_prefix("== ").and_then(|line| line.split("=>").next()) {
+                let name = name.trim().trim_end_matches("/n").trim_end_matches("/t");
+                exact.entry(plain(name)).or_default().push(phrase);
+            } else if let Some(first) = phrase.words.first() {
                 phrases.entry(first.clone()).or_default().push(phrase);
             }
         }
-        let records = lines(RECORDS).map(|line| record(line, &vocabulary, things, topics)).collect();
-        Self { vocabulary, things, says, topics, records, terms, phrases }
+        let records: Vec<Record> =
+            lines(RECORDS).map(|line| record(line, &vocabulary, things, topics)).collect();
+        let mut within: HashMap<(&'static str, String), Vec<Phrase>> = HashMap::new();
+        for line in lines(WITHIN) {
+            let (class, rule) = line.split_once(':').expect("class: name => meaning");
+            let id = records.iter().find(|record| record.id == class.trim());
+            let id = id.unwrap_or_else(|| panic!("unknown class {class}")).id;
+            let phrase = phrase(rule, &vocabulary, things, says);
+            let name = rule.split("=>").next().unwrap_or_default().trim();
+            let name = name.trim_end_matches("/n").trim_end_matches("/t");
+            within.entry((id, plain(name))).or_default().push(phrase);
+        }
+        let mut reviewed: HashMap<&'static str, usize> = HashMap::new();
+        for line in lines(REVIEWED) {
+            let (class, tables) = line.split_once(':').expect("class: tables");
+            let at = records.iter().position(|record| record.id == class.trim());
+            let at = at.unwrap_or_else(|| panic!("unknown class {class}"));
+            for table in tables.split_whitespace() {
+                assert!(reviewed.insert(table, at).is_none(), "{table} was reviewed twice");
+            }
+        }
+        Self { vocabulary, things, says, topics, records, terms, phrases, exact, within, reviewed }
     }
 }
 
+/// A name in lower case, without accents or marks: `Cód. Mpio` is `cod mpio`.
+fn plain(name: &str) -> String {
+    traza_kit::text::words(name).join(" ")
+}
+
 fn starts(words: &[Word], pattern: &[String]) -> bool {
-    words.len() >= pattern.len() && words.iter().zip(pattern).all(|(word, wanted)| word.text == *wanted)
+    words.len() >= pattern.len()
+        && words.iter().zip(pattern).all(|(word, wanted)| word.text == *wanted)
+}
+
+fn cue(vocabulary: &Vocabulary, text: &str) -> Cue {
+    let weight = match text.chars().next() {
+        Some('~') => Weight::Weak,
+        Some('!') => Weight::Certain,
+        _ => Weight::Plain,
+    };
+    Cue { words: pattern(vocabulary, text.trim_start_matches(['~', '!'])), weight }
 }
 
 fn pattern(vocabulary: &Vocabulary, text: &str) -> Vec<String> {
@@ -235,9 +342,7 @@ fn pattern(vocabulary: &Vocabulary, text: &str) -> Vec<String> {
 }
 
 fn lines(text: &'static str) -> impl Iterator<Item = &'static str> {
-    text.lines().map(str::trim).filter(|line| {
-        !line.is_empty() && (!line.starts_with('#') || line.starts_with("# =") && line.contains("=>"))
-    })
+    text.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#'))
 }
 
 fn cells<const N: usize>(line: &'static str) -> [&'static str; N] {
@@ -291,8 +396,10 @@ fn phrase(
 ) -> Phrase {
     let (written, meaning) = line.split_once("=>").expect("pattern => meaning");
     let written = written.trim();
-    let whole = written.starts_with("= ");
-    let written = written.trim_start_matches("= ");
+    let whole = written.starts_with('=');
+    let written = written.trim_start_matches('=').trim();
+    let open = written.ends_with('*');
+    let written = written.trim_end_matches('*').trim();
     let (written, kind) = match written.rsplit_once('/') {
         Some((text, "n")) => (text, Some(Kind::Number)),
         Some((text, "t" | "texto")) => (text, Some(Kind::Text)),
@@ -319,6 +426,7 @@ fn phrase(
     let known = |id| things.iter().find(|thing| thing.id == id).unwrap_or_else(|| panic!("{line}"));
     Phrase {
         words: pattern(vocabulary, written),
+        open,
         whole,
         kind,
         thing: (thing != "*").then(|| known(thing)),
@@ -343,7 +451,7 @@ fn record(
         row,
         thing: things.iter().find(|other| other.id == thing).unwrap_or_else(|| panic!("{line}")),
         topic: topics.iter().find(|other| other.id == topic).unwrap_or_else(|| panic!("{line}")),
-        titles: titles.split(',').map(|text| pattern(vocabulary, text)).collect(),
+        titles: titles.split(',').map(|text| cue(vocabulary, text.trim())).collect(),
         columns: columns.split(',').map(str::trim).filter(|text| !text.is_empty()).collect(),
     }
 }
