@@ -2,7 +2,6 @@
 
 mod api;
 pub mod bids;
-pub mod changes;
 pub mod delivered;
 mod described;
 pub mod directory;

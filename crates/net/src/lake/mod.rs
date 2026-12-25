@@ -3,6 +3,7 @@
 //! A [`Select`] runs as SQL when the table is downloaded and as SoQL against the source when it
 //! is not. Callers never notice, except that [`Evidence`] always says where the rows came from.
 
+pub mod company;
 mod copy;
 mod draft;
 mod expr;
@@ -26,7 +27,8 @@ use url::Url;
 
 pub use copy::{Made, Order, Part};
 pub use expr::{
-    Expr, Scalar, all, any, between, eq, gt, gte, has, has_any, lt, lte, ne, null, one_of, starts,
+    Expr, Scalar, all, any, between, company, eq, gt, gte, has, has_any, lt, lte, ne, null, one_of,
+    starts,
 };
 pub use local::{Kind, Loader, LocalTable, Manifest, Visited};
 pub use query::{Select, Term};

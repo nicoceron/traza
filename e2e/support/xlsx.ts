@@ -94,9 +94,10 @@ export function sheet(file: Buffer): string[][] {
     text.replace(/&(lt|gt|quot|amp);/g, (_, name: string) => ({ lt: "<", gt: ">", quot: '"', amp: "&" })[name]!);
   return [...body.matchAll(/<row [^>]*>(.*?)<\/row>/gs)].map(([, row]) => {
     const cells: string[] = [];
-    for (const [, letters, content] of row!.matchAll(/<c r="([A-Z]+)\d+"[^>]*>(.*?)<\/c>/gs)) {
+    for (const [, letters, style, content] of row!.matchAll(/<c r="([A-Z]+)\d+"([^>]*)>(.*?)<\/c>/gs)) {
       const at = [...letters!].reduce((sum, letter) => sum * 26 + letter.codePointAt(0)! - 64, 0) - 1;
-      cells[at] = plain(/<([tv])[^>]*>(.*?)<\/\1>/s.exec(content!)?.[2] ?? "");
+      const text = plain(/<([tv])[^>]*>(.*?)<\/\1>/s.exec(content!)?.[2] ?? "");
+      cells[at] = style!.includes('s="4"') ? new Date((Number(text) - 25_569) * 86_400_000).toISOString().slice(0, 10) : text;
     }
     return Array.from(cells, (cell) => cell ?? "");
   });

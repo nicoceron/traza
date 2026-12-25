@@ -20,6 +20,10 @@ pub const GROUPS: &str = "ceth-n4bn";
 pub const LARGE: &str = "6cat-2gcs";
 pub const REGISTRY: &str = "c82u-588k";
 pub const SHOPS: &str = "nb3d-v3n7";
+pub const PAYMENTS: &str = "uymx-8p3j";
+pub const PAUSES: &str = "u99c-7mfm";
+pub const GUARANTEES: &str = "gjp9-cutm";
+pub const PROGRESS: &str = "mfmm-jqmq";
 
 /// Licence these tables were reviewed under. Another one stops new readings until somebody
 /// looks at it again.
@@ -41,6 +45,11 @@ pub fn name(dataset: &str) -> &'static str {
         LARGE => "Supersociedades, 10.000 empresas más grandes",
         REGISTRY => "Registro mercantil, RUES",
         SHOPS => "Registro mercantil, establecimientos",
+        PAYMENTS => "SECOP II, plan de pagos",
+        PAUSES => "SECOP II, suspensiones de contratos",
+        GUARANTEES => "SECOP II, garantías",
+        PROGRESS => "SECOP II, ejecución de contratos",
+        crate::lists::SECOP2 => "SECOP II, multas y sanciones",
         _ => "Portal de datos abiertos",
     }
 }
@@ -57,7 +66,8 @@ pub fn publisher(dataset: &str) -> &'static str {
 /// The group of sources that a table belongs to. A whole group opens and closes together.
 fn group(dataset: &str) -> &'static str {
     match dataset {
-        CONTRACTS | PROCESSES | PLANS | PROVIDERS | CHANGES | BIDS | GROUPS => capability::BUYERS,
+        CONTRACTS | PROCESSES | PLANS | PROVIDERS | CHANGES | BIDS | GROUPS | PAYMENTS | PAUSES
+        | GUARANTEES | PROGRESS => capability::BUYERS,
         LARGE | REGISTRY | SHOPS => capability::DIRECTORY,
         _ => capability::SCREENING,
     }

@@ -5,24 +5,21 @@ mod side;
 
 use std::collections::BTreeMap;
 
-use http::header;
 use serde::Deserialize;
 use serde_json::Value;
-use traza_access::plan;
 use traza_db::Key;
-use traza_kit::{Error, Result, time, unchecked};
+use traza_kit::{Error, Result, unchecked};
 use traza_net::{Lake, lake::sql};
+use traza_reports::tabular::Format;
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Query, Response, Routes,
-    axum::response::IntoResponse as _,
-    html, redirect_with,
+    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, redirect_with,
     ui::{self, Origin},
 };
 
 use super::{HERE, address, page};
 use crate::query::{
     self, Answer, EXECUTE, Limits, Request, Sql,
-    file::Format,
+    file::sheet,
     ideas::ideas,
     saved::{self, Draft, Saved, Title},
     tables::{self, Table},
@@ -133,7 +130,6 @@ fn beside(error: Error) -> Error {
 
 /// The answer again, with many more rows, as a file.
 async fn file(caller: Caller, Form(_, asked): Form<Asked>) -> Out<Response> {
-    let format = asked.formato.unwrap_or(Format::Csv);
     let limits = Limits {
         max_rows: IN_FILE,
         max_result_bytes: 50_000_000,
@@ -141,13 +137,7 @@ async fn file(caller: Caller, Form(_, asked): Form<Asked>) -> Out<Response> {
         ..Limits::default()
     };
     let answer = query::execute(&caller, &asked.request(limits)).await?;
-    caller.write(|tx| plan::download(tx, answer.rows.len()))?;
-    let name = format!("attachment; filename=\"traza-consulta-{}.{format}\"", time::today());
-    let headers = [
-        (header::CONTENT_TYPE, format.media_type().to_owned()),
-        (header::CONTENT_DISPOSITION, name),
-    ];
-    Ok((headers, format.write(&answer)?).into_response())
+    Ok(sheet(&answer).send(&caller, asked.formato.unwrap_or_default(), "consulta")?)
 }
 
 async fn save(caller: Caller, Form(key, asked): Form<Asked>) -> Out<Response> {

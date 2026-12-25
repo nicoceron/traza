@@ -1,21 +1,28 @@
 //! The buyers of what a person sells, in the order that helps to plan a sale.
 
-use traza_kit::{Error, Result, fmt, text::capital, time};
+use std::collections::BTreeMap;
+
+use traza_kit::{
+    Error, Result, fmt,
+    text::{capital, slug},
+    time,
+};
 use traza_net::Evidence;
 use traza_source::capability;
 use traza_web::{
-    Caller, Html, Out, Page, Query, Routes, Shared, html,
+    Caller, Html, Out, Page, Query, Response, Routes, Shared, html,
     ui::{self, Cell, Choice, Column, Mark, Section, Tab, Tone, cell},
 };
 
 use super::{
     activity,
     address::{Address, Stage, YEARS, coverage, place, since, topic},
-    announced,
+    announced, files,
     parts::{
         EXTRA, MAIN, narrower, notice, on_pause, page_of, seller, sorting, sourced, step, unread,
         within, worth,
     },
+    payments::cell_of,
 };
 use crate::{
     buyers::{
@@ -24,12 +31,13 @@ use crate::{
         search::{self, Buyer, Buyers, Contracts, Order, Search},
     },
     contracts::Contract,
+    payments::{self, Pace, paces_of},
     places,
     unspsc::{self, Class},
 };
 
 pub(super) fn routes() -> Routes {
-    Routes::new().page("/customers", page)
+    Routes::new().page("/customers", page).page("/customers/archivo", file)
 }
 
 /// Months ahead in which a purchase counts as soon.
@@ -50,10 +58,10 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
         return Ok(start(&address, &search, help));
     }
     let board = Board::read(&caller.app, &search, &address).await;
-    let body = match address.stage() {
+    let (body, paid) = match address.stage() {
         Stage::Buyers => buyers(&caller.app, &address, &search, &board).await,
-        Stage::Processes => announced::processes(&address, &search, &board),
-        Stage::Plans => announced::plans(&address, &search, &board),
+        Stage::Processes => (announced::processes(&address, &search, &board), Vec::new()),
+        Stage::Plans => (announced::plans(&address, &search, &board), Vec::new()),
     };
     let title = format!("Quién compra {}", topic(&search));
     let mut page = Page::new(title, Section::Buyers).crumb("/customers", "Compradores");
@@ -71,7 +79,39 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
             (ui::more("Cómo se calcula", method()))
         }
     };
-    Ok(sourced(page, caller.get(), board.evidence(), body))
+    Ok(sourced(page, caller.get(), board.evidence().chain(&paid), body))
+}
+
+/// The part of the search in view, as a file.
+async fn file(caller: Caller, Query(address): Query<Address>) -> Out<Response> {
+    caller.require("entity:read")?;
+    let search = address.search()?;
+    search.check()?;
+    let (app, format, order) = (caller.app.clone(), address.formato, address.order());
+    let named = |what: &str| format!("{what}-{}", slug(&topic(&search)));
+    let asked = search.clone();
+    Ok(match address.stage() {
+        Stage::Buyers => {
+            let read = async move { search::buyers(&app, &asked, order).await };
+            let found = within(MAIN, read).await?;
+            let board = payments::board(&caller.app)?;
+            let read = board.iter().flat_map(|board| &board.evidence).chain([&found.evidence]);
+            let sheet = files::buyers(&found, board.as_deref());
+            files::send(&caller, format, &named("compradores"), sheet, read)?
+        }
+        Stage::Processes => {
+            let read = async move { announcements::processes(&app, &asked).await };
+            let found = within(MAIN, read).await?;
+            let sheet = files::processes(&found);
+            files::send(&caller, format, &named("procesos"), sheet, [&found.evidence])?
+        }
+        Stage::Plans => {
+            let read = async move { announcements::plans(&app, &asked).await };
+            let found = within(MAIN, read).await?;
+            let sheet = files::plans(&found);
+            files::send(&caller, format, &named("planes"), sheet, [&found.evidence])?
+        }
+    })
 }
 
 /// Everything a search shows. Parts nobody is looking at may still be on their way.
@@ -136,6 +176,7 @@ fn start(address: &Address, search: &Search, problem: Html) -> Page {
             (form(address, search))
             (problem)
             section { h2 { "Prueba con" } (ui::chips("q", None, &examples)) }
+            p { a href="/customers/pagos" { "Comparar cuánto tardan en pagar las entidades" } }
             div {
                 (ui::more("Buscar por categoría", ui::chips("familia", None, &segments)))
                 (activity::help(address))
@@ -231,16 +272,25 @@ fn near(rhythm: &Rhythm) -> bool {
     rhythm.next.is_some_and(|next| next.since(today) <= SOON)
 }
 
-async fn buyers(app: &Shared, address: &Address, search: &Search, board: &Board) -> Html {
+/// The list, and what else was read to write it.
+async fn buyers(
+    app: &Shared,
+    address: &Address,
+    search: &Search,
+    board: &Board,
+) -> (Html, Vec<Evidence>) {
     let found = match &board.buyers {
         Ok(found) => found,
-        Err(error) => return unread(error, "los contratos de SECOP II"),
+        Err(error) => return (unread(error, "los contratos de SECOP II"), Vec::new()),
     };
     if found.buyers.is_empty() {
-        return nothing(address, search);
+        return (nothing(address, search), Vec::new());
     }
     let (shown, page, pages) = page_of(&found.buyers, address.pagina);
-    let proof = proof(app, search, shown).await;
+    let (proof, paces) = tokio::join!(proof(app, search, shown), paces(app, shown));
+    let comparable = payments::possible(app).unwrap_or(false);
+    let known = |order: &&Order| **order != Order::Pays || comparable;
+    let orders: Vec<Order> = Order::ALL.iter().filter(known).copied().collect();
     let rows = shown.iter().map(|buyer| {
         let mine: Vec<&Contract> =
             proof.iter().flat_map(|proof| proof.of_buyer(&buyer.key)).collect();
@@ -249,25 +299,33 @@ async fn buyers(app: &Shared, address: &Address, search: &Search, board: &Board)
         if whole {
             buyer.count_from(mine.iter().copied());
         }
-        row(address, &buyer, mine.first().copied(), board.open(&buyer.key))
+        let mut row = row(address, &buyer, mine.first().copied(), board.open(&buyer.key));
+        if let Some((paces, _)) = &paces {
+            row.insert(3, cell_of(&buyer.key, paces.get(&buyer.key)));
+        }
+        row
     });
-    let columns = [
+    let mut columns = vec![
         Column::new("Entidad"),
         Column::new("Siguiente compra"),
         Column::new("Último contrato"),
         Column::num("Valor de sus contratos"),
     ];
-    html! {
+    if paces.is_some() {
+        columns.insert(3, Column::new("Paga la mitad en"));
+    }
+    let body = html! {
         @if !found.evidence.complete {
             (notice(Tone::Warn, "La lista está incompleta", "Hay más compras de las que se pueden leer de una vez. Agrega una palabra, una categoría o un departamento."))
         }
         div.row.between {
             (narrower(search, &board.classes))
-            (sorting(address.order(), Order::ALL, Order::label))
+            (sorting(address.order(), &orders, Order::label))
         }
         (ui::table(columns).caption(address.order().caption()).rows(rows))
-        (ui::pager_for(page, pages))
-    }
+        (files::under(found.buyers.len(), page, pages))
+    };
+    (body, paces.map(|(_, read)| read).unwrap_or_default())
 }
 
 /// The contracts of the buyers in view, which say who sells to them today. The page can do
@@ -278,6 +336,21 @@ async fn proof(app: &Shared, search: &Search, shown: &[Buyer]) -> Option<Contrac
     let read = async move { search::contracts_of(&app, &search, &keys).await };
     let read = within(EXTRA, read).await;
     read.inspect_err(|error: &Error| tracing::warn!(%error, "contracts of buyers not read")).ok()
+}
+
+/// How long the buyers in view take to pay: from the comparison when it is ready, and from the
+/// source otherwise. The page can do without it.
+async fn paces(app: &Shared, shown: &[Buyer]) -> Option<(BTreeMap<String, Pace>, Vec<Evidence>)> {
+    let keys: Vec<String> = shown.iter().map(|buyer| buyer.key.clone()).collect();
+    let app = app.clone();
+    let read = within(EXTRA, async move {
+        let Some(board) = payments::board(&app)? else { return paces_of(&app, &keys).await };
+        let known = |key: String| board.pace(&key).cloned().map(|pace| (key, pace));
+        let paces = keys.into_iter().filter_map(known).collect();
+        Ok((paces, board.evidence.clone()))
+    });
+    let read = read.await;
+    read.inspect_err(|error: &Error| tracing::warn!(%error, "payments of buyers not read")).ok()
 }
 
 fn row(

@@ -2,6 +2,8 @@
 //! publisher, how many requests that takes and how often. Nobody runs it: downloads are locked
 //! until the owner of the installation opens them.
 
+use traza_net::lake::company::written;
+
 use crate::{
     model::{Privacy, Role},
     source::{Kind, Table},
@@ -192,34 +194,14 @@ pub struct Part {
     pub company: Option<usize>,
 }
 
-/// How the portal tells a company from a person and from nobody. The tax office gives companies
-/// nine digits that start with eight or nine. Personal numbers such as 80.123.456 start alike and
-/// have fewer, so all the digits are counted in each way of writing them.
+/// How the portal tells a company from a person and from nobody.
 fn company(field: &str, kind: Kind) -> (String, String) {
     if kind == Kind::Number {
         let company = format!("{field} between 800000000 and 999999999");
         return (company, format!("{field} is null"));
     }
-    let like = |shapes: &[&str]| {
-        let both = shapes.iter().flat_map(|shape| ['8', '9'].map(|first| (first, shape)));
-        let tests = both.map(|(first, shape)| format!("{field} like '{first}{shape}'"));
-        tests.collect::<Vec<_>>().join(" or ")
-    };
-    let without = |marks: &[&str]| {
-        let tests = marks.iter().map(|mark| format!("{field} not like '%{mark}%'"));
-        tests.collect::<Vec<_>>().join(" and ")
-    };
-    // 900123456, 9001234568, 900123456-8, 900.123.456 and 900.123.456-8.
-    let company = format!(
-        "((({}) and {} or {}) and {} or {})",
-        like(&["________", "_________"]),
-        without(&["-"]),
-        like(&["________-_"]),
-        without(&[".", ",", " "]),
-        like(&["__.___.___", "__.___.___-_"]),
-    );
     // "No Definido", "No Adjudicado".
-    (company, format!("({field} is null or starts_with({field},'No'))"))
+    (written(field), format!("({field} is null or starts_with({field},'No'))"))
 }
 
 /// The number that tells whether the supplier of a row is a company.

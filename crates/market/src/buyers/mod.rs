@@ -5,10 +5,12 @@ pub mod announced;
 mod api;
 mod contract;
 mod discover;
+pub mod offers;
 pub mod records;
 pub mod rhythm;
 pub mod search;
 mod snapshots;
+pub mod unit;
 
 pub(crate) use api::routes;
 pub use contract::revalidate;

@@ -17,6 +17,7 @@ mod history;
 mod identity;
 mod lifecycle;
 mod list;
+mod notes;
 mod offboard;
 mod policies;
 mod queue;
@@ -33,14 +34,14 @@ pub use lifecycle::lifecycle_tabs;
 pub(crate) use search::Shelved;
 
 use traza_db::{Names, Person, Tx};
-use traza_kit::{Result, fmt, text::excerpt};
+use traza_kit::{Result, fmt, text::excerpt, time};
 use traza_web::{
     Caller, Html, Page, Req, Response, Routes, ToHtml, html, redirect_with,
     ui::{self, Choice, Field, Origin, Section, Tab},
 };
 
 use crate::{
-    Cases,
+    Cases, WorkFilter,
     work::{EvidenceKind, Kind, Revision},
 };
 
@@ -50,6 +51,7 @@ pub(crate) fn routes() -> Routes {
         .merge(assign::routes())
         .merge(start::routes())
         .merge(summary::routes())
+        .merge(notes::routes())
         .merge(evidence::routes())
         .merge(tasks::routes())
         .merge(checks::routes())
@@ -144,6 +146,37 @@ impl Sheet {
     pub fn person(&self, name: &str, label: &str) -> Field {
         ui::select(name, label, people(&self.people, |_| true))
     }
+}
+
+/// Cases offered to somebody who chooses one.
+const OFFERED: usize = 50;
+
+/// A case that somebody may choose.
+pub struct Named {
+    pub case_id: String,
+    pub revision: i64,
+    pub name: String,
+}
+
+/// The cases that a person may choose, the latest first. Two with the same title say when each
+/// one changed.
+pub fn offered(caller: &Caller) -> Result<Vec<Named>> {
+    if !caller.can("case:read") {
+        return Ok(Vec::new());
+    }
+    let cases = caller.get::<Cases>();
+    let open = caller.read(|tx| cases.revisions(tx, &WorkFilter::default(), None, OFFERED))?.items;
+    let twice = |title: &str| open.iter().filter(|other| *other.title == *title).count() > 1;
+    let named = open.iter().map(|work| {
+        let when = if twice(&work.title) {
+            format!(", {}", time::moment(work.updated_at))
+        } else {
+            String::new()
+        };
+        let name = format!("{}{when}", excerpt(&work.title, 70));
+        Named { case_id: work.case_id.to_string(), revision: work.revision, name }
+    });
+    Ok(named.collect())
 }
 
 pub fn href(case: &str, tab: &str) -> String {

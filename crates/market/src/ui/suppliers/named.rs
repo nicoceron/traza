@@ -16,7 +16,10 @@ use crate::{
     },
     names::Rank,
     places::town,
-    ui::parts::{inside, notice, page_of, unread_all},
+    ui::{
+        files,
+        parts::{inside, notice, page_of, unread_all},
+    },
 };
 
 /// Descriptions of one company, with the best reason it is in the answer.
@@ -26,8 +29,8 @@ struct Found<'a> {
     companies: Vec<&'a Company>,
 }
 
-impl Found<'_> {
-    fn name(&self) -> &str {
+impl<'a> Found<'a> {
+    fn name(&self) -> &'a str {
         name_of(self.companies.iter().copied()).unwrap_or_default()
     }
 }
@@ -46,6 +49,12 @@ fn by_number(matches: &[Match]) -> Vec<Found<'_>> {
         item.companies.sort_by_cached_key(|company| precedence(company));
     }
     found
+}
+
+/// The name of each company and the description that names it today.
+pub fn once_each(answer: &Answer) -> Vec<(&str, &Company)> {
+    let found = by_number(&answer.matches).into_iter();
+    found.map(|found| (found.name(), found.companies[0])).collect()
 }
 
 /// Different companies in an answer.
@@ -89,7 +98,7 @@ pub fn list(answer: &Answer, page: Option<usize>, choosing: &Choosing) -> Html {
         }
         @if !found.is_empty() {
             (table(shown, choosing))
-            (ui::pager_for(page, pages))
+            (files::under(found.len(), page, pages))
         } @else if !near.is_empty() {
             (notice(Tone::Info, "Quizá escribiste otra letra", "Nadie se llama así. Estos nombres cambian en una sola letra."))
             (table(&near, choosing))
@@ -260,7 +269,7 @@ pub fn trade(
                 (notice(Tone::Info, "Solo se muestran las primeras en orden alfabético", "Elige la cámara de comercio de tu ciudad para ver menos."))
             }
             (ui::table(columns).label("Empresas de esa actividad").rows(shown.iter().map(row)))
-            (ui::pager_for(page, pages))
+            (files::under(found.companies.len(), page, pages))
         }
         @for (code, count) in &found.left_out {
             p.muted {

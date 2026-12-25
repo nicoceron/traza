@@ -1,0 +1,11 @@
+{"dataset":"u99c-7mfm","name":"SECOP II - Suspensiones de Contratos",
+"as_of":"2026-12-25",
+"columns":[[":id","Text"],["id_contrato","Text"],["tipo","Text"],["proposito_de_la_modificacion","Text"],["fecha_de_creacion","Calendar date"],["fecha_de_aprobacion","Calendar date"],["fecha_de_inicio_del_contrato","Calendar date"],["fecha_de_fin_del_contrato","Calendar date"]],
+"index":["id_contrato"],
+"rows":[
+{":id":"row-ejsu-0001-m1a9","id_contrato":"CO1.PCCNTR.99010011","tipo":"Suspensión","proposito_de_la_modificacion":"Suspensión por lluvias que impiden trabajar en la cubierta","fecha_de_creacion":"2025-09-06T00:00:00.000","fecha_de_aprobacion":"2025-09-08T00:00:00.000","fecha_de_inicio_del_contrato":"2025-06-06T00:00:00.000","fecha_de_fin_del_contrato":"2026-01-30T00:00:00.000"},
+{":id":"row-ejsu-0002-m1a9","id_contrato":"CO1.PCCNTR.99010011","tipo":"Reanudación","proposito_de_la_modificacion":"Reanudación de la obra","fecha_de_creacion":"2025-10-04T00:00:00.000","fecha_de_aprobacion":"2025-10-06T00:00:00.000","fecha_de_inicio_del_contrato":"2025-06-06T00:00:00.000","fecha_de_fin_del_contrato":"2026-01-30T00:00:00.000"},
+{":id":"row-ejsu-0003-m1a9","id_contrato":"CO1.PCCNTR.99010031","tipo":"Suspensión","proposito_de_la_modificacion":"Suspensión mientras se traslada el servicio de urgencias","fecha_de_creacion":"2026-02-08T00:00:00.000","fecha_de_aprobacion":"2026-02-10T00:00:00.000","fecha_de_inicio_del_contrato":"2025-11-15T00:00:00.000","fecha_de_fin_del_contrato":"2026-05-30T00:00:00.000"},
+{":id":"row-ejsu-0004-m1a9","id_contrato":"CO1.PCCNTR.99010031","tipo":"Reanudación","proposito_de_la_modificacion":"Reanudación de la adecuación","fecha_de_creacion":"2026-03-01T00:00:00.000","fecha_de_aprobacion":"2026-03-03T00:00:00.000","fecha_de_inicio_del_contrato":"2025-11-15T00:00:00.000","fecha_de_fin_del_contrato":"2026-05-30T00:00:00.000"},
+{":id":"row-ejsu-0005-m1a9","id_contrato":"CO1.PCCNTR.99010034","tipo":"Suspensión","proposito_de_la_modificacion":"Suspensión por cierre de la vía nacional","fecha_de_creacion":"2026-11-21T00:00:00.000","fecha_de_aprobacion":"2026-11-23T00:00:00.000","fecha_de_inicio_del_contrato":"2026-05-21T00:00:00.000","fecha_de_fin_del_contrato":"2027-03-31T00:00:00.000"}
+]}

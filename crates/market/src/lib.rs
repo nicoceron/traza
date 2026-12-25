@@ -7,8 +7,10 @@ pub mod contracts;
 pub mod entities;
 mod finder;
 mod hooks;
+pub mod life;
 pub mod lists;
 pub mod names;
+pub mod payments;
 mod places;
 mod portal;
 mod ui;
@@ -30,6 +32,10 @@ pub const SAMPLES: &[&str] = &[
     include_str!("../sample/processes.json"),
     include_str!("../sample/plans.json"),
     include_str!("../sample/changes.json"),
+    include_str!("../sample/pauses.json"),
+    include_str!("../sample/guarantees.json"),
+    include_str!("../sample/progress.json"),
+    include_str!("../sample/payments.json"),
     include_str!("../sample/bids.json"),
     include_str!("../sample/suppliers.json"),
     include_str!("../sample/groups.json"),
@@ -59,15 +65,13 @@ pub fn routes() -> Routes {
 }
 
 pub fn install(app: App) -> App {
-    app.finder(finder::Known).job(
-        "copias de listas oficiales",
-        Duration::from_secs(3600),
-        |app| async move {
-            let actor = Actor::system("market-upkeep");
-            if app.db.read(&actor, buyers::any_old)? {
-                app.db.write(&actor, buyers::forget_old)?;
-            }
-            lists::refresh_old(&app).await
-        },
-    )
+    let app = app.with(payments::Boards::default()).finder(finder::Known);
+    let app = app.job("comparación de pagos", Duration::from_secs(600), payments::prepare);
+    app.job("copias de listas oficiales", Duration::from_secs(3600), |app| async move {
+        let actor = Actor::system("market-upkeep");
+        if app.db.read(&actor, buyers::any_old)? {
+            app.db.write(&actor, buyers::forget_old)?;
+        }
+        lists::refresh_old(&app).await
+    })
 }

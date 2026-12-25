@@ -438,6 +438,15 @@
   .history > li::before { content: ""; position: absolute; left: 0; top: .875rem; width: .75rem; height: .75rem; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink-2); }
   .history > li.now::before { background: var(--boundary); border-color: var(--boundary); }
   .history time { color: var(--ink-2); font-size: .875rem; }
+  .history.days > li { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0 1rem; align-items: baseline; padding-block: .375rem .5rem; }
+  .history.days > li::before { top: .75rem; }
+  .history.days small { display: block; color: var(--ink-2); font-size: .875rem; }
+  .history.days > .next::before { border-color: var(--edge); }
+  .history.days > .next > div { color: var(--ink-2); }
+  @media (max-width: 40rem) { .history.days > li { grid-template-columns: minmax(0, 1fr); } }
+
+  /* Two or three short links one after another */
+  .links { display: inline-flex; flex-wrap: wrap; gap: 0 1rem; }
 
   /* Ordered steps of a real process */
   .steps { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem 0; counter-reset: step; }
@@ -511,6 +520,24 @@
   .rows .num { text-align: right; font-variant-numeric: tabular-nums; }
   .rows a .name { color: var(--river); text-decoration: underline 1px; text-underline-offset: .2em; }
   @media (max-width: 40rem) { .rows > * { grid-template-columns: minmax(0, 1fr) auto !important; } .rows .track { grid-column: 1 / -1; order: 3; } }
+  /* Days until an invoice is paid, as a road: paved up to the half, a track up to three of four */
+  .road { display: grid; gap: .25rem; max-width: 46rem; color: var(--ink-2); font-size: .875rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .road .said { position: relative; height: 2.75rem; }
+  .road .said span { position: absolute; bottom: 0; }
+  .road .said b { display: block; color: var(--ink); font-size: 1.0625rem; }
+  .road .half { right: calc(100% - max(calc(var(--x) * 1%), 5.5rem)); padding-right: .375rem; text-align: right; white-space: nowrap; }
+  .road .most { left: max(calc(var(--x) * 1%), 6rem); padding-left: .375rem; white-space: nowrap; }
+  .road .foot { position: relative; height: 1.25rem; }
+  .road .foot span { position: absolute; left: calc(var(--x) * 1%); transform: translateX(-50%); }
+  .road .foot span:first-child { transform: none; }
+  .road .foot span:last-child { transform: translateX(-100%); }
+  .way { position: relative; height: 1.5rem; min-width: 9rem; border-right: 1px solid var(--rule); background: repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px calc(100% / var(--n))); forced-color-adjust: none; }
+  .way > * { position: absolute; top: 50%; left: calc(var(--x, 0) * 1%); }
+  .way i { width: calc(var(--v) * 1%); height: .5rem; translate: 0 -50%; border-block: 2px solid var(--ink); background: var(--s4); }
+  .way i.track { height: 0; border-block: 0; border-top: 2px dashed var(--ink-2); }
+  .way b { width: .875rem; height: .875rem; translate: -50% -50%; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); }
+  .way b.far { width: .5rem; height: .5rem; border-width: 2px; }
+
   .meter { height: .5rem; background: var(--mist-2); border-radius: 4px; overflow: hidden; }
   .meter i { display: block; height: 100%; width: calc(var(--v) * 1%); background: var(--c, var(--s1)); }
 

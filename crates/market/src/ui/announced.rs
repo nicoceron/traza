@@ -15,6 +15,7 @@ use traza_web::{
 use super::{
     address::{Address, Stage, topic},
     buyers::Board,
+    files,
     parts::{amount, notice, outside, page_of, step, unread},
     save,
 };
@@ -97,7 +98,7 @@ fn page(
             }))
         }
         (ui::table(columns).caption(caption).rows(rows(shown)))
-        (ui::pager_for(page, pages))
+        (files::under(found.items.len(), page, pages))
         (save::form(address, stage, None, &capital(&topic(search))))
     }
 }

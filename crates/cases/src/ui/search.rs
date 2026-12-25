@@ -66,13 +66,21 @@ const fn place(
     Place { title, detail, href, permission, words, asks: None }
 }
 
-const PLACES: [Place; 20] = [
+const PLACES: [Place; 21] = [
     place(
         "Compradores",
         "Entidades públicas que compran lo que vendes",
         "/customers",
         "entity:read",
         "clientes entidades licitaciones contratos procesos planes secop vender oportunidades",
+    )
+    .asking("q"),
+    place(
+        "Cuánto tardan en pagar las entidades",
+        "Los días que esperan sus facturas, una entidad al lado de otra",
+        "/customers/pagos",
+        "entity:read",
+        "pagos facturas demora mora cartera cobrar dias plazo comparar compradores",
     )
     .asking("q"),
     place(

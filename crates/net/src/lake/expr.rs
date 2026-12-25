@@ -1,7 +1,7 @@
 use rust_decimal::Decimal;
 use traza_kit::text::fold;
 
-use super::query::quote;
+use super::{company::written, query::quote};
 
 /// A condition on rows.
 #[derive(Debug, Clone, PartialEq)]
@@ -12,6 +12,8 @@ pub enum Expr {
     Has(String, String),
     Starts(String, String),
     Null(String),
+    /// The text is the number of a company, in any of its usual spellings.
+    Company(String),
     Not(Box<Self>),
     All(Vec<Self>),
     Any(Vec<Self>),
@@ -88,6 +90,10 @@ pub fn starts(column: &str, text: &str) -> Expr {
 pub fn null(column: &str) -> Expr {
     Expr::Null(column.into())
 }
+/// Leaves out the rows of people. A row without a number goes too.
+pub fn company(column: &str) -> Expr {
+    Expr::Company(column.into())
+}
 pub fn all(parts: impl IntoIterator<Item = Expr>) -> Expr {
     Expr::All(parts.into_iter().collect())
 }
@@ -154,6 +160,7 @@ impl Expr {
                 format!("starts_with({column}, '{}')", text.replace('\'', "''"))
             }
             Self::Null(column) => format!("{column} is null"),
+            Self::Company(column) => written(column),
             Self::Not(inner) => format!("not({})", inner.soql()),
             Self::All(parts) => join(parts.iter().map(Self::soql), " AND "),
             Self::Any(parts) => join(parts.iter().map(Self::soql), " OR "),
@@ -177,7 +184,8 @@ impl Expr {
             | Self::In(column, _)
             | Self::Has(column, _)
             | Self::Starts(column, _)
-            | Self::Null(column) => Some(column),
+            | Self::Null(column)
+            | Self::Company(column) => Some(column),
             Self::Not(_) | Self::All(_) | Self::Any(_) => None,
         }
     }
@@ -210,6 +218,7 @@ impl Expr {
                 format!("({column} >= ? AND {column} < ?)")
             }
             Self::Null(column) => format!("{} IS NULL", quote(column)),
+            Self::Company(column) => format!("is_company({})", quote(column)),
             // What is not there cannot be looked up by its words.
             Self::Not(inner) => format!("NOT ({})", inner.sql(&[], values)),
             Self::All(parts) => {

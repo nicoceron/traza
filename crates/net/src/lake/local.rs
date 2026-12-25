@@ -222,6 +222,7 @@ fn connect(path: &Path) -> Result<(Connection, Manifest)> {
         FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
         |context| Ok(context.get::<Option<String>>(0)?.map(|text| traza_kit::text::fold(&text))),
     )?;
+    super::company::teach(&connection)?;
     let manifest: String =
         connection.query_row("SELECT manifest FROM about", [], |row| row.get(0))?;
     Ok((connection, serde_json::from_str(&manifest)?))

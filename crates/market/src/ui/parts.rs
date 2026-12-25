@@ -290,8 +290,7 @@ pub fn sorting<T: Copy + PartialEq + std::fmt::Display>(
 /// The supplier of a contract. People are never named.
 pub fn seller(party: &Party) -> Html {
     html! {
-        @if party.person { "Persona natural" }
-        @else if party.name.is_empty() { "Proveedor sin nombre en la fuente" }
+        @if party.name.is_empty() { "Proveedor sin nombre en la fuente" }
         @else if let Some(nit) = &party.nit { a href={ "/suppliers/" (nit) } { (party.name) } }
         @else { (party.name) }
     }

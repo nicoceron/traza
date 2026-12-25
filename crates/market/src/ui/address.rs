@@ -3,6 +3,7 @@
 
 use serde::Deserialize;
 use traza_kit::{Error, Result, Str, unchecked};
+use traza_reports::tabular::Format;
 use traza_web::Req;
 use url::form_urlencoded::Serializer;
 
@@ -12,6 +13,7 @@ use crate::{
         rhythm::Month,
         search::{Order, Search},
     },
+    life::Shift,
     places,
     unspsc::Class,
 };
@@ -41,7 +43,11 @@ pub struct Address {
     pub actividad: Str<0, 120>,
     pub orden: Option<Order>,
     pub etapa: Option<Stage>,
+    /// Only the contracts that changed in one way after they were signed.
+    pub cambio: Option<Shift>,
     pub pagina: Option<usize>,
+    /// How a file of the list is written.
+    pub formato: Option<Format>,
 }
 unchecked!(Address);
 
@@ -128,7 +134,10 @@ pub fn place(search: &Search) -> String {
     name.map(|name| format!(" en {name}")).unwrap_or_default()
 }
 
-/// `desde enero de 2024`
+/// `desde enero de 2024`, `en los últimos 12 meses`
 pub fn since(search: &Search) -> String {
+    if search.years <= 1 {
+        return "en los últimos 12 meses".into();
+    }
     format!("desde {}", Month::of(search.since()).long())
 }

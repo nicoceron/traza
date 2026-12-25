@@ -3,6 +3,7 @@
 
 use serde::Deserialize;
 use traza_kit::{Error, Identifier, Result, Str, unchecked};
+use traza_reports::tabular::Format;
 use traza_web::Req;
 use url::form_urlencoded::Serializer;
 
@@ -53,6 +54,8 @@ pub struct Address {
     /// Chamber of commerce, as the registry writes it.
     pub camara: Option<Str<1, 80>>,
     pub pagina: Option<usize>,
+    /// How a file of the list is written.
+    pub formato: Option<Format>,
     /// The previous application opened a company this way.
     pub candidate: Option<Str<1, 160>>,
 }

@@ -30,6 +30,8 @@ pub enum Term {
     Min(String),
     Max(String),
     Average(String),
+    /// A date without its hour.
+    Day(String),
     /// First day of the month of a date.
     Month(String),
     /// First day of the year of a date.
@@ -255,6 +257,7 @@ impl Term {
             | Self::Min(name)
             | Self::Max(name)
             | Self::Average(name)
+            | Self::Day(name)
             | Self::Month(name)
             | Self::Year(name) => Some(name),
             Self::Count => None,
@@ -275,6 +278,7 @@ impl Term {
             Self::Min(name) => format!("min({name})"),
             Self::Max(name) => format!("max({name})"),
             Self::Average(name) => format!("avg({name})"),
+            Self::Day(name) => format!("date_trunc_ymd({name})"),
             Self::Month(name) => format!("date_trunc_ym({name})"),
             Self::Year(name) => format!("date_trunc_y({name})"),
         }
@@ -290,6 +294,7 @@ impl Term {
             Self::Min(name) => format!("min({})", quote(name)),
             Self::Max(name) => format!("max({})", quote(name)),
             Self::Average(name) => format!("avg({})", quote(name)),
+            Self::Day(name) => format!("substr({}, 1, 10) || 'T00:00:00.000'", quote(name)),
             Self::Month(name) => format!("substr({}, 1, 7) || '-01T00:00:00.000'", quote(name)),
             Self::Year(name) => format!("substr({}, 1, 4) || '-01-01T00:00:00.000'", quote(name)),
         }

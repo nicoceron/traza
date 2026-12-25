@@ -27,6 +27,7 @@ use traza_cases::screening::source_name;
 use traza_kit::Error;
 
 pub(crate) use api::routes;
+pub(crate) use colombia::SECOP2;
 pub(crate) use countries::spanish;
 pub(crate) use entry::day;
 pub use entry::{Entry, Trust, Who};

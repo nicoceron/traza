@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use chrono::{Datelike, NaiveDate};
+use chrono::{Datelike, Months, NaiveDate};
 use rust_decimal::Decimal;
 use traza_kit::{Error, Result, text::fold, time};
 use traza_net::{
@@ -20,6 +20,7 @@ use super::{
 };
 use crate::{
     contracts::{COLUMNS, Contract, NOT_BOUGHT, Party, Total, company, spellings, unique},
+    payments::{self, Pace},
     places,
     portal::{self, CONTRACTS, FRESH},
     unspsc::Class,
@@ -36,7 +37,7 @@ pub struct Search {
     pub class: Option<Class>,
     /// Department code.
     pub department: Option<String>,
-    /// Calendar years back, counting this one.
+    /// Calendar years back, counting this one. Only one means the last twelve months.
     pub years: i32,
 }
 
@@ -80,6 +81,7 @@ traza_kit::choice! {
         Value = "valor" => "Mayor valor",
         Often = "veces" => "Más contratos",
         Recent = "recientes" => "Compra más reciente",
+        Pays = "pagan" => "Pagan antes",
     }
 }
 
@@ -90,6 +92,7 @@ impl Order {
             Self::Value => "Primero las que más valor han contratado",
             Self::Often => "Primero las que más contratos han firmado",
             Self::Recent => "Primero las que compraron más recientemente",
+            Self::Pays => "Primero las que pagan antes, y al final las que tienen pocas facturas",
         }
     }
 }
@@ -121,10 +124,14 @@ impl Search {
         Ok(())
     }
 
-    /// First day that counts.
+    /// First day that counts. One year back means the last twelve months, because in January the
+    /// calendar year would have almost nothing.
     pub fn since(&self) -> NaiveDate {
-        let year = time::today().year() - self.years.clamp(1, 5) + 1;
-        NaiveDate::from_ymd_opt(year, 1, 1).unwrap_or_default()
+        let today = time::today();
+        if self.years <= 1 {
+            return today.checked_sub_months(Months::new(12)).unwrap_or(today);
+        }
+        NaiveDate::from_ymd_opt(today.year() - self.years.min(5) + 1, 1, 1).unwrap_or_default()
     }
 
     /// Words, class and place, without dates or states.
@@ -202,6 +209,13 @@ pub async fn buyers(app: &App, search: &Search, order: Order) -> Result<Buyers> 
     let today = Month::of(time::today());
     let mut buyers: Vec<Buyer> = found.into_values().map(|buyer| buyer.finish(today)).collect();
     sort(&mut buyers, order);
+    if let Some(board) = payments::board(app)?.filter(|_| order == Order::Pays) {
+        buyers.sort_by_cached_key(|buyer| {
+            let pace = board.pace(&buyer.key);
+            let (half, most) = (pace.and_then(Pace::half), pace.and_then(Pace::most));
+            (half.is_none(), half, most)
+        });
+    }
     Ok(Buyers { buyers, evidence: rows.evidence })
 }
 
@@ -217,7 +231,7 @@ fn sort(buyers: &mut [Buyer], order: Order) {
             }
             Order::Value => b.total.value.cmp(&a.total.value),
             Order::Often => b.total.contracts.cmp(&a.total.contracts),
-            Order::Recent => b.last.cmp(&a.last),
+            Order::Recent | Order::Pays => b.last.cmp(&a.last),
         };
         first.then(b.total.value.cmp(&a.total.value)).then_with(|| a.key.cmp(&b.key))
     });
@@ -376,8 +390,13 @@ pub fn key_of(contract: &Contract) -> String {
     key(code.clone(), nit.as_deref(), name)
 }
 
-/// Rows of the buying units with these keys.
+/// Rows of the buying units with these keys, in a table of contracts.
 fn accounts(keys: &[String]) -> Expr {
+    rows_of(keys, false, "nombre_entidad")
+}
+
+/// The same for a table that writes their tax number as `text`, with the column of their `name`.
+pub(crate) fn rows_of(keys: &[String], text: bool, name: &str) -> Expr {
     let numbers = |keys: &[&str]| -> Vec<i64> {
         keys.iter().filter_map(|key| key.parse::<i64>().ok()).collect()
     };
@@ -392,10 +411,14 @@ fn accounts(keys: &[String]) -> Expr {
     let nits: Vec<&str> = nits.iter().map(String::as_str).collect();
     let mut parts = vec![one_of("codigo_entidad", numbers(&codes))];
     if !nits.is_empty() {
-        parts.push(one_of("nit_entidad", numbers(&nits)));
+        parts.push(if text {
+            one_of("nit_entidad", nits)
+        } else {
+            one_of("nit_entidad", numbers(&nits))
+        });
     }
     if !names.is_empty() {
-        parts.push(one_of("nombre_entidad", names));
+        parts.push(one_of(name, names));
     }
     any(parts)
 }

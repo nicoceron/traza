@@ -59,6 +59,11 @@ impl Month {
         format!("{} {}", &self.name()[..3], self.0.div_euclid(12))
     }
 
+    /// `2027-02`
+    pub fn code(self) -> String {
+        format!("{}-{:02}", self.0.div_euclid(12), self.position() + 1)
+    }
+
     /// `feb ’27`, for the axis of a chart.
     pub fn tick(self) -> String {
         format!("{} ’{:02}", &self.name()[..3], self.0.div_euclid(12) % 100)

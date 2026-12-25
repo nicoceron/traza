@@ -150,6 +150,34 @@ test("sin un plan se lee todo y se bajan archivos pequeños", async ({ visitor }
   await expect(heading(ana, "El plan no alcanza para esto")).toBeVisible();
   await expect(note(ana, "Sin un plan, cada descarga trae hasta 40 filas y esta tiene")).toBeVisible();
   await look(ana);
+
+  // A public body shows its last year, and the rest says that it comes with a plan.
+  const months = () => ana.locator("#contratos tbody tr").count();
+  await ana.goto("/customers/709000201?anios=5");
+  await expect(note(ana, "Aquí están sus últimos 12 meses")).toBeVisible();
+  await expect(ana.locator("dl.figures")).toContainText("51 días");
+  expect(await months()).toBeLessThan(12);
+  await ana.getByRole("link", { name: "Ver sus pagos uno por uno" }).click();
+  await expect(note(ana, "Los otros años y cada factura vienen con un plan")).toBeVisible();
+  await expect(ana.getByRole("navigation", { name: "Periodo" })).toHaveCount(0);
+  await expect(ana.getByRole("region", { name: "Facturas" })).toHaveCount(0);
+  await ana.goto("/customers/pagos");
+  await expect(note(ana, "La comparación viene con un plan")).toBeVisible();
+  await ana.goto("/contratos/CO1.PCCNTR.99010011");
+  await expect(note(ana, "Lo que pasó después de la firma viene con un plan")).toBeVisible();
+  await expect(ana.locator("#historia, #pagos, #garantias")).toHaveCount(0);
+  await look(ana);
+  // The files obey the same rule, whoever writes their address by hand.
+  for (const file of ["/customers/pagos/archivo", "/customers/709000201/pagos/archivo"]) {
+    expect((await ana.request.get(file)).status(), file).toBe(403);
+  }
+
+  await pay(ana, "Persona");
+  await ana.goto("/customers/709000201?anios=5");
+  await expect(note(ana, "Aquí están sus últimos 12 meses")).toHaveCount(0);
+  expect(await months()).toBe(12);
+  await ana.goto("/contratos/CO1.PCCNTR.99010011");
+  await expect(note(ana, "Lo que pasó después de la firma viene con un plan")).toBeVisible();
 });
 
 test("el plan de una persona no tiene claves ni partes de otros planes", async ({ visitor }) => {

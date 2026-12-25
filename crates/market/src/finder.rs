@@ -12,7 +12,7 @@ use crate::{
     companies::{Asked, Company, Directory, known::recent},
     names::{rank, search_words},
     portal::{CONTRACTS, paused, small},
-    ui::step,
+    ui::{contract, step},
 };
 
 /// Rows of each directory that are compared with what somebody types.
@@ -24,6 +24,9 @@ impl Finder for Known {
     fn find(&self, caller: &Caller, text: &str, limit: usize) -> Result<Vec<Hit>> {
         if !caller.can("entity:read") || text.trim().chars().count() < 3 {
             return Ok(Vec::new());
+        }
+        if contract::is_number(text) {
+            return open(signed(&caller.app, text));
         }
         let mut hits = companies(caller, text, limit)?;
         hits.extend(open(buyers(&caller.app, text, limit))?);
@@ -63,6 +66,15 @@ fn companies(caller: &Caller, text: &str, limit: usize) -> Result<Vec<Hit>> {
         }
     }
     Ok(hits)
+}
+
+/// A contract by its number. One that is not stored here can still be opened, because its page
+/// does ask the source.
+fn signed(app: &App, number: &str) -> Result<Vec<Hit>> {
+    let number = number.trim().to_uppercase();
+    let (title, detail) = contract::stored(app, &number)?
+        .unwrap_or_else(|| (format!("Contrato {number}"), "Buscarlo en SECOP II".into()));
+    Ok(vec![Hit { group: "Contratos", title, detail, href: contract::href(&number) }])
 }
 
 fn hit(title: String, base: &str, place: Option<String>) -> Hit {

@@ -8,8 +8,9 @@ mod related;
 use std::time::Duration;
 
 use serde::Deserialize;
-use traza_kit::{Error, Result, Str, fmt, nit, time, unchecked};
+use traza_kit::{Error, Result, Str, fmt, nit, text::slug, time, unchecked};
 use traza_net::Evidence;
+use traza_reports::tabular::Format;
 use traza_web::{
     Caller, Html, Out, Page, Path, Query, Response, Routes, Shared,
     axum::response::IntoResponse,
@@ -18,6 +19,7 @@ use traza_web::{
 };
 
 use super::{
+    files,
     parts::{EXTRA, MAIN, sourced, unread_all, within},
     suppliers::{Purpose, verify_href},
 };
@@ -32,12 +34,13 @@ use crate::{
         procurement::{Period, accounts},
         shops::{Shops, shops},
     },
+    life,
 };
 
 pub(super) use about::unread_directories;
 
 pub(super) fn routes() -> Routes {
-    Routes::new().page("/suppliers/{id}", page)
+    Routes::new().page("/suppliers/{id}", page).page("/suppliers/{id}/archivo", file)
 }
 
 /// Years of contracts that the page covers when nobody asks for more.
@@ -55,6 +58,7 @@ pub struct Address {
     /// Contracts with one entity only.
     entidad: Option<Str<1, 300>>,
     pagina: Option<usize>,
+    formato: Option<Format>,
 }
 unchecked!(Address);
 
@@ -177,7 +181,6 @@ async fn page(
     if let Some(company) = described.companies.first() {
         caller.write(|tx| known::opened(tx, company, &name))?;
     }
-    let evidence = described.evidence.iter().chain(found.evidence());
     let delivered = found.delivered.as_ref();
     let mut page = Page::new(&name, Section::Suppliers)
         .crumb("/suppliers", "Proveedores")
@@ -193,6 +196,8 @@ async fn page(
         });
     }
     let changes = delivered::changes(&caller.app, &found, &address).await;
+    let read = changes.iter().flat_map(|changes| &changes.evidence);
+    let evidence = described.evidence.iter().chain(found.evidence()).chain(read);
     let mut missing = about::unread_directories(&described);
     missing.extend(found.missing());
     let bids = bids.map(related::bids);
@@ -219,6 +224,28 @@ async fn page(
         }
     };
     Ok(sourced(page, caller.get(), evidence, body).into_response())
+}
+
+/// Its contracts and what changed in them, as a file.
+async fn file(
+    caller: Caller,
+    Path(id): Path<String>,
+    Query(address): Query<Address>,
+) -> Out<Response> {
+    caller.require("entity:read")?;
+    let nit = known::nit_of(&caller.app, &id).await?;
+    let (app, asked, period) = (caller.app.clone(), nit.clone(), address.period());
+    let found = within(MAIN, async move { read_delivered(&app, &asked, period).await }).await?;
+    let rows = delivered::asked(&found, &address);
+    let ids: Vec<String> = rows.iter().map(|contract| contract.id.clone()).collect();
+    let app = caller.app.clone();
+    let after = within(EXTRA, async move { life::after(&app, ids).await }).await.ok();
+    let name = rows.first().map_or(nit.as_str(), |contract| contract.supplier.name.as_str());
+    let name = format!("contratos-de-{}", slug(name));
+    let sheet = files::contracts(rows, after.as_ref());
+    let read = found.procurement.evidence.iter();
+    let read = read.chain(after.iter().flat_map(|after| after.evidence()));
+    Ok(files::send(&caller, address.formato, &name, sheet, read)?)
 }
 
 fn actions(nit: &str, known: &Described) -> Html {

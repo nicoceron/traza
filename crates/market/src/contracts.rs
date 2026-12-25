@@ -38,6 +38,10 @@ pub const COLUMNS: [&str; 26] = [
     "urlproceso",
 ];
 
+/// What is said of a supplier instead of its name.
+const NATURAL: &str = "Persona natural";
+const UNPROVED: &str = "Proveedor sin NIT de empresa";
+
 /// States in which nothing was bought.
 pub const NOT_BOUGHT: [&str; 2] = ["Borrador", "Cancelado"];
 
@@ -72,7 +76,8 @@ pub struct Party {
     pub name: String,
     /// Tax identifier without its check digit.
     pub nit: Option<String>,
-    /// The party is a natural person, whose number is never shown.
+    /// The party is a natural person, or nothing proves that it is a company. Its number is left
+    /// at the source and its name says only that.
     pub person: bool,
     /// Several companies that contract together.
     pub group: bool,
@@ -128,13 +133,26 @@ impl Party {
     /// The supplier named in a row of contracts.
     pub fn supplier(row: &Rec) -> Self {
         let kind = row.text("tipodocproveedor").map(fold).unwrap_or_default();
-        let person = !kind.is_empty() && !kind.starts_with("nit") && kind != "no definido";
-        Self {
-            code: row.string("codigo_proveedor"),
-            name: row.string("proveedor_adjudicado").unwrap_or_default(),
-            nit: company(row, "documento_proveedor").filter(|_| !person),
-            person,
-            group: row.flag("es_grupo").unwrap_or(false),
+        let natural = !kind.is_empty() && !kind.starts_with("nit") && kind != "no definido";
+        let nit = company(row, "documento_proveedor").filter(|_| !natural);
+        let group = row.flag("es_grupo").unwrap_or(false);
+        let name = row.string("proveedor_adjudicado").unwrap_or_default();
+        let person = natural || (nit.is_none() && !group && !name.is_empty());
+        let name = match (natural, person) {
+            (true, _) => NATURAL.to_owned(),
+            (_, true) => UNPROVED.to_owned(),
+            _ => name,
+        };
+        let code = row.string("codigo_proveedor").filter(|_| !person);
+        Self { code, name, nit, person, group }
+    }
+
+    /// The name, or what a list calls all the ones that are not named for the same reason.
+    pub fn several(&self) -> &str {
+        match self.name.as_str() {
+            NATURAL => "Personas naturales",
+            UNPROVED => "Proveedores sin NIT de empresa",
+            name => name,
         }
     }
 

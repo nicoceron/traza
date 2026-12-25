@@ -216,7 +216,8 @@ fn digits(search: &Search) -> &str {
 
 /// Conditions of the search, in words.
 fn conditions(search: &Search, buyer: Option<&Observation>) -> Vec<String> {
-    let mut out = vec![format!("La búsqueda cubre registros {}{}.", since(search), place(search))];
+    let mut out =
+        vec![format!("La búsqueda cubre lo publicado {}{}.", since(search), place(search))];
     if let Some(class) = &search.class {
         out.push(format!("Solo incluye la categoría {class}, {}.", class.name()));
     }

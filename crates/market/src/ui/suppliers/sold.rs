@@ -19,6 +19,7 @@ use crate::{
     contracts::Contract,
     ui::{
         address::{place, since, topic},
+        files,
         parts::{EXTRA, narrower, notice, page_of, sorting, step, within, worth},
     },
     unspsc::Class,
@@ -84,7 +85,7 @@ pub async fn list(
             (sorting(address.order(), Order::ALL, Order::label))
         }
         (ui::table(columns).caption(address.order().caption()).rows(shown.iter().map(row)))
-        (ui::pager_for(page, pages))
+        (files::under(found.sellers.len(), page, pages))
         @if !read {
             p.muted { "Traza no pudo leer todos los directorios, así que esta lista no alcanza a decir qué empresas tienen el registro inactivo." }
         }

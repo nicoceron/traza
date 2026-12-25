@@ -1,7 +1,5 @@
 //! The contracts of a company: by year, by entity and one by one, with what is left apart.
 
-use std::collections::BTreeMap;
-
 use rust_decimal::{Decimal, prelude::ToPrimitive};
 use traza_kit::{
     Result, fmt,
@@ -16,19 +14,16 @@ use traza_web::{
 use super::{Address, Found, same_buyer};
 use crate::{
     buyers::search::key_of,
-    companies::{
-        changes::{Change, changes as read_changes},
-        delivered::Delivered,
-    },
+    companies::delivered::Delivered,
     contracts::{Contract, Total, by},
+    life::{self, About, Change},
     places,
     ui::{
-        announced::source_link,
+        contract::{beyond, changed},
+        files,
         parts::{EXTRA, amount, inside, page_of, step, within},
     },
 };
-
-type Changes = BTreeMap<String, Vec<Change>>;
 
 /// Entities that bought, with the largest value first.
 pub fn buyers(found: &Delivered) -> Vec<(String, Total)> {
@@ -36,7 +31,7 @@ pub fn buyers(found: &Delivered) -> Vec<(String, Total)> {
 }
 
 /// The contracts that the address asks for.
-fn asked<'a>(found: &'a Delivered, address: &Address) -> Vec<&'a Contract> {
+pub fn asked<'a>(found: &'a Delivered, address: &Address) -> Vec<&'a Contract> {
     let year = |contract: &Contract| {
         contract.signed.map(|day| chrono::Datelike::year(&day)) == address.anio
     };
@@ -48,16 +43,19 @@ fn asked<'a>(found: &'a Delivered, address: &Address) -> Vec<&'a Contract> {
 }
 
 /// Extensions and additions of the contracts in view. The page can do without them.
-pub async fn changes(app: &Shared, found: &Found, address: &Address) -> Result<Changes> {
-    let Ok(found) = &found.delivered else { return Ok(Changes::new()) };
+pub async fn changes(app: &Shared, found: &Found, address: &Address) -> Result<About<Change>> {
+    let Ok(found) = &found.delivered else { return Ok(About::default()) };
     let every = asked(found, address);
     let (shown, ..) = page_of(&every, address.pagina);
-    let shown: Vec<Contract> = shown.iter().map(|contract| (*contract).clone()).collect();
+    let shown: Vec<String> = shown.iter().map(|contract| contract.id.clone()).collect();
+    if shown.is_empty() {
+        return Ok(About::default());
+    }
     let app = app.clone();
-    within(EXTRA, async move { read_changes(&app, &shown).await }).await
+    within(EXTRA, async move { life::changes(&app, &shown).await }).await
 }
 
-pub fn section(address: &Address, found: &Delivered, changes: &Result<Changes>) -> Html {
+pub fn section(address: &Address, found: &Delivered, changes: &Result<About<Change>>) -> Html {
     if found.contracts.is_empty() {
         return html! {};
     }
@@ -144,7 +142,7 @@ fn clear(name: &str) -> String {
     format!("{href}#contratos")
 }
 
-fn table(address: &Address, found: &Delivered, changes: &Result<Changes>) -> Html {
+fn table(address: &Address, found: &Delivered, changes: &Result<About<Change>>) -> Html {
     let every = asked(found, address);
     let (shown, page, pages) = page_of(&every, address.pagina);
     let columns = [
@@ -169,19 +167,19 @@ fn table(address: &Address, found: &Delivered, changes: &Result<Changes>) -> Htm
             p { "No firmó contratos con esas condiciones. " a href=(clear("anio")) { "Ver todos los años" } }
         } @else {
             (ui::table(columns).label("Contratos con el Estado").rows(shown.iter().map(|contract| {
-                row(contract, changes.and_then(|changes| changes.get(&contract.id)))
+                row(contract, changes.map(|changes| changes.get(&contract.id)).unwrap_or_default())
             })))
-            (ui::pager_for(page, pages))
+            (files::under(every.len(), page, pages))
         }
     }
 }
 
-fn row(contract: &Contract, changes: Option<&Vec<Change>>) -> Vec<Cell> {
+fn row(contract: &Contract, changes: &[Change]) -> Vec<Cell> {
     vec![
         cell(html! {
             (excerpt(&contract.object, 220))
-            small { (source_link(contract.url.as_deref())) }
-            @for change in changes.into_iter().flatten() { small { (changed(change)) } }
+            small { (beyond(contract)) }
+            @for change in changes { small { (changed(change)) } }
             @if contract.ends_before_it_starts() {
                 small { "La fecha de fin que publica la fuente es anterior a la firma." }
             }
@@ -200,21 +198,6 @@ fn entity(contract: &Contract) -> Html {
     html! {
         a href={ "/customers/" (step(&key_of(contract))) } { (contract.buyer.name) }
         @if let Some(place) = place { small { (place) } }
-    }
-}
-
-fn changed(change: &Change) -> String {
-    let days = (change.days > 0).then(|| fmt::count(change.days, "día", "días"));
-    let value = (change.value > Decimal::ZERO).then(|| fmt::cop(change.value));
-    let what = match (days, value) {
-        (Some(days), Some(value)) => format!("{days} más y {value} adicionales"),
-        (Some(days), None) => format!("{days} más"),
-        (None, Some(value)) => format!("{value} adicionales"),
-        (None, None) => "un cambio que no toca plazo ni valor".into(),
-    };
-    match change.approved {
-        Some(day) => format!("Modificado el {}, con {what}.", time::date(day)),
-        None => format!("Tiene en trámite {what}."),
     }
 }
 
@@ -253,7 +236,7 @@ fn loose(contract: &Contract, reason: String) -> Vec<Cell> {
                 (contract.buyer.name)
                 @if let Some(day) = contract.signed { ", " (time::date(day)) }
             }
-            small { (source_link(contract.url.as_deref())) }
+            small { (beyond(contract)) }
         }),
         cell(reason),
         num(amount(contract.value)),

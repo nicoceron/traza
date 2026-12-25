@@ -5,11 +5,13 @@
 
 mod book;
 pub(crate) mod delimited;
+mod sheet;
 pub mod strict;
 mod workbook;
 
 use traza_kit::{Error, Result, text::fold};
 
+pub use sheet::{Format, Sheet};
 pub use workbook::{Cell, workbook};
 
 /// Largest file accepted.

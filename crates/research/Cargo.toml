@@ -8,7 +8,6 @@ license.workspace = true
 [dependencies]
 anthropic.workspace = true
 chrono.workspace = true
-csv.workspace = true
 futures.workspace = true
 http.workspace = true
 maud.workspace = true

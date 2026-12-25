@@ -2,8 +2,7 @@
 
 use chrono::NaiveDate;
 use serde::Deserialize;
-use traza_db::Names;
-use traza_kit::{At, Identifier, List, Str, Text, fmt, time, unchecked};
+use traza_kit::{Identifier, List, Str, Text, fmt, time, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes,
     axum::response::IntoResponse,
@@ -16,11 +15,11 @@ use super::{
     changes::{self, Step},
     decision,
     desk::Desk,
-    href, shortlist, words,
+    href, notes, shortlist, words,
 };
 use crate::{
     Cases, Readiness,
-    folder::{self, AddNote, CaseStatus, Folder},
+    folder::{self, CaseStatus, Folder},
     lifecycle::{self, Lifecycle},
     work::{Disposition, Kind, Offering, Revision, Task},
 };
@@ -29,7 +28,6 @@ pub(super) fn routes() -> Routes {
     Routes::new()
         .page("/cases/{case}", summary)
         .form("/cases/{case}/alcance", rescope)
-        .form("/cases/{case}/notas", note)
         .form("/cases/{case}/responsable", hand_over)
         .form("/cases/{case}/estado", status)
 }
@@ -71,7 +69,7 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
     let edits = caller.can("case:write");
     let note = edits.then(|| {
         let path = href(&case, "notas");
-        desk.left().form(&path, "notas", "Una nota", None, note_fields())
+        desk.left().form(&path, "notas", "Una nota", None, notes::fields())
     });
     let page = desk.page(html! {
         (desk.left().notice())
@@ -79,7 +77,7 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
             div.stack {
                 (missing(&desk, cases, &ready, me, approves))
                 (scope(&desk, edits))
-                (notes(&desk.names, &folder, &desk.work.content.note, note))
+                (notes::section(&desk.names, &folder, &desk.work.content.note, note))
             }
             aside.stack {
                 @for way in &ways { (way) }
@@ -180,13 +178,13 @@ fn plain(caller: &Caller, case: &str) -> Out<Page> {
     let edits = caller.can("case:write");
     let summary = &folder.summary;
     // Drafts belong to cases with an analysis, so here the browser asks before leaving.
-    let note = edits.then(|| ui::guarded_form(&href(case, "notas"), note_fields()));
+    let note = edits.then(|| ui::guarded_form(&href(case, "notas"), notes::fields()));
     Ok(Page::new(summary.title.as_str(), Section::Cases)
         .crumb("/cases", "Casos")
         .lead(folder.description.clone().unwrap_or_default())
         .body(html! {
             div.split {
-                div.stack { (notes(&names, &folder, "", note)) }
+                div.stack { (notes::section(&names, &folder, "", note)) }
                 aside.stack {
                     section {
                         h2 { "La carpeta" }
@@ -367,33 +365,6 @@ fn scope(desk: &Desk, edits: bool) -> Html {
     }
 }
 
-fn note_fields() -> Html {
-    html! {
-        (ui::textarea("body", "Agregar una nota").max(50_000).placeholder("Lo que averiguaste, con quién hablaste, qué quedó pendiente"))
-        (ui::submit("Guardar nota"))
-    }
-}
-
-/// `first` is the note some old cases kept in their own content.
-fn notes(names: &Names, folder: &Folder, first: &str, write: Option<Html>) -> Html {
-    html! {
-        section id="notas" {
-            h2 { "Notas" }
-            @if let Some(form) = write { (form) }
-            @if !first.is_empty() { p { (first) } }
-            @if folder.recent_notes.is_empty() {
-                p.muted { "Nadie ha escrito notas en este caso." }
-            } @else {
-                (ui::history(&folder.recent_notes.iter().map(|note| {
-                    (note.created_at, html! { strong { (names.of(&note.author_id)) } }, Some(html! {
-                        @for line in note.body.lines().filter(|line| !line.trim().is_empty()) { p { (line) } }
-                    }))
-                }).collect::<Vec<(At, Html, Option<Html>)>>()))
-            }
-        }
-    }
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Rescope {
@@ -414,12 +385,6 @@ struct Rescope {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct NewNote {
-    body: Str<1, 50000>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct HandOver {
     revision: i64,
     owner: Identifier,
@@ -430,7 +395,7 @@ struct HandOver {
 struct FolderStatus {
     status: CaseStatus,
 }
-unchecked!(Rescope, NewNote, HandOver, FolderStatus);
+unchecked!(Rescope, HandOver, FolderStatus);
 
 async fn rescope(
     caller: Caller,
@@ -462,16 +427,6 @@ async fn rescope(
         })
     })?;
     Ok(back(&case, "", "Alcance guardado"))
-}
-
-async fn note(
-    caller: Caller,
-    Path(case): Path<String>,
-    Form(key, form): Form<NewNote>,
-) -> Out<Response> {
-    let note = AddNote { body: form.body, evidence: Vec::new() };
-    caller.write(|tx| folder::add_note(tx, &case, &note, &key, None))?;
-    Ok(back(&case, "#notas", "Nota guardada"))
 }
 
 async fn hand_over(

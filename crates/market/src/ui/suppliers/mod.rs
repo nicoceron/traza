@@ -6,7 +6,10 @@ mod choose;
 mod named;
 mod sold;
 
-use traza_kit::{Result, nit, text::capital};
+use traza_kit::{
+    Error, Result, nit,
+    text::{capital, slug},
+};
 use traza_net::Evidence;
 use traza_source::capability;
 use traza_web::{
@@ -24,6 +27,7 @@ pub use named::status;
 
 use super::{
     address::{YEARS, coverage, since, topic},
+    files,
     parts::{EXTRA, MAIN, notice, on_pause, sourced, step, unread, within},
 };
 use crate::{
@@ -40,7 +44,45 @@ use crate::{
 };
 
 pub(super) fn routes() -> Routes {
-    Routes::new().page("/suppliers", page).merge(choose::routes())
+    Routes::new().page("/suppliers", page).page("/suppliers/archivo", file).merge(choose::routes())
+}
+
+/// The list in view, as a file.
+async fn file(caller: Caller, Query(address): Query<Address>) -> Out<Response> {
+    caller.require("entity:read")?;
+    let search = address.search()?;
+    let first = address.vista.unwrap_or_else(|| address.suggested());
+    let board = Board::read(&caller.app, &address, &search, first).await;
+    let view = board.view(&address, first);
+    let words = if address.text().is_empty() { topic(&search) } else { address.text().into() };
+    let name = |what: &str| format!("{what}-{}", slug(&words));
+    let format = address.formato;
+    Ok(match view {
+        View::Sold => {
+            let found = board.sold.ok_or_else(vague)??;
+            let sheet = files::sellers(&found.sellers);
+            files::send(&caller, format, &name("proveedores"), sheet, [&found.evidence])?
+        }
+        View::Named => {
+            let found = board.named.ok_or_else(vague)??.nothing_read()?;
+            let read = found.readings.iter().filter_map(|(_, read)| read.as_ref().ok());
+            let sheet = files::companies(named::once_each(&found));
+            files::send(&caller, format, &name("empresas"), sheet, read.map(|read| &read.evidence))?
+        }
+        View::Trade => {
+            let found = board.trade.ok_or_else(vague)??;
+            let words = address.actividad.as_deref().unwrap_or(&words);
+            let name = format!("empresas-actividad-{}", slug(words));
+            let each = found.companies.iter().map(|company| (&*company.name, company));
+            let sheet = files::companies(each);
+            files::send(&caller, format, &name, sheet, [&found.evidence])?
+        }
+    })
+}
+
+/// Words that no source can be asked about.
+fn vague() -> Error {
+    Error::validation(Some("q".into()), "SEARCH_TOO_SHORT")
 }
 
 async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Response> {
