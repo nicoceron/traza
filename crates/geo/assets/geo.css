@@ -40,6 +40,7 @@
   .geo-result, .geo-result > .stack { gap: 2.5rem; }
   .geo-read .geo-result { gap: 1.75rem; font-size: .9688rem; }
   .geo-result .cols > * { max-width: 36rem; }
+  .geo-result .cols p.strong { font-size: .9375rem; }
   .geo-read .btn.quiet { padding-inline: 0; }
   .geo-result h2 { scroll-margin-top: 5rem; }
   .geo-result h2:focus { outline: none; }

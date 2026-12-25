@@ -212,8 +212,8 @@ fn notes(distribution: &Distribution) -> Option<String> {
     (!all.is_empty()).then(|| all.join(" "))
 }
 
-/// A distribution that could not be read. Its title and the reason, because a table without rows
-/// would read as if there were nothing.
+/// In place of the table of a distribution that could not be read. A table without rows would read
+/// as if there were nothing.
 fn unread(distribution: &Distribution) -> Html {
     html! {
         div.stack.tight {
@@ -225,9 +225,6 @@ fn unread(distribution: &Distribution) -> Html {
 
 /// A distribution as bars, or as columns when its order is a scale with many steps.
 pub fn drawing(layer: &Layer, distribution: &Distribution) -> Html {
-    if distribution.unread().is_some() {
-        return unread(distribution);
-    }
     let unit = distribution.unit.as_deref();
     let items = &distribution.items;
     let note = notes(distribution).unwrap_or_default();
@@ -256,15 +253,18 @@ pub fn drawing(layer: &Layer, distribution: &Distribution) -> Html {
                 b { (title) }
                 @if !note.is_empty() { span { (note) } }
             }
-            div.rows {
-                @for item in items {
-                    div {
-                        span.name { (labels::part(&distribution.name, &item.label)) }
-                        span.track { i style=(bar(item)) {} }
-                        span.num {
-                            (words::figure(item.value, unit))
-                            @if adds_up(distribution) && sum > 0.0 {
-                                small { (words::percent(share(item.value, sum))) }
+            // What could not be read says why under its title, and has nothing to draw.
+            @if !items.is_empty() {
+                div.rows {
+                    @for item in items {
+                        div {
+                            span.name { (labels::part(&distribution.name, &item.label)) }
+                            span.track { i style=(bar(item)) {} }
+                            span.num {
+                                (words::figure(item.value, unit))
+                                @if adds_up(distribution) && sum > 0.0 {
+                                    small { (words::percent(share(item.value, sum))) }
+                                }
                             }
                         }
                     }
