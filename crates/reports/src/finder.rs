@@ -9,7 +9,7 @@ pub struct Lists;
 
 impl Finder for Lists {
     fn find(&self, caller: &Caller, query: &str, limit: usize) -> Result<Vec<Hit>> {
-        if !caller.can("private_list:read") {
+        if !caller.can("private_list:read") || caller.viewer.tenant.is_none() {
             return Ok(Vec::new());
         }
         let found = caller.read(|tx| lists::named(tx, query, limit))?;

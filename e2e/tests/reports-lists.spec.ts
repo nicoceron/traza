@@ -1,7 +1,7 @@
 /** Private lists: bringing them from the spreadsheets people have, changing them, erasing someone and taking them away. */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { sheet, workbook } from "../support/xlsx.js";
-import { ask, bring, choose, createList, day, download, idOf, pathOf, person, press, said, section, send, title, unfold, unique } from "./reports.js";
+import { ask, bring, choose, createList, day, download, idOf, pathOf, person, press, said, section, send, title, unfold, unique, word } from "./reports.js";
 
 test.describe.configure({ mode: "parallel", timeout: 120_000 });
 
@@ -209,6 +209,7 @@ test("someone in the list is found by any of their names or digits, and the sear
   await bring(page, list, [
     ["NIT", "Nombre", "Sigla", "Categoría"],
     [999000101, "Papeles del Llano SAS", "PDL", "Multa"],
+    [999000104, "Construcciones Río Claro S.A.S.", null, "Multa"],
     [999000105, "Café Monte Verde SAS", null, "Multa"],
     [null, "José Ñáñez Ejemplo", null, "Conflicto"],
   ]);
@@ -218,6 +219,7 @@ test("someone in the list is found by any of their names or digits, and the sear
     ["999.000.105", "Café Monte Verde SAS"],
     ["cafe verde", "Café Monte Verde SAS"],
     ["jose nanez", "José Ñáñez Ejemplo"],
+    ["Río Claro SAS", "Construcciones Río Claro S.A.S."],
   ] as const) {
     await search(page, words);
     await expect(entries(page).getByRole("link")).toHaveText([found]);
@@ -226,7 +228,7 @@ test("someone in the list is found by any of their names or digits, and the sear
   await search(page, "nadie con este nombre");
   await expect(page.getByRole("heading", { name: "Nadie coincide con esa búsqueda" })).toBeVisible();
   await page.getByRole("link", { name: "Quitar la búsqueda" }).click();
-  await expect(entries(page).getByRole("link")).toHaveCount(3);
+  await expect(entries(page).getByRole("link")).toHaveCount(4);
 });
 
 test("an entry is written by hand, corrected, taken off the list and brought back", async ({ page }) => {
@@ -339,6 +341,24 @@ test("a list is reviewed on time, changes hands and is retired for good", async 
   await expect(page.getByRole("button", { name: "Borrar el contenido" })).toHaveCount(0);
   await page.goto(`${list}/importar`);
   await expect(page.locator("main")).toContainText("La lista está retirada");
+});
+
+test("the search box of every page finds a list by its name and never by who is in it", async ({ page, browser }) => {
+  const [name, inside] = [unique("Proveedores que no cumplieron"), word("Empresa")];
+  const list = await createList(page, name);
+  await bring(page, list, [["Nombre", "Categoría"], [inside, "Conflicto"]]);
+  const offered = async (who: Page, words: string) => {
+    const answer = who.waitForResponse((reply) => new URL(reply.url()).searchParams.get("q") === words);
+    await who.getByRole("combobox", { name: "Buscar en Traza" }).fill(words);
+    return (await answer).text();
+  };
+  await page.goto("/cases");
+  expect(await offered(page, inside)).not.toContain(list);
+  expect(await offered(page, name)).toContain(list);
+  await page.getByRole("option").filter({ hasText: name }).click();
+  await expect(title(page)).toHaveText(name);
+  const analyst = await person(browser, "usr_ana");
+  if (analyst) expect(await offered(analyst, name), "an analyst only uses lists inside a case").not.toContain(list);
 });
 
 test("only who should opens a list", async ({ page, browser }) => {

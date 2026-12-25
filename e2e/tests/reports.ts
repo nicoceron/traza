@@ -1,6 +1,6 @@
 /** What the specs of private lists and reports share: people, cases, files and the steps a person repeats. */
 import { readFile } from "node:fs/promises";
-import { expect, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Browser, type BrowserContextOptions, type Locator, type Page } from "@playwright/test";
 import type { Cell } from "../support/xlsx.js";
 
 /** People who share the computer. Only Marta exists in every installation, and Lucía works in another company. */
@@ -175,6 +175,16 @@ export async function reported(page: Page, written: Written, reason = "Falta el 
   return { path, report: await issue(page, path) };
 }
 
+/** Makes a copy without some parts, besides the ones the team wrote for itself, and returns its address. */
+export async function cover(page: Page, report: string, parts: RegExp[] = []): Promise<string> {
+  await page.goto(`${report}/cubrir`);
+  for (const name of parts) await page.getByRole("checkbox", { name }).uncheck();
+  await press(page, "Ver cómo queda");
+  await page.getByRole("button", { name: "Crear copia" }).first().click();
+  await said(page, "Copia creada");
+  return pathOf(page);
+}
+
 export type Purpose = "Revisión de contrapartes" | "Exclusión de proveedores" | "Conflictos de interés declarados";
 
 /** Creates a private list as a person does and returns its address. */
@@ -245,4 +255,14 @@ export async function share(page: Page, report: string, audience = "Comité de c
   await press(page, "Crear enlace");
   await expect(title(page)).toHaveText("Enlace creado");
   return (await page.locator("main code").textContent())!;
+}
+
+/** The part of a link that opens the report. */
+export const secretOf = (link: string) => link.split("#share=")[1]!;
+
+/** Opens a link in the browser of someone who has nothing else. */
+export async function outside(browser: Browser, link: string, options: BrowserContextOptions = {}): Promise<Page> {
+  const page = await (await browser.newContext(options)).newPage();
+  await page.goto(`/shared#share=${secretOf(link)}`);
+  return page;
 }
