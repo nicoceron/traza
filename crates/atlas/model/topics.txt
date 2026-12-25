@@ -1,0 +1,16 @@
+# id | label
+gobierno | Gobierno abierto
+contratacion | Contratación
+hacienda | Dinero público
+economia | Empresas y economía
+seguridad | Justicia y seguridad
+salud | Salud
+educacion | Educación y ciencia
+campo | Campo
+ambiente | Ambiente
+minas | Minas y energía
+servicios | Servicios y conexión
+territorio | Territorio y vivienda
+transporte | Transporte
+cultura | Cultura y deporte
+poblacion | Población

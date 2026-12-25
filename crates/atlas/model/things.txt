@@ -1,0 +1,154 @@
+# What a column talks about.
+# id | label | class | words | hub that lets it join other tables
+#
+# Classes: place, person, company, office, act, money, thing, group, idea.
+# Words are written without accents and in singular; several words make a phrase.
+
+# Places
+pais | País | place | pais, country |
+departamento | Departamento | place | departamento, state, entidad territorial departamental | departamento
+municipio | Municipio | place | municipio, ciudad, city, entidad territorial municipal, distrito | municipio
+localidad | Localidad o comuna | place | localidad, comuna, unidad comunera, upz, upl |
+corregimiento | Corregimiento | place | corregimiento, inspeccion policia |
+barrio | Barrio | place | barrio, urbanizacion, vecindario |
+vereda | Vereda | place | vereda |
+centro_poblado | Centro poblado | place | centro poblado, poblado | centro_poblado
+region | Región | place | region, eje cafetero, macroregion |
+subregion | Subregión o provincia | place | subregion, provincia, subzona |
+resguardo | Resguardo o territorio étnico | place | resguardo, consejo comunitario, territorio etnico, cabildo |
+zona | Zona | place | zona, sector rural, area geografica |
+lugar | Lugar | place | lugar, sitio, ubicacion, localizacion, locacion, punto, escenario |
+via | Vía | place | via, carretera, calle, tramo, corredor vial, interseccion, autopista, malla vial |
+ruta | Ruta | place | ruta, trayecto, recorrido |
+predio | Predio | place | predio, lote, finca, inmueble, parcela, terreno, manzana, granja | predio
+cuenca | Cuenca o cuerpo de agua | place | cuenca, zona hidrografica, area hidrografica, subzona hidrografica, microcuenca, quebrada, rio, embalse, cuerpo agua, fuente hidrica, acuifero | cuenca
+estacion | Estación de medición | place | estacion, estacion monitoreo, estacion meteorologica | estacion
+area_protegida | Área protegida o ecosistema | place | area protegida, parque natural, reserva natural, ecosistema, humedal, bosque, paramo, manglar |
+cuadrante | Cuadrante | place | cuadrante, cai |
+
+# People
+persona | Persona | person | persona, individuo, ciudadano, habitante, residente, natural |
+estudiante | Estudiante | person | estudiante, alumno, aspirante, aprendiz, graduado, egresado, admitido, inscrito, desertor, becario, estudiantil |
+docente | Docente | person | docente, profesor, catedratico, instructor, tutor, educador |
+servidor | Servidor público o trabajador | person | funcionario, empleado, servidor, servidor publico, trabajador, personal, jefe, empleado publico, talento humano |
+paciente | Paciente | person | paciente, afiliado, cotizante, asegurado |
+victima | Víctima | person | victima, herido, lesionado, fallecido, desaparecido, secuestrado, desplazado, muerto |
+agresor | Presunto responsable | person | agresor, sindicado, condenado, presunto responsable, victimario, combatiente, perpetrador, capturado, infractor, autor, interno, privado libertad, ppl, adolescente infractor |
+beneficiario | Beneficiario | person | beneficiario, usuario, participante, asistente, visitante, turista, cliente, suscriptor, pasajero, viajero, lector |
+madre | Madre | person | madre, gestante, mama |
+padre | Padre | person | padre, papa |
+menor | Niño, niña o adolescente | person | nino, nina, menor, adolescente, infante, nna, primera infancia, bebe, recien nacido, neonato |
+adulto_mayor | Persona mayor | person | adulto mayor, persona mayor, tercera edad, anciano |
+propietario | Propietario | person | propietario, dueno, titular, poseedor, tenedor, arrendatario |
+solicitante | Solicitante | person | solicitante, peticionario, proponente, denunciante, demandante, quejoso, reclamante |
+representante | Representante o directivo | person | representante legal, representante, gerente, rector, presidente, director, administrador, alcalde, gobernador, secretario, vicepresidente, tesorero, lider, suplente, revisor fiscal, fiscal, candidato, concejal, delegado |
+responsable | Responsable | person | responsable, encargado, contacto, custodio, supervisor, interventor, coordinador, enlace responsable, ordenador, profesional cargo, asesor |
+conductor | Conductor | person | conductor, chofer, motociclista, ciclista, peaton |
+productor | Productor | person | productor, agricultor, campesino, ganadero, pescador, minero, artesano, artista, deportista, emprendedor, artesana, investigador, vendedor |
+pueblo | Pueblo o comunidad | group | pueblo indigena, comunidad, pueblo, comunidad etnica, etnico |
+hogar | Hogar o familia | group | hogar, familia, nucleo familiar, grupo familiar |
+poblacion | Población | group | poblacion, grupo poblacional, habitantes |
+hombre | Hombres | group | hombre, masculino, varon |
+mujer | Mujeres | group | mujer, femenino |
+
+# Companies and other private organisations
+empresa | Empresa | company | empresa, sociedad, compania, comerciante, persona juridica, razon social, empresario, empleador, pyme, industria | nit
+establecimiento | Establecimiento | company | establecimiento, establecimiento comercio, local, negocio, hotel, restaurante, almacen, bodega, bar, tienda, punto venta, estacion servicio, parqueadero, hospedaje, alojamiento |
+proveedor | Proveedor o contratista | company | proveedor, contratista, adjudicatario, consorcio, union temporal, oferente, vendedor autorizado, tercero, acreedor | nit
+organizacion | Organización social | company | organizacion, asociacion, fundacion, esal, junta, junta accion comunal, jac, club, sindicato, cooperativa, corporacion, ong, veeduria, liga, colectivo, agremiacion, gremio, iglesia, entidad religiosa, partido politico, partido, movimiento politico |
+operador | Operador o prestador de servicios | company | operador, prestador, prestador servicio, concesionario, distribuidor, comercializador, generador, transportador, transportadora, empresa prestadora, gestor, agente, comprador, corresponsal, emisor |
+banco | Entidad financiera | company | banco, entidad financiera, entidad bancaria, cooperativa financiera, aseguradora financiera |
+notaria | Notaría | office | notaria |
+propiedad_horizontal | Propiedad horizontal | company | propiedad horizontal, copropiedad, conjunto residencial, edificio |
+
+# Public bodies
+entidad | Entidad pública | office | entidad, organismo, institucion, entidad contratante, entidad publica, entidad estatal, entidad afectada, entidad ejecutora, autoridad, sujeto control, sujeto vigilado, sujeto, alcaldia, gobernacion, camara, seccional, corporacion autonoma | entidad
+dependencia | Dependencia | office | dependencia, oficina, secretaria, area responsable, area dependencia, direccion territorial, subdireccion, despacho, regional, unidad administrativa, centro costos, centro gestion, subsecretaria, gerencia, vicerrectoria, seccion, division, territorial, unidad ejecutora |
+institucion_educativa | Institución educativa | office | colegio, institucion educativa, establecimiento educativo, escuela, universidad, ies, institucion educacion superior, centro educativo, plantel, jardin infantil, cdi, institucion universitaria | colegio
+sede | Sede | office | sede, sucursal, centro atencion |
+facultad | Facultad | office | facultad, escuela academica, departamento academico |
+prestador_salud | Prestador de salud | office | ips, ese, upgd, prestador salud, hospital, clinica, centro salud, puesto salud, institucion salud, empresa social estado, unidad primaria generadora | prestador_salud
+aseguradora | Aseguradora de salud | company | eps, eapb, aseguradora, administradora, entidad administradora, epsi | eps
+juzgado | Juzgado o tribunal | office | juzgado, tribunal, corte, sala, magistrado, juez, consejo estado |
+fuerza | Fuerza pública o grupo armado | office | fuerza publica, policia, ejercito, estacion policia, grupo armado, estructura armada, bloque, frente, fuerza, armado |
+biblioteca | Biblioteca o espacio cultural | office | biblioteca, museo, casa cultura, archivo historico cultural, teatro, espacio cultural |
+
+# Acts, procedures and documents
+contrato | Contrato | act | contrato, orden compra, orden servicio, contratacion, contractual | contrato
+convenio | Convenio | act | convenio, alianza, acuerdo cooperacion, cooperacion |
+proceso_compra | Proceso de compra | act | proceso compra, proceso contratacion, proceso contractual, licitacion, oferta, proceso seleccion, adquisicion, adjudicacion, compra, subasta, plan anual adquisicion | proceso
+proyecto | Proyecto | act | proyecto, proyecto inversion, iniciativa, obra, intervencion | bpin
+programa | Programa o plan | act | programa, plan, estrategia, politica, plan desarrollo, linea estrategica, eje, cuatrienio, componente, subprograma, linea, ods |
+programa_academico | Programa académico | act | programa academico, curso, carrera, asignatura, materia, diplomado, seminario, taller, oferta academica, formacion academica, nucleo basico conocimiento, nucleo conocimiento, pasantia, practica, evento academico, capacitacion | programa_academico
+tramite | Trámite | act | tramite, opa, procedimiento administrativo, servicio ciudadano, diligencia | tramite
+solicitud | Solicitud o petición | act | solicitud, peticion, pqr, pqrs, pqrsd, queja, reclamo, sugerencia, requerimiento, consulta ciudadana, respuesta, tutela, radicado, denuncia, felicitacion | radicado
+expediente | Expediente o proceso judicial | act | expediente, demanda, sentencia, fallo, providencia, proceso judicial, accion judicial, medio control, litigio, pretension, conciliacion, audiencia, instancia, laudo, proceso penal, proceso disciplinario, denuncia penal, arbitramento, arbitraje, recurso apelacion | expediente
+delito | Delito o hecho de violencia | act | delito, homicidio, hurto, hecho violencia, conducta, hecho victimizante, violencia, captura, incautacion, extorsion, amenaza, abuso, agresion, masacre, atentado, secuestro, hecho, crimen, modalidad criminal, arma |
+infraccion | Infracción o sanción | act | infraccion, comparendo, sancion, multa, comportamiento, falta, contravencion, inmovilizacion |
+accidente | Accidente | act | accidente, siniestro, choque, accidente transito, accidentalidad, siniestro vial |
+emergencia | Emergencia o desastre | act | emergencia, desastre, inundacion, incendio, deslizamiento, evento natural, calamidad, sismo, riesgo, amenaza natural, damnificado, afectado, afectacion |
+licencia | Licencia o permiso | act | licencia, permiso, concesion, autorizacion, registro sanitario, licencia ambiental, licencia construccion, acto urbanistico, curaduria, habilitacion, aprovechamiento forestal, vertimiento, acreditacion |
+titulo_minero | Título minero | act | titulo minero, titulo, solicitud minera, frente explotacion, mina, area minera, rucom, regalia minera, barequero | titulo_minero
+certificado | Certificado | act | certificado, certificacion, constancia, diploma, certificador, titulacion, predio certificado |
+matricula | Matrícula o registro | act | matricula, inscripcion, registro, renovacion, registro mercantil, rnt, registro nacional turismo, personeria, personeria juridica | matricula_mercantil
+visita | Visita, auditoría o control | act | visita, auditoria, inspeccion, seguimiento, control, vigilancia, verificacion, hallazgo, plan mejoramiento, interventoria, supervision, evaluacion, mision |
+norma | Norma o acto administrativo | act | norma, resolucion, decreto, ley, acuerdo, ordenanza, circular, acto administrativo, normatividad, normativa, reglamento, articulo, jurisprudencia, concepto juridico |
+documento | Documento | act | documento, acta, informe, oficio, escritura, libro, publicacion, formulario, carta, folio, plano, archivo, articulo cientifico, boletin, anexo, estudio |
+serie_documental | Serie documental | act | serie documental, serie, subserie, subserie documental, tipo documental, tipologia documental, legajo, carpeta, caja |
+informacion | Activo de información | act | informacion, activo informacion, dato, activo, categoria informacion, conjunto dato, registro informacion |
+encuesta | Encuesta | act | encuesta, pregunta, formulario encuesta, encuestado, opinion |
+evento | Evento o actividad | act | evento, actividad, jornada actividad, reunion, feria, festival, torneo, campana, sesion, convocatoria, agenda, asistencia |
+
+# Money
+presupuesto | Presupuesto | money | presupuesto, apropiacion, cdp, disponibilidad presupuestal, ejecucion presupuestal, vigencia futura, reserva presupuestal, cuenta por pagar, credito presupuestal, contracredito, compromiso, obligacion, registro presupuestal, reduccion, adicion, aplazamiento, pac, rezago, presupuestal |
+rubro | Rubro o cuenta | money | rubro, cuenta, cuenta contable, concepto gasto, partida, renglon, concepto, codigo presupuestal, seccion presupuestal, subcuenta |
+ingreso | Ingreso o recaudo | money | ingreso, recaudo, renta, regalia, transferencia, sgp, giro, aporte, cofinanciacion, asignacion |
+gasto | Gasto o pago | money | gasto, pago, egreso, desembolso, costo, inversion, gasto funcionamiento, orden pago, cuenta cobro |
+impuesto | Impuesto o tarifa | money | impuesto, predial, tributo, tasa impositiva, tarifa, peaje, estampilla, contribucion, ica, sobretasa, avaluo, recaudo impuesto |
+credito | Crédito o cartera | money | credito, cartera, prestamo, microcredito, deuda, mora, leasing, tarjeta credito, garantia, colocacion, desembolso credito |
+deposito | Depósito o ahorro | money | deposito, ahorro, cuenta ahorro, cdt, captacion, cuenta corriente, monto deposito |
+estado_financiero | Estado financiero | money | activo total, pasivo, patrimonio, utilidad, ingreso operacional, ganancia, perdida, estado financiero, razon financiera, ebitda, activo corriente, pasivo corriente, activo fijo, resultado ejercicio, capital |
+subsidio | Subsidio o ayuda | money | subsidio, ayuda, auxilio, apoyo, apoyo economico, beca, incentivo, beneficio, estimulo, bono, indemnizacion, credito condonable |
+salario | Salario | money | salario, sueldo, honorario, asignacion basica, remuneracion, prestacion social, prima, escala salarial, nomina |
+moneda | Moneda o tasa de cambio | money | moneda, divisa, trm, tasa cambio, dolar |
+
+# Things and services
+vehiculo | Vehículo | thing | vehiculo, automotor, motocicleta, moto, bus, taxi, camion, placa, buseta, bicicleta, automovil, parque automotor, aeronave, embarcacion, vuelo | placa
+equipo | Equipo o infraestructura | thing | equipo, maquinaria, infraestructura, luminaria, poste, red, dispositivo, camara seguridad, semaforo, señal, senal, subestacion, transformador, antena, computador, computadora, dotacion, mobiliario, hidrante, valvula, medidor, sensor, elemento, bien mueble |
+software | Sistema de información | thing | sistema informacion, software, aplicativo, plataforma, sistema, aplicacion, portal, hardware, licencia software |
+vivienda | Vivienda o edificación | thing | vivienda, edificacion, construccion, casa, apartamento, unidad habitacional, unidad residencial, unidad construccion, habitacion, cuarto, piso, bano, cocina |
+espacio | Espacio público o deportivo | thing | parque, escenario deportivo, espacio publico, cancha, polideportivo, gimnasio, plaza, zona verde, cementerio, plaza mercado, ciclorruta |
+atractivo | Atractivo turístico o cultural | thing | atractivo, atractivo turistico, sitio turistico, bien interes cultural, patrimonio cultural, monumento, manifestacion cultural, obra arte, bien patrimonial, escultura |
+producto | Producto o bien | thing | producto, bien, articulo venta, mercancia, insumo, marca, item, repuesto, material, unspsc, partida arancelaria, subpartida | producto
+medicamento | Medicamento o insumo de salud | thing | medicamento, principio activo, vacuna, biologico, dosis, dispositivo medico, cum, farmaco, laboratorio, kit, reactivo | medicamento
+alimento | Alimento | thing | alimento, racion, refrigerio, almuerzo, desayuno, pae, comida, mercado, complemento alimentario |
+mineral | Mineral o combustible | thing | mineral, carbon, oro, petroleo, combustible, gasolina, diesel, acpm, glp, crudo, hidrocarburo, pozo, material construccion, esmeralda, biodiesel, etanol, plata |
+energia | Energía | thing | energia, energia electrica, electricidad, kwh, generacion energia, potencia, energia activa, demanda energia, consumo energia, panel solar |
+agua | Agua y saneamiento | thing | agua, acueducto, alcantarillado, saneamiento, agua potable, agua residual, caudal, irca, vertimiento agua, tanque, ptar, ptap, lluvia, precipitacion, nivel rio |
+gas | Gas | thing | gas, gas natural, cilindro |
+aseo | Aseo y residuos | thing | aseo, residuo, residuo solido, basura, reciclaje, escombro, relleno sanitario, disposicion final, barrido, material aprovechable, reciclador, bodega reciclaje |
+telecomunicacion | Internet y telecomunicaciones | thing | internet, telefonia, telecomunicacion, wifi, conectividad, banda ancha, red movil, fibra optica, telefonia movil, television, radio, emisora, acceso internet, trafico, hfc, zona wifi |
+servicio | Servicio | thing | servicio, servicio publico, servicio domiciliario, portafolio, cobertura servicio |
+aire | Calidad del aire, clima y ruido | thing | aire, calidad aire, contaminante, pm10, pm2, o3, no2, so2, co, ruido, clima, viento, temperatura ambiente, humedad, radiacion solar, meteorologia, emision, gei, presion atmosferica, inmision |
+cultivo | Cultivo | thing | cultivo, siembra, cosecha, variedad, area sembrada, area cosechada, semilla, pasto, cultivo permanente, cultivo transitorio, coca, areacoca | cultivo
+animal | Animal o ganado | thing | animal, ganado, bovino, porcino, ave, equino, ovino, caprino, bufalo, semoviente, pez, felino, canino, perro, gato, macho, hembra, ternero, vaca, toro, cerdo, gallina, colmena, mascota, acuicola, acuicultura, alevino, inventario ganado |
+especie | Especie o árbol | thing | especie, arbol, flora, fauna, genero especie, familia taxonomica, taxon, planta viva, orden taxonomico, reino, individuo arboreo, arbolado, espécimen, especimen | especie
+suelo | Suelo y uso del territorio | thing | suelo, uso suelo, uso, cobertura tierra, aptitud, clasificacion suelo, estrato suelo, pendiente, erosion, pot, tratamiento urbanistico, destino economico, tierra, geologia, falla, unidad geologica, clase agrologica |
+sangre | Sangre y donación | thing | sangre, donacion, factor rh, organo, trasplante |
+
+# Health events
+enfermedad | Enfermedad o diagnóstico | idea | enfermedad, diagnostico, morbilidad, evento salud, causa, sintoma, patologia, dengue, vih, covid, cancer, malaria, evento interes salud publica, brote, desnutricion, comorbilidad, cie10, cie 10, infeccion, tuberculosis, irag, ira, eda | diagnostico
+procedimiento | Procedimiento o atención en salud | act | procedimiento medico, procedimiento quirurgico, cups, consulta medica, atencion, atencion salud, urgencia, hospitalizacion, cirugia, examen, prueba laboratorio, cita, prueba, tamizaje, cama, uci, servicio salud, cama hospitalaria, triage, egreso hospitalario | procedimiento
+nacimiento | Nacimiento y parto | act | nacimiento, parto, embarazo, gestacion, nacido vivo, control prenatal, natalidad, nacido |
+defuncion | Defunción | act | defuncion, muerte, mortalidad, fallecimiento, deceso, manera muerte |
+vacunacion | Vacunación | act | vacunacion, esquema vacunacion, vacunado, inmunizacion |
+
+# Economy, education and measurement
+actividad_economica | Actividad económica | idea | actividad economica, ciiu, sector economico, codigo ciiu, actividad principal, macrosector, subsector, cadena productiva, sector productivo, actividad comercial, division economica | ciiu
+empleo | Empleo | idea | empleo, puesto trabajo, desempleo, ocupado, desocupado, vacante, oficio, ocupacion, trabajo, cargo, vinculacion laboral |
+comercio_exterior | Comercio exterior | idea | exportacion, importacion, aduana, arancel, comercio exterior, manifiesto, embarque, fob, cif |
+precio | Precio | idea | precio, precio promedio, precio minimo, precio maximo, cotizacion, precio venta |
+indicador | Indicador | idea | indicador, variable, meta, numerador, denominador, linea base, indice, avance, puntaje indicador, medicion, dimension, variable medida, serie estadistica |
+prueba_saber | Resultado de prueba académica | idea | puntaje, prueba saber, percentil, desempeno, saber 11, ingles, lectura critica, razonamiento cuantitativo, competencia ciudadana, comunicacion escrita, sociales ciudadana, ciencia natural, matematica, isce, quintil |
+votacion | Votación | idea | votacion, voto, mesa votacion, puesto votacion, censo electoral, eleccion, circunscripcion, curul |
+investigacion | Investigación | idea | investigacion, grupo investigacion, semillero, patente, innovacion, produccion cientifica, ciencia, tecnologia |

@@ -79,3 +79,16 @@ unimplemented = "deny"
 lto = "thin"
 codegen-units = 4
 strip = "symbols"
+
+# Reading the whole catalogue is heavy work even while developing.
+[profile.dev.package.traza-atlas]
+opt-level = 2
+
+[profile.dev.package.libsqlite3-sys]
+opt-level = 2
+
+[profile.dev.package.zstd-sys]
+opt-level = 2
+
+[profile.dev.package.serde_json]
+opt-level = 2

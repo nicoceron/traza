@@ -1,0 +1,188 @@
+# Ways of writing the same word. canonical: variants
+ano: anio anno anios anos aio agno ao year
+numero: nro no num nmero nume n° nº n # numeros nos numro numer nùmero nuero
+codigo: cod codi codig cdgo cdigo coigo codg cdigos codido codico codigos cods
+nombre: nom nomb nombr nme nmb nambre nombe mombre
+fecha: fec fch fech fechas fcha date
+departamento: dpto depto dep depa departam departamen departament deparamento dept dptos deptos departamentos ndep dto
+municipio: mpio mcpio muni munic mun municip municipi muncipio municpio munici nmun mpios municipios
+direccion: dir direcc direccin direcion address
+telefono: tel telef tele telfono telefonos tels phone
+descripcion: desc descrip descr decripcion descripción descripion descricion
+valor: vlr vr val vlor valores
+cantidad: cant cantid cantidades can ctd
+porcentaje: porc pct porcen porcentajes porciento percent
+identificacion: ident iden identif identificacin identificación idenficacion
+documento: doc docum docto dcto docs
+representante: rep repr repre
+promedio: prom avg
+actividad: activ actividades
+organizacion: org organiz
+institucion: inst instituc instituciones
+apellido: apell apellidos
+primer: primero prim primera
+segundo: 2do segunda
+presupuesto: ppto presup presupuestos ppt
+kilometro: km kms kilometros
+hectarea: ha has hectareas hect
+metro: metros mts mt
+tonelada: ton t tn toneladas tons tm
+kilogramo: kg kgs kilogramos kilos kilo
+poblacion: pob poblac
+femenino: fem femenina
+masculino: masc masculina
+urbano: urb urbana urbanos urbanas
+rural: rur rurales
+notificacion: notf notif
+comercial: com comerc comerciales
+residencia: resi reside residen resid
+colegio: cole col coleg colegios
+estudiante: estu
+familia: fami
+puntaje: punt puntajes
+matricula: matr matri matriculas
+renovacion: renov
+constitucion:
+cancelacion:
+vigencia: vig vigencias
+propietario: propiet propietarios propietaria
+expedicion: exp exped
+gestion:
+administrativo: adtivo admtivo admin administrativa
+tecnico: tecnica
+social:
+economico: econ economica economicos econo
+actual:
+trimestre: trim
+semestre: sem semest
+bogota: bta
+nacimiento: nac nacim nto
+desarrollo:
+coordenada: coord coor coords coordenadas cord
+latitud: lati latitude
+longitud: longi longitude longuitud
+georeferenciacion: georeferencia georeferenciada georreferencia georreferenciacion georreferenciada geolocalizacion geoposicion
+observacion: obs observ observaciones obser
+estado: edo est estados
+vereda: ver veredas
+corregimiento: correg corregimientos
+centro: cen ctro
+poblado: poblados
+servicio: servicios
+establecimiento: estab establec establecimientos establ
+habilitacion: habil hab
+empresa: empr empresas
+razon: raz razn
+tamano: tam tamanio tamaño
+tipo: tip tpo
+grupo: gpo gp grup grupos
+clase: cla clas
+categoria: cat categ cateforia categ categorias
+producto: productos
+unidad: und unid unds unidades
+medida: medidas
+resolucion: resol resoluciones
+sector: sect
+persona: pers personas
+personal:
+habitacion:
+seguridad: segur
+pagina: pag pg
+edad: eda edades
+etnico: etnica etnicos etnicas
+educativo: educativa educ educativos educativas
+academico: academica academicos acad academcia
+juridico: juridica jur juridicos
+publico: publica publicos publicas
+privado: privada privados
+mensual:
+diagnostico: diag dx diagnosticos
+procedimiento: procedim proced
+programa: prog program programas prgm
+profesion: profes
+proceso: procesos proces
+proyecto: proy proyectos
+contrato: contr ctto contratos
+inversion:
+ejecutado: ejec ejecut ejecutada ejecutados ejecutar
+programado: programada programados prg
+acumulado: acum acumulada acumulados
+construccion: constr
+construido: construida
+terreno: terr
+identidad: identid
+atencion: aten atenc
+hospitalizacion: hosp
+pais: paises
+barrio: barr barrios bario
+manzana: mz manz
+vehiculo: veh vehic vehiculos
+transito:
+recaudo: recau recaudado
+compromiso: compr compromisos
+obligacion: obligaciones
+apropiacion: aprop apropiaciones
+disponibilidad: disp
+reporte: reportado
+registro: reg regis registros
+ultimo: ult ultima ulti ultimos
+fuente: fte fuentes
+recurso: recursos
+genero: gen generos
+electronico: elec electronica elect electronicos
+internet: inter
+energia: ener
+total: tot totales totals
+inicial: ini inic
+final:
+hombre: hom hombres homb
+mujer: muj mujeres
+nino: ninos nios niño niños
+nina: ninas niña niñas
+minimo: min minima minimos
+maximo: max maxima maximos
+numerador: numerad
+denominador: denomin
+vivienda: viv viviendas
+principal: ppal princ
+secundario: secundaria secun
+primario: primaria
+nivel: niv
+infraestructura: infra
+localizacion: locali localiz
+ubicacion: ubic ubicac
+investigacion: invest
+convenio: conv
+modalidad: modal
+relacion: relac
+certificado: certif
+responsable: resp respons responsables
+especifico: especifica
+prestador: prest prestadores
+mortalidad: mort
+enfermedad: enf enfermedades
+evento: even eventos
+administradora: administ
+suplente: supl
+objeto: obj
+organismo: orga
+capacidad: capac
+variedad:
+caracteristica: caract
+suscriptor: susc suscriptores
+residencial:
+facturacion: fact facturado
+comprobante: cpte
+sucursal: suc
+enero: ene jan january
+febrero: feb febr
+marzo: mar
+abril: abr
+mayo: may
+junio: jun
+julio: jul
+agosto: ago agt
+septiembre: sep sept setiembre
+octubre: oct
+noviembre: nov
+diciembre: dic

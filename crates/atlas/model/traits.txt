@@ -1,0 +1,138 @@
+# What a column says about its thing.
+# id | label | role | words | how the published text becomes a value
+#
+# Roles: key, name, class, flag, text, time, place, contact, measure, link, trait, shape, tech.
+# Conversions are documented in src/convert.rs.
+
+# Keys
+codigo | Código | key | codigo, id, identificador, consecutivo, clave, llave, referencia, serial, numero identificador, indicativo, numeral, no radicado, secuencia, orden numerico, registro numero | codigo
+nit | NIT | key | nit, numero nit, nit empresa, rut | nit
+documento | Documento de identidad | key | cedula, documento identidad, numero documento, numero identificacion, numero cedula, nuip, identificacion | documento
+tipo_documento | Tipo de documento | class | tipo documento, tipo identificacion, clase documento, clase identificacion, tipo documento identidad, tipo id, clase id, tipo ide | categoria
+digito_verificacion | Dígito de verificación | key | digito verificacion, dv, digito chequeo | codigo
+placa | Placa | key | placa | codigo
+version | Versión | text | version, revision, edicion | texto
+
+# Names and words
+nombre | Nombre | name | nombre, denominacion, titulo, razon social, nombre completo, nombre apellido, apellido, primer nombre, segundo nombre, primer apellido, segundo apellido, nombre comercial | texto
+sigla | Sigla | name | sigla, acronimo, abreviatura | texto
+descripcion | Descripción | text | descripcion, detalle, resumen, contenido, caracteristica, especificacion, resena, definicion, glosa, historia, relato, narracion | texto
+observacion | Observación | text | observacion, nota, comentario, aclaracion, recomendacion, conclusion | texto
+objeto | Objeto o propósito | text | objeto, objetivo, asunto, justificacion, motivo, finalidad, alcance, proposito, tema, causal, razon, fundamento, causa probable, impacto, efecto, mision, vision | texto
+requisito | Requisito o condición | text | requisito, condicion especial, restriccion, criterio, metodo, metodologia, manejo, medida proteccion, accion correctiva, tratamiento, mecanismo, lineamiento | texto
+marca_comercial | Marca y modelo | text | marca comercial, modelo, referencia comercial, fabricante, presentacion comercial, linea vehiculo | texto
+
+# Classes
+tipo | Tipo | class | tipo, clase, tipologia, subtipo, naturaleza, modalidad, caracter, indole, forma, via administracion | categoria
+categoria | Categoría | class | categoria, subcategoria, clasificacion, grupo, subgrupo, segmento, rango, calificacion, nivel, jerarquia, complejidad, gravedad, prioridad, criticidad, tamano, escala, valoracion, probabilidad, cualificacion, talla empresa, rol, medio, canal, color, formato, idioma, origen, orden, sector | categoria
+estado | Estado | class | estado, situacion, condicion, etapa, fase, estatus, disposicion, decision, tenencia, conclusion estado, vigente | categoria
+marca | Sí o no | flag | aplica, tiene, cuenta con, requiere, existe, contiene, posee, presenta, si no, sino, marque x, es, recibe, participa, cumple, realizo, utiliza, seleccione, seleccionado | si_no
+
+# Time
+fecha | Fecha | time | fecha, fecha hora, marca temporal, timestamp, date | fecha
+fecha_inicio | Fecha de inicio | time | fecha inicio, fecha inicial, fecha desde, desde, inicio, fecha apertura, fecha ingreso, fecha vinculacion, vigente desde | fecha
+fecha_fin | Fecha de fin | time | fecha fin, fecha final, fecha terminacion, fecha finalizacion, fecha hasta, hasta, fecha vencimiento, vencimiento, fecha cierre, fecha retiro, vigente hasta, fecha entrega, terminacion, finalizacion | fecha
+anio | Año | time | ano, vigencia, vigencia fiscal, year, ano vigencia | anio
+mes | Mes | time | mes, month | mes
+dia | Día | time | dia, dia semana | dia
+semana | Semana | time | semana, semana epidemiologica | entero
+trimestre | Trimestre | time | trimestre, bimestre, cuatrimestre | periodo
+semestre | Semestre | time | semestre | periodo
+periodo | Periodo | time | periodo, corte, periodo academico, periodo gravable, ciclo, temporada, cohorte, quinquenio, decenio | periodo
+hora | Hora | time | hora, hora inicio, hora fin, hora final | hora
+duracion | Duración o plazo | measure | duracion, plazo, tiempo, termino, antiguedad, demora, oportunidad, retencion, dia calendario, dia habil | entero
+frecuencia | Frecuencia | class | frecuencia, periodicidad | categoria
+
+# Place
+direccion | Dirección | place | direccion, domicilio, nomenclatura, address, direccion comercial | direccion
+latitud | Latitud | place | latitud, lat, coordenada y, coord y, latitude | latitud
+longitud | Longitud | place | longitud, long, lng, coordenada x, coord x, lon, longitude | longitud
+norte | Coordenada norte | place | norte, coordenada norte, y | decimal
+este | Coordenada este | place | este, coordenada este, x | decimal
+altitud | Altitud | measure | altitud, elevacion, cota, msnm, altura sobre nivel mar | decimal
+coordenada | Coordenadas | place | coordenada, georeferenciacion, georreferenciacion, geolocalizacion, latitud longitud, geoposicion, punto geografico, georreferenciada, georeferencia | punto
+geometria | Forma en el mapa | shape | the geom, geom, geometry, shape, geometria, wkt, poligono, multipoligono | geometria
+
+# Contact
+telefono | Teléfono | contact | telefono, celular, fax, movil, telefono fijo, extension telefonica, whatsapp, numero contacto, linea atencion, telefono comercial | telefono
+correo | Correo electrónico | contact | correo, correo electronico, email, e mail, mail, buzon | correo
+web | Página web | link | pagina web, sitio web, web, direccion web, website, red social, facebook, instagram, twitter, youtube | enlace
+enlace | Enlace | link | enlace, url, link, vinculo, hipervinculo, uri, direccion url, codigo qr | enlace
+imagen | Imagen | link | imagen, foto, fotografia, video, audio, logo | enlace
+horario | Horario | text | horario, horario atencion, dia atencion, jornada atencion, hora atencion | texto
+
+# Measures
+cantidad | Cantidad | measure | cantidad, conteo, cuanto, total, subtotal, suma, count, frecuencia absoluta, acumulado, numero total, casos, cupo, aforo | entero
+valor | Valor en dinero | measure | valor, monto, cuantia, costo, precio, saldo, importe, tarifa valor, avaluo, ingreso valor | dinero
+porcentaje | Porcentaje | measure | porcentaje, %, proporcion, participacion, cobertura, distribucion porcentual, porcentual, variacion | porcentaje
+tasa | Tasa o índice | measure | tasa, indice, razon tasa, coeficiente, relacion, ratio, factor, densidad, intensidad | decimal
+promedio | Promedio | measure | promedio, media, mean, average | decimal
+mediana | Mediana | measure | mediana, percentil, cuartil, desviacion, varianza, desviacion estandar, error estandar, limite inferior, limite superior, intervalo confianza, moda | decimal
+minimo | Mínimo | measure | minimo, min, valor minimo | decimal
+maximo | Máximo | measure | maximo, max, valor maximo, pico | decimal
+puntaje | Puntaje | measure | puntaje, puntuacion, nota final, score, peso ponderado, ponderacion, punto obtenido | decimal
+resultado | Resultado | measure | resultado, lectura, medicion, valor observado, dato medido, medida, logro, avance, cumplimiento, ejecucion, ejecutado, programado | decimal
+area | Área | measure | area, superficie, extension, hectarea, area total, area construida, area terreno, metro cuadrado, area bruta, area neta | area
+distancia | Distancia o dimensión | measure | distancia, largo, ancho, altura, longitud via, kilometro, profundidad, diametro, espesor, perimetro, radio, metro lineal, kilometraje, espesor capa, tamano metro | decimal
+peso | Peso | measure | peso, tonelada, kilogramo, masa | decimal
+volumen | Volumen | measure | volumen, galon, litro, metro cubico, caudal, capacidad volumen, millon metro cubico | decimal
+capacidad | Capacidad | measure | capacidad, capacidad instalada, aforo maximo, potencia instalada | decimal
+produccion | Producción | measure | produccion, cantidad producida | decimal
+rendimiento | Rendimiento | measure | rendimiento, productividad, eficiencia | decimal
+consumo | Consumo | measure | consumo, demanda, uso promedio | decimal
+temperatura | Temperatura | measure | temperatura | decimal
+velocidad | Velocidad | measure | velocidad, velocidad viento | decimal
+concentracion | Concentración | measure | concentracion, mg/l, µg/m3, ug/m3, g/m3, ppm, ph, turbiedad, conductividad, oxigeno disuelto, dbo, dqo, nivel presion sonora, decibel | decimal
+unidad | Unidad de medida | class | unidad medida, unidad, um, presentacion, unidad produccion, unidad presentacion | categoria
+
+# Traits of people
+sexo | Sexo o género | trait | sexo, genero, identidad genero, sexo nacer, sexo biologico, transgenero | sexo
+edad | Edad | trait | edad, edad cumplida, edad ano, unidad edad, edad simple | entero
+grupo_edad | Grupo de edad | trait | grupo edad, grupo etario, rango edad, grupo etareo, curso vida, ciclo vital, ciclo vida, edad quinquenal, grupo quinquenal, rango etario, edad rango | categoria
+etnia | Etnia | trait | etnia, pertenencia etnica, grupo etnico, etnico, indigena, afrocolombiano, afrodescendiente, raizal, palenquero, rom, negro, per etn, minoria etnica, raza | delicado
+discapacidad | Discapacidad | trait | discapacidad, tipo discapacidad, condicion discapacidad, limitacion | delicado
+estrato | Estrato | trait | estrato, estrato socioeconomico, sisben, puntaje sisben, nivel sisben, grupo sisben | categoria
+estado_civil | Estado civil | trait | estado civil, estado conyugal | categoria
+nivel_educativo | Nivel educativo | trait | nivel educativo, escolaridad, ultimo ano aprobado, nivel formacion, nivel academico, grado escolaridad, nivel estudio, titulo obtenido, profesion, formacion, ultimo grado aprobado, grado | categoria
+ocupacion | Ocupación o cargo | trait | ocupacion, cargo, profesion oficio, rol laboral, empleo cargo, dedicacion, tipo vinculacion, denominacion cargo, tipo contrato laboral, puesto | categoria
+nacionalidad | Nacionalidad | trait | nacionalidad, pais nacionalidad, ciudadania | categoria
+orientacion_sexual | Orientación sexual | trait | orientacion sexual, lgbti, lgbt, lgtbi, lgbtiq | delicado
+religion | Religión | trait | religion, credo, culto | delicado
+regimen_salud | Régimen de salud | trait | regimen salud, regimen, tipo regimen, regimen seguridad social, seguridad social, tipo seguridad social, regimen afiliacion, tipo afiliado, tipo afiliacion, tip ss | categoria
+tipo_sangre | Tipo de sangre | trait | tipo sangre, grupo sanguineo, factor rh, rh | delicado
+parentesco | Parentesco | trait | parentesco, relacion familiar, jefe hogar, cabeza familia, relacion victima | categoria
+fecha_nacimiento | Fecha de nacimiento | trait | fecha nacimiento, fecha nac, ano nacimiento, mes nacimiento, hora nacimiento | fecha_nacimiento
+poblacion_especial | Grupo de especial atención | trait | poblacion especial, grupo especial, tipo poblacion, poblacion vulnerable, grupo vulnerable, vulnerabilidad, condicion vulnerabilidad, enfoque diferencial, desplazado condicion, victima conflicto, habitante calle, migrante, reinsertado, tipo poblacion vulnerable, sector social, caracterizacion | delicado
+condicion_salud | Condición de salud | trait | condicion salud, diagnostico principal, diagnostico, antecedente, enfermedad cronica, alergia, imc, talla nino, peso nacer, clasificacion nutricional, sintoma, estado nutricional | delicado
+
+# Left by map software and forms; they mean nothing outside their file
+tecnico | Dato técnico | tech | objectid, object id, fid, oid, gid, globalid, shape area, shape length, shape leng, shape len, gridcode, grid code, ruleid, rule id, override, creator, created user, created date, last edited user, last edited date, created at, updated at, creationdate, editdate, editor, geoda, symbolid, elevation z, st area shape, st length shape, st perimeter shape, st areashape, st lengthshape, st perimetershape, perimeter, join count, target fid, layer, path, orig fid, area geom, unnamed column, columna, column, nueva columna, sin nombre, campo, blanco, shape star, shape stle, computed region | omitir
+
+# Named only by phrases
+idioma | Idioma | class | | categoria
+formato | Formato | class | | categoria
+medio_conservacion | Medio de conservación | class | | categoria
+lugar_consulta | Dónde se consulta | text | | texto
+publicada | Está publicada | class | | categoria
+disponible | Está disponible | class | | categoria
+reservada | Es reservada | flag | | si_no
+clasificada | Es clasificada | flag | | si_no
+excepcion | Excepción total o parcial | class | | categoria
+fundamento | Fundamento | text | | texto
+plazo_reserva | Plazo de la reserva | text | | texto
+clasificacion | Clasificación | class | | categoria
+confidencialidad | Confidencialidad | class | | categoria
+integridad | Integridad | class | | categoria
+disponibilidad | Disponibilidad | class | | categoria
+criticidad | Criticidad | class | | categoria
+datos_personales | Contiene datos personales | flag | | si_no
+retencion | Años de retención | measure | | entero
+disposicion | Disposición final | class | | categoria
+ubicacion | Ubicación del archivo | text | | texto
+procedimiento | Procedimiento | text | | texto
+proceso | Proceso de la entidad | text | | texto
+fuente | Fuente de los recursos | class | | categoria
+contacto | Datos de contacto | contact | | texto
+medio | Medio | class | | categoria
+causa | Causa | text | | texto
+dato | Dato publicado | text | | texto
