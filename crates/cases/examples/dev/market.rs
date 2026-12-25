@@ -1,6 +1,12 @@
 //! Made-up companies, list answers and purchases, served by the same operations as the real ones.
 
-use std::{collections::HashMap, sync::Mutex};
+use std::{
+    collections::HashMap,
+    sync::{
+        Mutex,
+        atomic::{AtomicU32, Ordering},
+    },
+};
 
 use chrono::{Datelike, NaiveDate, TimeDelta};
 use http::Method;
@@ -27,6 +33,7 @@ use traza_web::{
 
 const DIRECTORY: &str = "www.datos.gov.co:c82u-588k";
 const REVISION: &str = "muestra-1";
+const PUBLISHED: &str = "2026-12-01T13:00:00Z";
 
 pub struct Company {
     pub name: &'static str,
@@ -44,13 +51,19 @@ const fn known(
     Company { name, nit, city, activity }
 }
 
-pub const COMPANIES: [Company; 5] = [
+pub const COMPANIES: [Company; 6] = [
     known("Papeles del Llano SAS", "999000101", "Bogotá D.C.", "4761"),
     known("Oficina Clara Ltda", "999000102", "Medellín", "4669"),
     known("Suministros Andinos de Muestra SAS", "999000103", "Cali", "4690"),
     known("Construcciones Río Claro SAS", "999000104", "Bucaramanga", "4290"),
     known("Café Monte Verde SAS", "999000105", "Manizales", "1061"),
+    // The first company again, under the name it had before.
+    known("Papelería Llanos y Cía Ltda", "999000101", "Villavicencio", "4761"),
 ];
+
+/// This company moves every time someone reads its record, to try what a change reopens.
+const RESTLESS: &str = "999000104";
+static READINGS: AtomicU32 = AtomicU32::new(1);
 
 impl Company {
     pub fn id(&self) -> String {
@@ -58,6 +71,7 @@ impl Company {
     }
 
     fn candidate(&self) -> Value {
+        let named = COMPANIES.iter().filter(|other| other.nit == self.nit).count();
         json!({
             "candidate_id": self.id(),
             "name": self.name,
@@ -66,7 +80,7 @@ impl Company {
             "check_digit_status": "source_declared_checksum_valid",
             "source_ids": [DIRECTORY],
             "evidence_page_sha256": [digest(&REVISION)],
-            "literal_name_conflict": false,
+            "literal_name_conflict": named > 1,
             "identity_status": "source_observation_not_canonical",
         })
     }
@@ -74,11 +88,18 @@ impl Company {
     /// What a case keeps about this company.
     pub fn evidence(&self) -> Result<Evidence> {
         let mut payload = self.candidate();
-        payload["revision_id"] = REVISION.into();
+        let mut revision = REVISION.to_owned();
+        if self.nit == RESTLESS {
+            let reading = READINGS.fetch_add(1, Ordering::Relaxed);
+            revision = format!("muestra-{reading}");
+            payload["address"] = format!("Calle {reading} # 10-20").into();
+        }
+        payload["revision_id"] = revision.as_str().into();
         payload["tax_id"] = self.nit.into();
         payload["city"] = self.city.into();
         payload["activity"] = self.activity.into();
-        Evidence::new(EvidenceKind::Directory, &self.id(), REVISION, &payload, true, At::now())
+        let published = At::parse(PUBLISHED).ok_or_else(|| Error::internal("sample date"))?;
+        Evidence::new(EvidenceKind::Directory, &self.id(), &revision, &payload, true, published)
     }
 
     pub fn matching(words: &str) -> impl Iterator<Item = &'static Self> {

@@ -10,6 +10,7 @@ mod deal;
 mod decision;
 mod evidence;
 mod history;
+mod identity;
 mod lifecycle;
 mod list;
 mod offboard;
@@ -53,6 +54,7 @@ pub(crate) fn routes() -> Routes {
         .merge(policies::routes())
         .merge(lifecycle::routes())
         .merge(offboard::routes())
+        .merge(identity::routes())
 }
 
 /// A case with everything its pages need around their own content.

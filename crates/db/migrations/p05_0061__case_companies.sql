@@ -9,7 +9,9 @@ CREATE TABLE work_company (
     part TEXT NOT NULL CHECK (part IN ('company','buyer')),
     source_identity TEXT NOT NULL,
     name TEXT NOT NULL,
+    -- Without check digit. Null when the source hides part of it, and then `ending` is known.
     nit TEXT,
+    ending TEXT,
     PRIMARY KEY (tenant_id, case_id, evidence_id, source_identity)
 ) WITHOUT ROWID;
 

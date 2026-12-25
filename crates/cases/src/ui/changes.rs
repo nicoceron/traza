@@ -66,8 +66,8 @@ fn changes(names: &Names, before: Option<&Revision>, after: &Revision) -> Vec<St
     if old.tags != new.tags {
         list.push("Cambiaron las etiquetas".into());
     }
-    let lists = evidence(before, after, &mut list);
-    if !policy && !lists {
+    let sources = evidence(before, after, &mut list);
+    if !policy && !sources {
         checks(old, new, &mut list);
     }
     business(before, after, &mut list);
@@ -77,14 +77,15 @@ fn changes(names: &Names, before: Option<&Revision>, after: &Revision) -> Vec<St
         format!("{what} pasó de {} a {}", names.of(&change.before), names.of(&change.after))
     }));
     decision(old, new, &mut list);
-    if let (true, Some(code)) = (list.is_empty(), &after.reopened_reason) {
-        list.push(words::reopened(code).into());
+    if list.is_empty() {
+        let reason = after.reopened_reason.as_deref().map(words::reopened);
+        list.push(reason.unwrap_or("Se guardó sin cambios").into());
     }
     list
 }
 
-/// Adds what was kept or read again. Says whether the official lists were among it, because
-/// they bring their own checks.
+/// Adds what was kept or read again. Says whether a source changed the checks by itself, as the
+/// official lists do, or a new directory record that sends them all back to pending.
 fn evidence(before: &Revision, after: &Revision, list: &mut Vec<String>) -> bool {
     let changed: Vec<_> = after
         .evidence
@@ -96,10 +97,18 @@ fn evidence(before: &Revision, after: &Revision, list: &mut Vec<String>) -> bool
     if lists {
         list.push("Se consultaron las listas oficiales".into());
     }
+    let mut moved = false;
     for item in changed.iter().filter(|item| item.kind != EvidenceKind::Screening) {
-        list.push(format!("Se guardó evidencia de {}", excerpt(&item.title(), 90)));
+        let name = excerpt(&item.title(), 90);
+        let known = before.evidence(&item.evidence_id).is_some();
+        if known && item.kind == EvidenceKind::Directory {
+            moved = true;
+            list.push(format!("Cambió en el directorio el registro de {name}"));
+        } else {
+            list.push(format!("Se guardó evidencia de {name}"));
+        }
     }
-    lists
+    lists || moved
 }
 
 fn checks(old: &Content, new: &Content, list: &mut Vec<String>) {

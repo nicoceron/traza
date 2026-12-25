@@ -4,10 +4,16 @@
 //! existed are read in the background. Nothing is decided with them.
 
 use traza_db::Tx;
-use traza_kit::{Result, choice, nit};
+use traza_kit::{
+    Result, choice, nit,
+    text::{fold, words},
+};
 
 use crate::{
     buyer::OpportunityEvidence,
+    directory,
+    folder::VISIBLE,
+    resemblance::{ALIKE, core, likeness},
     work::{Evidence, EvidenceKind, Revision},
 };
 
@@ -24,15 +30,7 @@ struct Named {
     identity: String,
     name: String,
     nit: Option<String>,
-}
-
-/// Names of payload fields that hold a complete NIT, in the order they are trusted.
-const NIT_FIELDS: [&str; 4] = ["tax_id", "nit", "nit_base", "identifier"];
-
-/// The complete NIT a directory record brings. Masked numbers are not one.
-pub fn tax_id(item: &Evidence) -> Option<String> {
-    let fields = NIT_FIELDS.iter().filter_map(|field| item.text(field));
-    fields.filter_map(nit::parse).map(|nit| nit.base).next()
+    ending: Option<String>,
 }
 
 fn buyers(evidence: &str, saved: &OpportunityEvidence) -> Vec<Named> {
@@ -42,6 +40,7 @@ fn buyers(evidence: &str, saved: &OpportunityEvidence) -> Vec<Named> {
         identity: row.observation_id.clone(),
         name: row.buyer_name.clone(),
         nit: row.buyer_identifier.as_deref().and_then(nit::parse).map(|nit| nit.base),
+        ending: None,
     });
     rows.collect()
 }
@@ -53,7 +52,8 @@ fn in_evidence(item: &Evidence) -> Vec<Named> {
             part: Part::Company,
             identity: item.source_identity.to_string(),
             name: item.title(),
-            nit: tax_id(item),
+            nit: directory::tax_id(item),
+            ending: directory::ending(item),
         }],
         EvidenceKind::Procurement => OpportunityEvidence::read(item)
             .map_or_else(|_| Vec::new(), |saved| buyers(&item.evidence_id, &saved)),
@@ -65,8 +65,8 @@ fn replace(tx: &Tx, tenant: &str, case: &str, revision: i64, named: Vec<Named>) 
     tx.run("DELETE FROM work_company WHERE tenant_id = ? AND case_id = ?", (tenant, case))?;
     for one in named {
         tx.run(
-            "INSERT OR IGNORE INTO work_company VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (tenant, case, one.evidence, one.part, one.identity, one.name, one.nit),
+            "INSERT OR IGNORE INTO work_company VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (tenant, case, one.evidence, one.part, one.identity, one.name, one.nit, one.ending),
         )?;
     }
     tx.run(
@@ -132,4 +132,54 @@ pub(crate) fn backfill(tx: &Tx, limit: i64) -> Result<bool> {
         replace(tx, &tenant, &case, revision, named)?;
     }
     Ok(more)
+}
+
+/// A company record kept in some case.
+pub struct Mention {
+    pub case: String,
+    pub title: String,
+    pub evidence: String,
+    pub name: String,
+    pub nit: Option<String>,
+    pub ending: Option<String>,
+}
+
+/// Records looked at when searching for the same company.
+const POOL: i64 = 5000;
+
+/// Records of other companies that may be the one in `item`: the same NIT first and then the
+/// names that look alike. With a query, the records that carry that NIT or those words.
+pub(crate) fn others(tx: &Tx, item: &Evidence, query: &str) -> Result<Vec<Mention>> {
+    tx.require("case:read")?;
+    let sql = format!(
+        "SELECT n.case_id, c.title, n.evidence_id, n.name, n.nit, n.ending, max(c.updated_at)
+         FROM work_company n JOIN cases_case c ON c.case_id = n.case_id
+         WHERE n.tenant_id = ?1 AND {VISIBLE} AND n.part = 'company' AND n.source_identity <> ?2
+         GROUP BY n.source_identity ORDER BY 7 DESC LIMIT ?3"
+    );
+    let pool = tx.all(&sql, (tx.tenant()?, item.source_identity.as_str(), POOL), |row| {
+        Ok(Mention {
+            case: row.get(0)?,
+            title: row.get(1)?,
+            evidence: row.get(2)?,
+            name: row.get(3)?,
+            nit: row.get(4)?,
+            ending: row.get(5)?,
+        })
+    })?;
+    let (number, terms) = (nit::parse(query).map(|nit| nit.base), words(query));
+    let (own, name) = (directory::tax_id(item), core(&item.title()));
+    let score = |one: &Mention| {
+        if query.trim().is_empty() {
+            let same = own.is_some() && own == one.nit;
+            return if same { 2.0 } else { likeness(&name, &core(&one.name)) };
+        }
+        let written = fold(&one.name);
+        let named = !terms.is_empty() && terms.iter().all(|term| written.contains(term.as_str()));
+        if named || number.is_some() && number == one.nit { 1.0 } else { 0.0 }
+    };
+    let mut found: Vec<(f64, Mention)> = pool.into_iter().map(|one| (score(&one), one)).collect();
+    found.retain(|(score, _)| *score >= ALIKE);
+    found.sort_by(|a, b| b.0.total_cmp(&a.0));
+    Ok(found.into_iter().take(20).map(|(_, one)| one).collect())
 }
