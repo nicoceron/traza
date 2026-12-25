@@ -2,13 +2,13 @@
 
 use chrono::NaiveDate;
 use serde::Deserialize;
-use traza_kit::{Error, Identifier, List, Note, Str, Text, time, unchecked};
+use traza_kit::{Error, Identifier, List, Note, Str, Text, text::excerpt, time, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes, html, options,
     ui::{self, Mark},
 };
 
-use super::{Sheet, back, words};
+use super::{back, desk::Desk, words};
 use crate::{
     Cases,
     work::{Task, TaskStatus},
@@ -22,62 +22,64 @@ pub(super) fn routes() -> Routes {
 }
 
 async fn tasks(caller: Caller, Path(case): Path<String>) -> Out<Page> {
-    let sheet = Sheet::load(&caller, &case)?;
-    let list = &sheet.work.content.tasks;
-    let mut open: Vec<_> = sheet.work.content.open_tasks().collect();
+    let desk = Desk::load(&caller, &case)?;
+    let list = &desk.work.content.tasks;
+    let mut open: Vec<_> = desk.work.content.open_tasks().collect();
     open.sort_by_key(|task| task.due_date.unwrap_or(NaiveDate::MAX));
     let closed: Vec<_> = list.iter().filter(|task| task.status != TaskStatus::Open).collect();
     let edits = caller.can("case:write");
-    Ok(sheet.page(html! {
+    Ok(desk.page(html! {
         div.split {
             section {
                 h2 { "Pendientes" }
                 @if open.is_empty() {
                     p.muted { "No hay tareas abiertas en este caso." }
                 } @else {
-                    div.stack { @for task in &open { (pending(&sheet, task, edits)) } }
+                    div.stack { @for task in &open { (pending(&desk, task, &caller)) } }
                 }
                 @if !closed.is_empty() {
                     (ui::more(&traza_kit::fmt::count(closed.len() as i64, "tarea cerrada", "tareas cerradas"), html! {
-                        ul.items { @for task in closed { li { div {
-                            h3 { (task.title) }
+                        ul.items { @for task in closed { li id=(task.task_id) { div {
+                            h3 { (words::task(&task.title)) }
                             p { (task.receipt) }
                             div.meta {
                                 (ui::mark(if task.status == TaskStatus::Done { Mark::Full } else { Mark::Stop }, task.status.label()))
-                                span { (sheet.names.of(&task.owner)) }
+                                span { (desk.names.of(&task.owner)) }
                             }
                         } } } }
                     }))
                 }
             }
             @if edits {
-                aside {
+                aside { section {
                     h2 { "Agregar una tarea" }
-                    (sheet.form("tareas", html! {
+                    (desk.long_form("tareas", "Una tarea nueva", html! {
                         (ui::text("title", "Qué hay que hacer").max(1000).placeholder("Pedir el certificado vigente"))
-                        (sheet.person("owner", "Responsable").value(&caller.viewer.principal))
+                        (desk.person("owner", "Responsable").value(&caller.viewer.principal))
                         (ui::date("due", "Fecha límite").optional())
                         (ui::submit("Agregar tarea"))
                     }))
-                }
+                } }
             }
         }
     }))
 }
 
-fn pending(sheet: &Sheet, task: &Task, edits: bool) -> Html {
-    let escalated = task.escalation.is_some();
+fn pending(desk: &Desk, task: &Task, caller: &Caller) -> Html {
+    let mine = *task.owner == *caller.viewer.principal;
     html! {
-        article {
-            h3 { (task.title) }
+        article id=(task.task_id) {
+            h3 { (words::task(&task.title)) }
             div.row {
                 @if let Some(day) = task.due_date { (words::deadline(day)) }
                 @else { (ui::mark(Mark::Open, "Sin fecha límite")) }
-                span.muted { (sheet.names.of(&task.owner)) }
-                @if escalated { (ui::link_btn(&sheet.href("verificaciones"), "Resolver la revisión")) }
+                span.muted { (desk.names.of(&task.owner)) }
+                @if let Some(asked) = &task.escalation {
+                    (ui::link_btn(&desk.href(&words::check_place(&asked.basis.check_id)), if mine { "Resolver la revisión" } else { "Ver la revisión" }))
+                }
             }
-            @if edits && !escalated {
-                (ui::more("Cerrar esta tarea", sheet.form(&format!("tareas/{}", task.task_id), html! {
+            @if caller.can("case:write") && task.escalation.is_none() {
+                (ui::more("Cerrar esta tarea", desk.long_form(&format!("tareas/{}", task.task_id), &format!("El cierre de {}", excerpt(&task.title, 200)), html! {
                     (ui::radios("status", "Cómo terminó", &options!(TaskStatus)[1..], TaskStatus::Done.as_str()))
                     (ui::textarea("receipt", "Qué lo demuestra").max(4000)
                         .hint("Un número de radicado, un enlace o lo que respondieron."))
@@ -115,6 +117,7 @@ async fn add(
         return Err(Error::validation(Some("due".into()), "TASK_DATE_PAST").into());
     }
     let id = crate::short_id("task-", &serde_json::json!([case, key.as_str()]))?;
+    let place = format!("tareas#{id}");
     caller.write(|tx| {
         tx.member(&form.owner)?;
         caller.get::<Cases>().edit(tx, &case, form.revision, &key, |_, content| {
@@ -124,7 +127,7 @@ async fn add(
             content.tasks.try_push(task).map_err(crate::full("tareas"))
         })
     })?;
-    Ok(back(&case, "tareas", "Tarea agregada"))
+    Ok(back(&case, &place, "Tarea agregada"))
 }
 
 async fn close(
@@ -143,5 +146,5 @@ async fn close(
             Ok(())
         })
     })?;
-    Ok(back(&case, "tareas", "Tarea cerrada"))
+    Ok(back(&case, &format!("tareas#{id}"), "Tarea cerrada"))
 }

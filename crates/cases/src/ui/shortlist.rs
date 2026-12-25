@@ -9,7 +9,7 @@ use traza_web::{
     ui::{self, Choice, Column, Tone, cell, num},
 };
 
-use super::{Sheet, back, words};
+use super::{Sheet, back, desk::Desk, words};
 use crate::{
     Cases,
     work::{
@@ -31,17 +31,17 @@ fn unlisted() -> Error {
 }
 
 async fn shortlist(caller: Caller, Path(case): Path<String>) -> Out<Page> {
-    let sheet = Sheet::load(&caller, &case)?;
-    let list = sheet.work.content.shortlist.as_ref().ok_or_else(unlisted)?;
+    let desk = Desk::load(&caller, &case)?;
+    let list = desk.work.content.shortlist.as_ref().ok_or_else(unlisted)?;
     let edits = caller.can("case:write");
-    let compared = compare_quotes(list, sheet.work.content.scope.as_of);
-    Ok(sheet.page(html! {
+    let compared = compare_quotes(list, desk.work.content.scope.as_of);
+    Ok(desk.page(html! {
         div.split {
             div.stack {
-                (quotes(&sheet, list, &compared))
-                @for candidate in &list.candidates { (supplier(&sheet, candidate, edits)) }
+                (quotes(&desk, list, &compared))
+                @for candidate in &list.candidates { (supplier(&desk, candidate, edits)) }
             }
-            aside.stack { (selection(&sheet, list, edits)) }
+            aside.stack { (selection(&desk, list, edits)) }
         }
     }))
 }
@@ -50,8 +50,52 @@ fn name(sheet: &Sheet, id: &str) -> String {
     sheet.work.evidence(id).map_or_else(|| id.to_owned(), |item| item.title())
 }
 
+/// The supplier that was chosen, if anyone was.
+pub(super) fn chosen(sheet: &Sheet) -> Option<String> {
+    let list = sheet.work.content.shortlist.as_ref()?;
+    list.selected_id.as_deref().map(|id| name(sheet, id))
+}
+
 fn amount(value: Decimal, currency: &str) -> String {
     if currency == "COP" { fmt::cop(value) } else { format!("{currency} {}", fmt::dec(value, 2)) }
+}
+
+/// What keeps the quotes from being compared and where each thing is solved.
+fn gaps(sheet: &Sheet, list: &Shortlist, compared: &QuoteComparison) -> Vec<(String, String)> {
+    let as_of = sheet.work.content.scope.as_of;
+    let mut found = Vec::new();
+    for item in &list.candidates {
+        let lacks = match &item.quote {
+            None => "Falta la cotización de",
+            Some(quote) if (quote.quoted_on..=quote.valid_until).contains(&as_of) => continue,
+            Some(_) => "En la fecha del análisis no está vigente la cotización de",
+        };
+        let place = sheet.href(&format!("shortlist#{}", item.evidence_id));
+        found.push((format!("{lacks} {}", name(sheet, &item.evidence_id)), place));
+    }
+    // How quotes match only matters from the second one on.
+    let several = list.candidates.iter().filter(|item| item.quote.is_some()).count() > 1;
+    for code in &compared.reasons {
+        if *code == "AT_LEAST_TWO_QUOTES_REQUIRED" || *code == "QUOTE_BASES_INCOMPATIBLE" && several
+        {
+            found.push((words::quotes(code).into(), sheet.href("shortlist#cotizaciones")));
+        }
+    }
+    found
+}
+
+/// What a comparison needs next, until someone chooses a supplier.
+pub(super) fn next(sheet: &Sheet) -> Vec<(String, String)> {
+    let content = &sheet.work.content;
+    let Some(list) = content.shortlist.as_ref() else { return Vec::new() };
+    if list.selected_id.is_some() || list.status == ShortlistStatus::Closed {
+        return Vec::new();
+    }
+    let compared = compare_quotes(list, content.scope.as_of);
+    if compared.comparable {
+        return vec![("Elige un proveedor".into(), sheet.href("shortlist#seleccion"))];
+    }
+    gaps(sheet, list, &compared)
 }
 
 fn quotes(sheet: &Sheet, list: &Shortlist, compared: &QuoteComparison) -> Html {
@@ -66,16 +110,16 @@ fn quotes(sheet: &Sheet, list: &Shortlist, compared: &QuoteComparison) -> Html {
     let rank = |id: &str| compared.ranking.iter().position(|row| *row.evidence_id == *id);
     candidates.sort_by_key(|item| rank(&item.evidence_id).unwrap_or(usize::MAX));
     html! {
-        section {
+        section id="cotizaciones" {
             h2 { "Cotizaciones" }
             @if compared.comparable {
                 p { "Todas usan la misma moneda, cantidad y condiciones. La primera es la de menor total." }
             } @else {
                 (ui::note(Tone::Info, "Todavía no se pueden comparar", html! {
-                    ul { @for code in &compared.reasons { li { (words::quotes(code)) } } }
+                    ul { @for (text, place) in gaps(sheet, list, compared) { li { a href=(place) { (text) } } } }
                 }))
             }
-            (ui::table(columns).rows(candidates.into_iter().map(|item| {
+            (ui::table(columns).label("Cotizaciones").rows(candidates.into_iter().map(|item| {
                 let quote = item.quote.as_ref();
                 vec![
                     cell(html! { a href={ "#" (item.evidence_id) } { (name(sheet, &item.evidence_id)) } }),
@@ -89,15 +133,16 @@ fn quotes(sheet: &Sheet, list: &Shortlist, compared: &QuoteComparison) -> Html {
     }
 }
 
-fn supplier(sheet: &Sheet, item: &Candidate, edits: bool) -> Html {
+fn supplier(desk: &Desk, item: &Candidate, edits: bool) -> Html {
     let text = |value: &str| {
         let value = value.to_owned();
         html! { @if value.is_empty() { span.muted { "Sin dato" } } @else { (value) } }
     };
     let path = format!("shortlist/{}", item.evidence_id);
+    let title = name(desk, &item.evidence_id);
     html! {
         section id=(item.evidence_id) {
-            h2 { (name(sheet, &item.evidence_id)) }
+            h2 { (title) }
             (words::identity(item.identity))
             (ui::facts_lines([
                 ("Cómo se confirmó", text(&item.identity_receipt)),
@@ -112,7 +157,7 @@ fn supplier(sheet: &Sheet, item: &Candidate, edits: bool) -> Html {
                 ("Qué falta saber", text(&item.unknowns)),
             ]))
             @if edits {
-                (ui::more("Editar lo que se sabe", sheet.form(&path, html! {
+                (ui::more("Editar lo que se sabe", desk.long_form(&path, &format!("Lo que se sabe de {title}"), html! {
                     (ui::select("identity", "Identidad", options!(Identity)).value(item.identity))
                     (ui::textarea("identity_receipt", "Cómo la confirmaste").value(&item.identity_receipt).max(4000).optional())
                     (ui::textarea("capability", "Qué puede hacer").value(&item.capability).max(4000).optional())
@@ -126,7 +171,7 @@ fn supplier(sheet: &Sheet, item: &Candidate, edits: bool) -> Html {
                     (ui::textarea("unknowns", "Qué falta saber").value(&item.unknowns).max(4000).optional())
                     (ui::submit("Guardar"))
                 })))
-                (ui::more(if item.quote.is_some() { "Cambiar la cotización" } else { "Registrar la cotización" }, sheet.form(&format!("{path}/cotizacion"), quote_fields(item.quote.as_ref()))))
+                (ui::more(if item.quote.is_some() { "Cambiar la cotización" } else { "Registrar la cotización" }, desk.long_form(&format!("{path}/cotizacion"), &format!("La cotización de {title}"), quote_fields(item.quote.as_ref()))))
             }
         }
     }
@@ -150,24 +195,26 @@ fn quote_fields(quote: Option<&Quote>) -> Html {
     }
 }
 
-fn selection(sheet: &Sheet, list: &Shortlist, edits: bool) -> Html {
+fn selection(desk: &Desk, list: &Shortlist, edits: bool) -> Html {
     let choices: Vec<_> = list
         .candidates
         .iter()
-        .map(|item| Choice::new(&*item.evidence_id, name(sheet, &item.evidence_id)))
+        .map(|item| Choice::new(&*item.evidence_id, name(desk, &item.evidence_id)))
         .collect();
     html! {
-        section {
+        section id="seleccion" {
             h2 { "Selección" }
             (words::shortlist(list.status))
-            @if let Some(id) = &list.selected_id { p { strong { (name(sheet, id)) } } }
+            @if let Some(id) = &list.selected_id { p { strong { (name(desk, id)) } } }
             @if !list.rationale.is_empty() { p { (list.rationale) } }
         }
         @if edits {
-            (ui::more("Cambiar la selección", sheet.form("shortlist", html! {
-                (ui::select("status", "La comparación está", options!(ShortlistStatus)).value(list.status))
+            (ui::more("Cambiar la selección", desk.long_form("shortlist", "La selección del proveedor", html! {
                 (ui::select("selected", "Proveedor elegido", choices).placeholder("Ninguno").maybe(list.selected_id.as_ref()).optional())
-                (ui::textarea("rationale", "Por qué").value(&list.rationale).max(4000).optional())
+                (ui::textarea("rationale", "Por qué").value(&list.rationale).max(4000).optional()
+                    .hint("Obligatorio para elegir a alguien o cerrar la comparación."))
+                (ui::select("status", "La comparación está", options!(ShortlistStatus)).value(list.status)
+                    .hint("Cambia sola cuando eliges un proveedor."))
                 (ui::submit("Guardar"))
             })))
         }
@@ -227,6 +274,22 @@ struct Chosen {
 }
 unchecked!(Describe, NewQuote, Chosen);
 
+impl Chosen {
+    /// Choosing a supplier moves the comparison, and so does letting go of the one it had,
+    /// unless the person also said how it is left.
+    fn leaves(&self, list: &Shortlist, as_of: NaiveDate) -> ShortlistStatus {
+        if self.status != list.status || self.selected == list.selected_id {
+            return self.status;
+        }
+        match self.selected {
+            Some(_) => ShortlistStatus::Selected,
+            None if self.status != ShortlistStatus::Selected => self.status,
+            None if compare_quotes(list, as_of).comparable => ShortlistStatus::Comparable,
+            None => ShortlistStatus::Draft,
+        }
+    }
+}
+
 fn find<'a>(content: &'a mut Content, id: &str) -> traza_kit::Result<&'a mut Candidate> {
     let list = content.shortlist.as_mut().ok_or_else(unlisted)?;
     let mut candidates = list.candidates.as_mut_slice().iter_mut();
@@ -285,7 +348,7 @@ async fn quote(
             Ok(())
         })
     })?;
-    Ok(back(&case, "shortlist", "Cotización guardada"))
+    Ok(back(&case, "shortlist#cotizaciones", "Cotización guardada"))
 }
 
 async fn choose(
@@ -295,12 +358,13 @@ async fn choose(
 ) -> Out<Response> {
     caller.write(|tx| {
         caller.get::<Cases>().edit(tx, &case, form.revision, &key, |_, content| {
+            let as_of = content.scope.as_of;
             let list = content.shortlist.as_mut().ok_or_else(unlisted)?;
-            list.status = form.status;
+            list.status = form.leaves(list, as_of);
             list.selected_id = form.selected;
             list.rationale = form.rationale;
             traza_kit::Check::check(&*list).map_err(Into::into)
         })
     })?;
-    Ok(back(&case, "shortlist", "Selección guardada"))
+    Ok(back(&case, "shortlist#seleccion", "Selección guardada"))
 }

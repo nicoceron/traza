@@ -360,6 +360,22 @@ impl Cases {
         }
     }
 
+    /// The name of one side, also when the relationship no longer stands.
+    pub(crate) fn named_side(&self, tx: &Tx, work: &Revision, side: &Endpoint) -> Result<String> {
+        let name = match side {
+            Endpoint::Directory { evidence_id, .. } => {
+                work.evidence(evidence_id).and_then(|item| item.text("name")).map(str::to_owned)
+            }
+            Endpoint::Document { citation, .. } => {
+                match self.resolve(tx, work, citation, &BTreeSet::new()) {
+                    Ok(found) => Some(found.value),
+                    Err(error) => Standing::of(error).map(|_| None)?,
+                }
+            }
+        };
+        Ok(name.unwrap_or_else(|| "un dato que ya no está disponible".into()))
+    }
+
     fn support<'a>(
         &self,
         tx: &Tx,

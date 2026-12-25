@@ -1,14 +1,18 @@
 //! Opens a new case.
 
 use serde::Deserialize;
-use traza_kit::{Error, Identifier, List, Str, Text, time, unchecked};
+use traza_db::Tx;
+use traza_kit::{Error, Identifier, List, Result, Str, Text, time, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, options,
-    ui::{self, Section},
+    ui::{self, Item, Section},
 };
 
+use super::words;
 use crate::{
-    Cases, api, opportunity,
+    Cases, api,
+    drafts::forms::{Place, Selection, Unfinished},
+    opportunity,
     work::{Content, CreateWork, Evidence, Kind, Offering, Scope, is_candidate},
 };
 
@@ -32,6 +36,20 @@ struct Wanted {
 }
 unchecked!(Wanted);
 
+/// What a case can be about, and where each one begins.
+fn kinds() -> Html {
+    ui::items([
+        Item::new("/customers", "Vender a una entidad pública")
+            .body("Busca compras parecidas a lo que ofreces y guarda las que te interesan."),
+        Item::new("/suppliers?para=comparar", "Comparar proveedores")
+            .body("Elige entre dos y diez empresas y compara su evidencia y sus cotizaciones."),
+        Item::new("/suppliers?para=verificar", "Verificar una contraparte")
+            .body("Revisa una empresa contra listas oficiales y contra tu propia política."),
+        Item::new("/cases/nuevo?tipo=market", "Entender un mercado")
+            .body("Reúne lo que dicen las estadísticas públicas sobre un producto o una región."),
+    ])
+}
+
 async fn choose(caller: Caller, Query(wanted): Query<Wanted>) -> Out<Page> {
     caller.require("case:create")?;
     let page = |title: &str| Page::new(title, Section::Cases).crumb("/cases", "Casos");
@@ -41,26 +59,21 @@ async fn choose(caller: Caller, Query(wanted): Query<Wanted>) -> Out<Page> {
         _ => {
             return Ok(page("Abrir un caso")
                 .lead("Empieza por lo que necesitas decidir.")
-                .body(ui::items([
-                ui::Item::new("/customers", "Vender a una entidad pública").body(
-                    "Busca compras parecidas a lo que ofreces y guarda las que te interesan.",
-                ),
-                ui::Item::new("/suppliers?para=comparar", "Comparar proveedores").body(
-                    "Elige entre dos y diez empresas y compara su evidencia y sus cotizaciones.",
-                ),
-                ui::Item::new("/suppliers?para=verificar", "Verificar una contraparte").body(
-                    "Revisa una empresa contra listas oficiales y contra tu propia política.",
-                ),
-                ui::Item::new("/cases/nuevo?tipo=market", "Entender un mercado").body(
-                    "Reúne lo que dicen las estadísticas públicas sobre un producto o una región.",
-                ),
-            ])));
+                .body(html! { h2.sr { "Qué puedes decidir" } (kinds()) }));
         }
     };
     let mut companies = Vec::new();
     if kind != Kind::Market {
         companies = caller.get::<Cases>().companies(&caller.app, &wanted.empresa).await?;
     }
+    let from = Selection {
+        kind,
+        candidate_ids: wanted.empresa.clone(),
+        opportunity_case_id: None,
+        market_query: wanted.mercado.clone(),
+        market_family: wanted.familia.clone(),
+    };
+    let left = caller.read(|tx| Unfinished::of(tx, Place::New(from)))?;
     let (title, lead, question) = match kind {
         Kind::Market => (
             "Entender un mercado",
@@ -80,7 +93,7 @@ async fn choose(caller: Caller, Query(wanted): Query<Wanted>) -> Out<Page> {
     };
     Ok(page(title).lead(lead).body(html! {
         @if !companies.is_empty() { (chosen(&companies)) }
-        (ui::form("/cases/nuevo", html! {
+        (left.form("/cases/nuevo", "nuevo", "El caso que ibas a abrir", None, html! {
             (ui::hidden("tipo", kind))
             @for id in &wanted.empresa { (ui::hidden("empresa", id)) }
             (ui::text("titulo", "Título").max(200).value(suggested(kind, &companies)))
@@ -116,7 +129,14 @@ fn chosen(companies: &[Evidence]) -> Html {
     html! {
         section {
             h2 { @if companies.len() == 1 { "Empresa elegida" } @else { "Empresas elegidas" } }
-            ul { @for company in companies { li { (company.title()) } } }
+            ul {
+                @for company in companies {
+                    li {
+                        (company.title()) ", " (words::written_nit(company))
+                        @if let Some(city) = company.text("city") { ", " (city) }
+                    }
+                }
+            }
         }
     }
 }
@@ -173,17 +193,35 @@ async fn create(caller: Caller, Form(key, form): Form<NewCase>) -> Out<Response>
 #[serde(deny_unknown_fields)]
 struct Begin {
     pregunta: Text,
+    especificacion: Str<1, 5000>,
     lugar: Str<1, 300>,
 }
 unchecked!(Begin);
 
+/// What someone wrote before starting the analysis of saved purchases.
+pub(super) fn begun(tx: &Tx, case: &str) -> Result<Unfinished> {
+    let from = Selection {
+        kind: Kind::Opportunity,
+        candidate_ids: Vec::new(),
+        opportunity_case_id: Some(crate::ident(case)?),
+        market_query: Str::default(),
+        market_family: Str::default(),
+    };
+    Unfinished::of(tx, Place::New(from))
+}
+
 /// The form that starts the analysis of saved purchases.
-pub(super) fn begin_form(case: &str, place: &str) -> Html {
-    ui::form(
+pub(super) fn begin_form(left: &Unfinished, case: &str, offer: &str, place: &str) -> Html {
+    left.form(
         &super::href(case, "empezar"),
+        "empezar",
+        "El análisis que ibas a empezar",
+        None,
         html! {
             (ui::text("pregunta", "Qué quieres decidir").max(1000)
                 .placeholder("¿Presentamos oferta a estas entidades?"))
+            (ui::textarea("especificacion", "Qué ofreces").value(offer).max(5000)
+                .hint("Medidas, cantidades o normas. Con esto se compara lo que piden."))
             (ui::text("lugar", "Dónde").value(place).max(300))
             (ui::submit("Empezar el análisis"))
         },
@@ -199,7 +237,7 @@ async fn begin(
     let mut scope = Scope::new(form.pregunta, form.lugar, time::today());
     scope.offering_kind = saved.intent.offering_kind;
     scope.commercial_context = saved.intent.commercial_context.clone();
-    scope.specification = saved.intent.specification.clone();
+    scope.specification = Str::clip(&*form.especificacion);
     let body = CreateWork {
         kind: Kind::Opportunity,
         title: Str::clip(&*saved.intent.title),
@@ -210,5 +248,6 @@ async fn begin(
         market_family: Str::default(),
     };
     api::start(&caller, &body, &key).await?;
-    Ok(super::back(&case, "opportunity", "Análisis empezado"))
+    // The page changes completely, so it is read from the top.
+    Ok(super::back(&case, "opportunity#contenido", "Análisis empezado"))
 }

@@ -6,6 +6,7 @@ mod commands;
 mod copies;
 mod demo;
 mod folder;
+mod found;
 mod open;
 mod pages;
 mod slices;

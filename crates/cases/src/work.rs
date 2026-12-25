@@ -127,6 +127,13 @@ choice! {
     }
 }
 
+impl Outcome {
+    /// Someone can conclude from it, unlike from a source that failed or was never asked.
+    pub const fn answers(self) -> bool {
+        matches!(self, Self::NoMatch | Self::Candidate | Self::NotApplicable)
+    }
+}
+
 choice! {
     pub enum Provenance {
         Official = "official_publication" => "Publicación oficial",
@@ -609,6 +616,11 @@ impl ReviewCheck {
         }
     }
 
+    /// The source gave an answer that a person can judge.
+    pub fn conclusive(&self) -> bool {
+        self.execution == Execution::Succeeded && self.outcome.answers()
+    }
+
     /// Someone has to look at a possible match.
     pub fn open_finding(&self) -> bool {
         self.outcome == Outcome::Candidate && !self.review.settled()
@@ -696,6 +708,11 @@ impl Decision {
     pub fn lapsed(&self, today: NaiveDate) -> bool {
         self.disposition.approval() && self.expires_on.is_some_and(|end| end <= today)
     }
+
+    /// An approval that has not reached its end date.
+    pub fn in_force(&self, today: NaiveDate) -> bool {
+        self.disposition.approval() && !self.lapsed(today)
+    }
 }
 
 impl Check for Decision {
@@ -771,6 +788,25 @@ impl Content {
 
     pub fn open_tasks(&self) -> impl Iterator<Item = &Task> {
         self.tasks.iter().filter(|task| task.status == TaskStatus::Open)
+    }
+
+    /// The review of a check that someone was asked for and has not answered.
+    pub fn asked(&self, check: &str) -> Option<&Task> {
+        self.review_task(check, TaskStatus::Open)
+    }
+
+    /// The same review once it was answered, until another one replaces it.
+    pub fn answered(&self, check: &str) -> Option<&Task> {
+        self.review_task(check, TaskStatus::Done)
+    }
+
+    fn review_task(&self, check: &str, status: TaskStatus) -> Option<&Task> {
+        self.tasks.iter().find(|task| {
+            task.status == status
+                && task.escalation.as_ref().is_some_and(|asked| {
+                    *asked.basis.check_id == *check && asked.superseded_by.is_none()
+                })
+        })
     }
 
     pub fn task(&self, id: &str) -> Option<&Task> {
@@ -1140,11 +1176,8 @@ pub fn approval_gaps(content: &Content, as_of: NaiveDate, has_policy: bool) -> V
         gaps.push("REQUIRED_CHECK_POLICY_MISSING".to_owned());
     }
     for check in content.checks.iter().filter(|check| check.required) {
-        let conclusive =
-            matches!(check.outcome, Outcome::NoMatch | Outcome::Candidate | Outcome::NotApplicable);
-        let ready = check.execution == Execution::Succeeded
+        let ready = check.conclusive()
             && check.identity == Identity::Corroborated
-            && conclusive
             && check.review.settled()
             && !check.receipt.is_empty()
             && check.valid_until.is_some_and(|end| end >= as_of);

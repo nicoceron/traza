@@ -9,17 +9,28 @@ pub mod assessment;
 pub mod assign;
 pub mod buyer;
 pub mod citation;
+pub mod directory;
+pub mod drafts;
 pub mod escalation;
 pub mod expiry;
 pub mod folder;
+pub mod identity;
+mod install;
+pub mod library;
 pub mod lifecycle;
+pub mod named;
+pub mod offboard;
 pub mod opportunity;
 pub mod policy;
+pub mod quarantine;
 pub mod queue;
 pub mod relationship;
 pub mod renewal;
+pub mod resemblance;
+pub mod retention;
 mod rules;
 pub mod screening;
+pub mod search;
 mod store;
 pub mod ui;
 pub mod work;
@@ -31,14 +42,16 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use traza_db::{Principal, Tx};
 use traza_kit::{At, Digest, Error, Identifier, Result, Text, canon, digest};
-use traza_web::{App, Html};
+use traza_web::{App, Caller, Html};
 
 use citation::{Citation, DocumentText, Resolved};
 use policy::{PolicyCheck, PolicyContent};
 use renewal::{ContractIdentity, Revalidation};
+use search::{CompanyHit, Matches, QuestionHit, SourceHit, TerritoryHit};
 use work::{Content, Evidence, Kind, Revision};
 
 pub use api::routes;
+pub use install::install;
 pub use store::{Readiness, WorkFilter, cases_about, screening_request};
 
 /// What other slices add to a case. Every method has a neutral default.
@@ -109,6 +122,43 @@ pub trait Hook: Send + Sync {
     }
     /// The current publication of one exact contract.
     fn contract<'a>(&'a self, _: &'a App, _: &'a ContractIdentity) -> Found<'a, Revalidation> {
+        None
+    }
+    /// Companies of a directory for a search. This and the next three give at most `limit`, best
+    /// first. The search box asks a `Finder` instead.
+    fn search_companies<'a>(
+        &'a self,
+        _: &'a Caller,
+        _query: &'a str,
+        _limit: usize,
+    ) -> Found<'a, Matches<CompanyHit>> {
+        None
+    }
+    /// Departments and municipalities for a search.
+    fn search_territories<'a>(
+        &'a self,
+        _: &'a Caller,
+        _query: &'a str,
+        _limit: usize,
+    ) -> Found<'a, Matches<TerritoryHit>> {
+        None
+    }
+    /// Reviewed questions for a search, for whoever may ask them.
+    fn search_questions<'a>(
+        &'a self,
+        _: &'a Caller,
+        _query: &'a str,
+        _limit: usize,
+    ) -> Found<'a, Matches<QuestionHit>> {
+        None
+    }
+    /// Published tables and maps for a search.
+    fn search_sources<'a>(
+        &'a self,
+        _: &'a Caller,
+        _query: &'a str,
+        _limit: usize,
+    ) -> Found<'a, Matches<SourceHit>> {
         None
     }
 }

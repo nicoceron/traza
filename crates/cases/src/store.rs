@@ -9,9 +9,9 @@ use traza_kit::{Error, Identifier, List, Page, Result, Text, canon, cursor_decod
 use crate::{
     Cases, Draft,
     assessment::RecordAssessment,
-    escalation,
+    drafts, escalation,
     folder::{self, VISIBLE},
-    opportunity,
+    named, opportunity,
     policy::{self, ApplyPolicy, Requirement, SubjectType},
     queue,
     relationship::{self, Relationship},
@@ -189,6 +189,7 @@ impl Cases {
             ),
         )?;
         queue::project(tx, &work)?;
+        named::project(tx, &work)?;
         tx.run(
             "INSERT INTO work_operation VALUES (?, ?, ?, ?, ?, ?)",
             (tx.tenant()?, digest(&key.as_str()), person, request, case, work.revision),
@@ -205,6 +206,7 @@ impl Cases {
             event = event.meta("owner_changes", moved);
         }
         tx.audit(event)?;
+        drafts::settle(tx, key)?;
         for hook in &self.hooks {
             hook.written(tx, &work)?;
         }

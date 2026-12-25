@@ -96,6 +96,13 @@ impl Event {
         self.0.decision = "denied".into();
         self
     }
+
+    /// For an order an operator carries out, not a request somebody allows.
+    #[must_use]
+    pub fn applied(mut self) -> Self {
+        self.0.decision = "applied".into();
+        self
+    }
 }
 
 impl Tx<'_> {

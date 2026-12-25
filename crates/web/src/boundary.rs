@@ -249,7 +249,7 @@ fn rate(admission: &Admission, parts: &Parts, visitor: &str) -> Result<()> {
         admission.bootstrap.admit(&format!("{visitor}|{path}"))
     } else if get && path.contains("/tiles/") {
         admission.tiles.admit(visitor)
-    } else if get && matches!(path, "/v1/buyer-preview" | "/sugerencias") {
+    } else if get && matches!(path, "/v1/buyer-preview" | "/search/opciones") {
         admission.index.admit(visitor)
     } else {
         admission.requests.admit(visitor)

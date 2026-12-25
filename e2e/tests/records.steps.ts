@@ -84,6 +84,55 @@ export async function upload(page: Page, work: string, file: Sample) {
   await expect(row(page, file.name)).toContainText("Listo", { timeout: 30_000 });
 }
 
+/** Drags the mouse over a phrase of the page being read, as anybody would. */
+export async function select(page: Page, phrase: string) {
+  const text = page.getByRole("region", { name: "Texto de la página" });
+  await expect(text).toContainText(phrase);
+  const [from, to] = await text.evaluate((region, phrase) => {
+    // Part of the phrase can be marked already, so it may be spread over several elements.
+    const start = region.textContent.indexOf(phrase);
+    const range = document.createRange();
+    const walker = document.createTreeWalker(region, NodeFilter.SHOW_TEXT);
+    let read = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const [first, last] = [start - read, start + phrase.length - read];
+      read += node.nodeValue?.length ?? 0;
+      if (first >= 0 && start < read) range.setStart(node, first);
+      if (last > 0 && start + phrase.length <= read) {
+        range.setEnd(node, last);
+        break;
+      }
+    }
+    range.startContainer.parentElement?.scrollIntoView({ block: "center", behavior: "instant" });
+    const boxes = [...range.getClientRects()];
+    const [open, close] = [boxes[0], boxes[boxes.length - 1]];
+    return [
+      { x: open.left + 1, y: (open.top + open.bottom) / 2 },
+      { x: close.right - 1, y: (close.top + close.bottom) / 2 },
+    ];
+  }, phrase);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+}
+
+/** Selects a phrase and keeps what it says as a value of the case. */
+export async function note(page: Page, phrase: string, label: string, kind = "Texto") {
+  await select(page, phrase);
+  await press(page, "Anotar este dato");
+  const dialog = page.getByRole("dialog", { name: "Anotar un dato" });
+  await expect(dialog.getByLabel("La frase")).toHaveValue(phrase);
+  await dialog.getByLabel("Qué dato es").fill(label);
+  await dialog.getByLabel("Qué dice").fill(phrase);
+  await dialog.getByLabel("Tipo de dato").selectOption({ label: kind });
+  await press(dialog, "Guardar dato");
+  await told(page, "Dato guardado. Falta que otra persona lo revise.");
+}
+
+/** The list beside the page. The words of the page itself lead to the same places. */
+export const noted = (page: Page) => page.getByRole("complementary");
+
 /** Prepares and publishes a form that asks for a NIT, a certificate and the owners. */
 export async function publishForm(page: Page, name: string) {
   await page.goto("/kyb-templates/nuevo");

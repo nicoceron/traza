@@ -23,4 +23,4 @@ pub use directory::{Company, Directory};
 pub use known::{find, look};
 pub use largest::largest;
 pub use refresh::refresh;
-pub use search::{Answer, Asked, search};
+pub use search::{Answer, Asked, Match, search};

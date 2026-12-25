@@ -104,7 +104,7 @@ fn files(papers: &Papers, caller: &Caller, antivirus: bool) -> Html {
     let busy = papers.files.iter().any(|view| words::working(&view.document, antivirus));
     let write = caller.can("case:write");
     html! {
-        section id="archivos" data-poll=[busy.then_some("2000")] {
+        section id="archivos" data-poll=[busy.then_some("2000")] data-also="soportes" {
             div.row.between {
                 h2 { "Archivos" }
                 @if write && !shown.is_empty() { (ui::small_btn("#subir", "Subir archivos")) }

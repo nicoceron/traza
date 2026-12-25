@@ -3,20 +3,21 @@
 use chrono::NaiveDate;
 use serde::Deserialize;
 use serde_json::json;
-use traza_kit::{Check, Digest, Error, Identifier, List, Note, Str, Text, time, unchecked};
+use traza_kit::{
+    Digest, Error, Identifier, List, Note, Result, Str, Text, text::excerpt, time, unchecked,
+};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes, html, options,
-    ui::{self, Choice, Tone},
+    ui::{self, Choice},
 };
 
-use super::{Sheet, back, people, words};
+use super::{Sheet, back, desk::Desk, escalation, words};
 use crate::{
-    Cases, digest_of,
-    escalation::{ChangeEscalation, Escalation, EscalationAction, RequestEscalation},
+    Cases,
     policy::{self, ApplyPolicy, Collection, Policy, Requirement},
     work::{
-        EvidenceKind, Execution, Identity, Outcome, Processing, Provenance, Review, ReviewCheck,
-        Task, TaskStatus,
+        Content, EvidenceKind, Execution, Identity, Kind, Outcome, Processing, Provenance, Review,
+        ReviewCheck, Task,
     },
 };
 
@@ -26,53 +27,61 @@ pub(super) fn routes() -> Routes {
         .form("/cases/{case}/verificaciones", add)
         .form("/cases/{case}/verificaciones/{check}", review)
         .form("/cases/{case}/politica", apply)
-        .form("/cases/{case}/escaladas", escalate)
-        .form("/cases/{case}/escaladas/{task}", change)
+        .form("/cases/{case}/reglas", write_rules)
 }
 
 async fn checks(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let cases = caller.get::<Cases>();
-    let (sheet, published, added) = caller.read(|tx| {
-        let sheet = Sheet::open(tx, &case, cases)?;
-        let added = cases.checks(tx, &sheet)?;
-        Ok((sheet, cases.policies(tx, true, "", 50)?.items, added))
+    let (desk, published, added) = caller.read(|tx| {
+        let desk = Desk::open(tx, &case, cases)?;
+        let added = cases.checks(tx, &desk)?;
+        Ok((desk, cases.policies(tx, true, "", 50)?.items, added))
     })?;
     let edits = caller.can("case:write");
-    let pinned = policy::pinned(&sheet.work.evidence)?;
-    let list = &sheet.work.content.checks;
-    Ok(sheet.page(html! {
+    let pinned = policy::pinned(&desk.work.evidence)?;
+    let list = &desk.work.content.checks;
+    let counterparty = desk.work.kind == Kind::Relationship;
+    Ok(desk.page(html! {
         div.split {
             div.stack {
                 section {
                     div.row.between {
                         h2 { "Verificaciones" }
-                        @if edits {
-                            (sheet.form("listas", html! {
+                        @if edits && counterparty {
+                            (desk.form("listas", html! {
                                 button.btn type="submit" { "Consultar listas oficiales" }
                             }))
                         }
                     }
-                    p.muted {
-                        "Una coincidencia es un nombre parecido, no una conclusión. "
-                        "No encontrar nada solo dice que esa lista no lo trae hoy."
+                    @if counterparty {
+                        p.muted {
+                            "Una coincidencia es un nombre parecido, no una conclusión. "
+                            "No encontrar nada solo dice que esa lista no lo trae hoy."
+                        }
                     }
                     @for part in &added { (part) }
                     @if list.is_empty() {
-                        (ui::empty("Nada por verificar todavía", "Aplica una política o consulta las listas oficiales para empezar.", html! {}))
+                        (ui::empty("Nada por verificar todavía", if counterparty {
+                            "Aplica una política o consulta las listas oficiales para empezar."
+                        } else {
+                            "Agrega lo que alguien debe comprobar antes de aprobar este caso."
+                        }, html! {}))
                     } @else {
-                        div { @for check in list { (one(&sheet, pinned.as_ref(), check, &caller)) } }
+                        div { @for check in list { (one(&desk, pinned.as_ref(), check, &caller)) } }
                     }
                 }
             }
             aside.stack {
-                (applied(&sheet, pinned.as_ref(), &published, edits))
-                @if edits { (extra(&sheet)) }
+                @if counterparty { (applied(&desk, pinned.as_ref(), &published, &caller)) }
+                @else { (rules(&desk, edits)) }
+                @if edits { (extra(&desk, list.is_empty())) }
             }
         }
     }))
 }
 
-fn applied(sheet: &Sheet, pinned: Option<&Policy>, published: &[Policy], edits: bool) -> Html {
+fn applied(sheet: &Sheet, pinned: Option<&Policy>, published: &[Policy], caller: &Caller) -> Html {
+    let edits = caller.can("case:write");
     let choices: Vec<_> = published
         .iter()
         .map(|policy| {
@@ -92,8 +101,10 @@ fn applied(sheet: &Sheet, pinned: Option<&Policy>, published: &[Policy], edits: 
                 }
                 None => p { "Este caso no tiene una política. Sin ella no se puede aprobar." }
             }
-            @if edits && choices.is_empty() {
+            @if choices.is_empty() && caller.can("policy:manage") {
                 (ui::btn("/policies/nueva", "Crear una política"))
+            } @else if choices.is_empty() {
+                p { "Nadie ha publicado una política. Pídesela a quien administra el espacio." }
             } @else if edits {
                 (ui::more(if pinned.is_some() { "Aplicar otra versión" } else { "Aplicar una política" }, sheet.form("politica", html! {
                     (ui::select("policy", "Política publicada", choices))
@@ -105,9 +116,44 @@ fn applied(sheet: &Sheet, pinned: Option<&Policy>, published: &[Policy], edits: 
     }
 }
 
-fn extra(sheet: &Sheet) -> Html {
+/// The rules of a case that published policies do not cover. Without them it is not approved.
+fn rules(desk: &Desk, edits: bool) -> Html {
+    let scope = &desk.work.content.scope;
+    let written =
+        [&*scope.policy_name, &*scope.policy_version, &*scope.relationship, &*scope.activity];
+    let begun = written.iter().any(|text| !text.is_empty());
+    html! {
+        section id="reglas" {
+            h2 { "Con qué reglas se decide" }
+            @if begun {
+                (ui::facts_lines([
+                    ("Política", html! { (scope.policy_name) @if !scope.policy_version.is_empty() { ", versión " (scope.policy_version) } }),
+                    ("Relación", html! { (scope.relationship) }),
+                    ("Actividad", html! { (scope.activity) }),
+                ]))
+            } @else {
+                p { "Nadie las ha escrito. Sin ellas este caso no se puede aprobar." }
+            }
+            @if edits {
+                (ui::more(if begun { "Cambiar las reglas" } else { "Escribir las reglas" }, desk.long_form("reglas", "Las reglas de la decisión", html! {
+                    p.muted {
+                        "Guardarlas deja pendientes las revisiones y la decisión."
+                        @if desk.work.kind == Kind::Opportunity { " Si la compra ya está calificada, hay que evaluarla otra vez." }
+                    }
+                    (ui::text("policy_name", "Política que se aplica").value(&scope.policy_name).max(200).placeholder("Manual de compras"))
+                    (ui::text("policy_version", "Versión").value(&scope.policy_version).max(256).placeholder("Marzo de 2026"))
+                    (ui::text("relationship", "Qué relación tendrán").value(&scope.relationship).max(300).placeholder("Proveedor"))
+                    (ui::text("activity", "Para qué actividad").value(&scope.activity).max(300).placeholder("Suministro de papelería"))
+                    (ui::submit("Guardar reglas"))
+                })))
+            }
+        }
+    }
+}
+
+fn extra(sheet: &Sheet, first: bool) -> Html {
     ui::more(
-        "Agregar otra verificación",
+        if first { "Agregar una verificación" } else { "Agregar otra verificación" },
         sheet.form(
             "verificaciones",
             html! {
@@ -119,12 +165,10 @@ fn extra(sheet: &Sheet) -> Html {
     )
 }
 
-fn one(sheet: &Sheet, pinned: Option<&Policy>, check: &ReviewCheck, caller: &Caller) -> Html {
+fn one(desk: &Desk, pinned: Option<&Policy>, check: &ReviewCheck, caller: &Caller) -> Html {
     let rule = pinned.and_then(|policy| policy.rule(&check.check_id));
-    let asked = sheet.work.content.tasks.iter().find(|task| {
-        task.status == TaskStatus::Open
-            && task.escalation.as_ref().is_some_and(|e| e.basis.check_id == check.check_id)
-    });
+    let asked = desk.work.content.asked(&check.check_id);
+    let answered = desk.work.content.answered(&check.check_id);
     let edits = caller.can("case:write");
     html! {
         details.more id=(check.check_id) open[check.open_finding()] {
@@ -144,13 +188,13 @@ fn one(sheet: &Sheet, pinned: Option<&Policy>, check: &ReviewCheck, caller: &Cal
                 @if let Some(rule) = rule {
                     p.muted { (rule.rationale) " La evidencia vale " (hours(rule.freshness_hours)) "." }
                     @if rule.collection == Collection::Manual && rule.requirement != Requirement::NotApplicable {
-                        p { "La política pide además un archivo que lo demuestre. Una persona lo propone y otra lo acepta en " a href={ (sheet.href("documentos")) "#soportes" } { "Documentos" } "." }
+                        p { "La política pide además un archivo que lo demuestre. Una persona lo propone y otra lo acepta en " a href={ (desk.href("documentos")) "#soportes" } { "Documentos" } "." }
                     }
                 }
                 @if !check.evidence_ids.is_empty() {
                     ul { @for id in &check.evidence_ids {
-                        @if let Some(item) = sheet.work.evidence(id) {
-                            li { a href={ (sheet.href("evidencia")) "#" (id) } { (item.title()) } ", leída el " (time::moment(item.observed_at)) }
+                        @if let Some(item) = desk.work.evidence(id) {
+                            li { a href={ (desk.href("evidencia")) "#" (id) } { (item.title()) } ", leída el " (time::moment(item.observed_at)) }
                         }
                     } }
                 }
@@ -158,10 +202,10 @@ fn one(sheet: &Sheet, pinned: Option<&Policy>, check: &ReviewCheck, caller: &Cal
                     (ui::facts_lines([("Razón", html! { (check.rationale) }), ("Qué lo demuestra", html! { (check.receipt) })]))
                 }
                 @if let Some(task) = asked {
-                    (escalated(sheet, task, caller))
+                    (escalation::requested(desk, task, check, caller))
                 } @else if edits {
-                    (ui::more("Revisar", editor(sheet, check, rule.map(|rule| rule.collection))))
-                    @if rule.is_some_and(|rule| rule.requirement != Requirement::NotApplicable) { (ask(sheet, check, caller)) }
+                    (ui::more(if answered.is_some() { "Cambiar lo que se revisó" } else { "Revisar" }, editor(desk, check, rule.map(|rule| rule.collection), answered)))
+                    @if rule.is_some_and(|rule| rule.requirement != Requirement::NotApplicable) { (escalation::ask(desk, check, caller)) }
                 }
             }
         }
@@ -175,10 +219,32 @@ fn hours(value: i64) -> String {
     }
 }
 
-/// The review form. What a source answered is not editable; what a person found out is.
-fn editor(sheet: &Sheet, check: &ReviewCheck, collection: Option<Collection>) -> Html {
+/// Whether what was found is about the company of the case.
+pub(super) fn same_company(check: &ReviewCheck) -> Html {
+    let field = ui::select("identity", "Es la misma empresa", options!(Identity))
+        .value(check.identity)
+        .hint("Confírmala con el NIT u otro dato, no solo con el nombre.");
+    html! { (field) }
+}
+
+pub(super) fn valid_until(check: &ReviewCheck) -> Html {
+    let field = ui::date("valid_until", "Vigente hasta")
+        .maybe(check.valid_until)
+        .optional()
+        .hint("Para aprobar, debe cubrir la fecha del análisis.");
+    html! { (field) }
+}
+
+/// The review form. What a source answered is not editable; what a person found out is. When
+/// someone was asked for the conclusion, only they can change it.
+fn editor(
+    desk: &Desk,
+    check: &ReviewCheck,
+    collection: Option<Collection>,
+    answered: Option<&Task>,
+) -> Html {
     let automatic = check.processing == Processing::Calculated;
-    let evidence: Vec<_> = sheet
+    let evidence: Vec<_> = desk
         .work
         .evidence
         .iter()
@@ -186,115 +252,46 @@ fn editor(sheet: &Sheet, check: &ReviewCheck, collection: Option<Collection>) ->
         .map(|item| Choice::new(&*item.evidence_id, item.title()).hint(item.kind.label()))
         .collect();
     let chosen: Vec<&str> = check.evidence_ids.iter().map(|id| &**id).collect();
+    // Only a list that answered can say that there is no match.
+    let listed = desk
+        .work
+        .evidence
+        .iter()
+        .any(|item| matches!(item.kind, EvidenceKind::Screening | EvidenceKind::PrivateList));
+    let findings: Vec<_> = Outcome::ALL
+        .iter()
+        .filter(|found| **found != Outcome::NoMatch || listed || check.outcome == Outcome::NoMatch)
+        .map(|found| Choice::new(found.as_str(), words::by_hand(*found)))
+        .collect();
     let reviews: Vec<_> = options!(Review)
         .into_iter()
         .filter(|choice| choice.value != Review::Escalated.as_str())
         .collect();
-    sheet.form(
+    desk.long_form(
         &format!("verificaciones/{}", check.check_id),
+        &format!("La revisión de {}", excerpt(&check.label, 200)),
         html! {
+            @if let Some(task) = answered {
+                p.muted { (desk.names.of(&task.owner)) " ya respondió esta revisión. Si cambias algo aquí, tiene que responder otra vez." }
+            }
             @if !automatic {
                 @if collection == Some(Collection::Manual) {
                     p { "Esta verificación la hace una persona. Registra qué consultaste y qué encontraste." }
                 }
                 (ui::select("execution", "La consulta", options!(Execution)).value(check.execution))
-                (ui::select("outcome", "Qué encontraste", options!(Outcome)).value(check.outcome))
+                (ui::select("outcome", "Qué encontraste", findings).value(check.outcome))
                 (ui::select("provenance", "De dónde sale", options!(Provenance)).value(check.provenance))
                 @if !evidence.is_empty() { (ui::multi("evidence", "Evidencia del caso", &evidence, &chosen)) }
             }
-            (ui::select("identity", "Es la misma empresa", options!(Identity)).value(check.identity)
-                .hint("Confírmala con el NIT u otro dato, no solo con el nombre."))
-            (ui::radios("review", "Tu conclusión", &reviews, if check.review == Review::Escalated { "unreviewed" } else { check.review.as_str() }))
-            (ui::textarea("rationale", "Razón").value(&check.rationale).max(4000).optional())
-            (ui::textarea("receipt", "Qué lo demuestra").value(&check.receipt).max(4000).optional()
-                .hint("Obligatorio para aceptar o descartar."))
-            (ui::date("valid_until", "Vigente hasta").maybe(check.valid_until).optional()
-                .hint("Para aprobar, debe cubrir la fecha del análisis."))
-            (ui::submit("Guardar revisión"))
-        },
-    )
-}
-
-fn reviewers(sheet: &Sheet, caller: &Caller) -> Vec<Choice> {
-    people(&sheet.people, |person| {
-        person.principal_id != caller.viewer.principal
-            && ["case:read", "case:write", "case:review"].iter().all(|need| person.can(need))
-    })
-}
-
-fn ask(sheet: &Sheet, check: &ReviewCheck, caller: &Caller) -> Html {
-    let reviewers = reviewers(sheet, caller);
-    let body = if reviewers.is_empty() {
-        html! { p { "Nadie más en el espacio puede revisar casos. " a href="/team" { "Agrega a alguien" } "." } }
-    } else {
-        sheet.form(
-            "escaladas",
-            html! {
-                (ui::hidden("check", &check.check_id))
-                (ui::select("assignee", "Quién la revisa", reviewers))
-                (ui::date("due_date", "Para cuándo").between(Some(time::today()), None::<NaiveDate>))
-                (ui::textarea("reason", "Qué debe mirar").max(4000))
-                (ui::submit("Pedir la revisión"))
-            },
-        )
-    };
-    ui::more("Pedir a otra persona que la revise", body)
-}
-
-fn escalated(sheet: &Sheet, task: &Task, caller: &Caller) -> Html {
-    let Some(escalation) = &task.escalation else { return html! {} };
-    let mine = *task.owner == *caller.viewer.principal;
-    let path = format!("escaladas/{}", task.task_id);
-    let act = |title: &str, action: EscalationAction, button: &str, fields: Html| {
-        ui::more(
-            title,
-            sheet.form(
-                &path,
-                html! {
-                    (ui::hidden("action", action))
-                    (fields)
-                    (ui::textarea("reason", "Razón").max(4000).hint("Al menos diez caracteres."))
-                    (ui::submit(button))
-                },
-            ),
-        )
-    };
-    let conclusions = [Review::Accepted, Review::RejectedMatch, Review::NeedsInformation]
-        .map(|review| Choice::new(review.as_str(), review.label()));
-    html! {
-        (asked_of(sheet, task, escalation))
-        @if mine && !escalation.material_changed {
-            (act("Resolver", EscalationAction::Resolve, "Guardar conclusión", html! {
-                (ui::radios("review", "Tu conclusión", &conclusions, ""))
-                (ui::textarea("receipt", "Qué lo demuestra").max(4000))
-            }))
-        }
-        @if escalation.material_changed && caller.can("case:write") {
-            (act("Actualizar lo que se revisa", EscalationAction::Rebase, "Actualizar", html! {
-                p { "La evidencia cambió después de pedir la revisión. Actualízala para que se revise lo que hay ahora." }
-            }))
-        }
-        @if caller.can("case:write") {
-            (act("Pasarla a otra persona", EscalationAction::Reassign, "Cambiar persona", html! {
-                (ui::select("assignee", "Quién la revisa", reviewers(sheet, caller)))
-                (ui::date("due_date", "Para cuándo").between(Some(time::today()), None::<NaiveDate>))
-            }))
-            (act("Cancelar la revisión", EscalationAction::Cancel, "Cancelar revisión", html! {}))
-        }
-    }
-}
-
-fn asked_of(sheet: &Sheet, task: &Task, escalation: &Escalation) -> Html {
-    let day = task.due_date.map(|day| time::due(day, time::today()));
-    ui::note(
-        if escalation.material_changed { Tone::Warn } else { Tone::Review },
-        &format!("La revisa {}", sheet.names.of(&task.owner)),
-        html! {
-            p { (escalation.reason) }
-            p.muted {
-                "La pidió " (sheet.names.of(&escalation.requested_by)) " el " (time::moment(escalation.requested_at))
-                @if let Some(day) = day { ". " (day) }
+            (same_company(check))
+            @if answered.is_none() {
+                (ui::radios("review", "Tu conclusión", &reviews, if check.review == Review::Escalated { "unreviewed" } else { check.review.as_str() }))
+                (ui::textarea("rationale", "Razón").value(&check.rationale).max(4000).optional())
+                (ui::textarea("receipt", "Qué lo demuestra").value(&check.receipt).max(4000).optional()
+                    .hint("Obligatorio para aceptar o descartar."))
             }
+            (valid_until(check))
+            (ui::submit(if answered.is_some() { "Guardar y pedir otra respuesta" } else { "Guardar revisión" }))
         },
     )
 }
@@ -318,7 +315,8 @@ struct ReviewForm {
     #[serde(default)]
     evidence: Vec<Identifier>,
     identity: Identity,
-    review: Review,
+    /// Absent when someone else was asked for the conclusion.
+    review: Option<Review>,
     #[serde(default)]
     rationale: Note,
     #[serde(default)]
@@ -335,30 +333,22 @@ struct ApplyForm {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct AskForm {
+struct Rules {
     revision: i64,
-    check: Identifier,
-    assignee: Identifier,
-    due_date: NaiveDate,
-    reason: Str<10, 4000>,
+    policy_name: Str<1, 200>,
+    policy_version: Str<1, 256>,
+    relationship: Str<1, 300>,
+    activity: Str<1, 300>,
 }
+unchecked!(AddCheck, ReviewForm, ApplyForm, Rules);
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ChangeForm {
-    revision: i64,
-    action: EscalationAction,
-    reason: Str<10, 4000>,
-    assignee: Option<Identifier>,
-    due_date: Option<NaiveDate>,
-    review: Option<Review>,
-    #[serde(default)]
-    receipt: Note,
-}
-unchecked!(AddCheck, ReviewForm, ApplyForm, AskForm, ChangeForm);
-
-fn gone() -> Error {
+pub(super) fn gone() -> Error {
     Error::missing("CHECK_NOT_FOUND", "Esa verificación ya no está en el caso.")
+}
+
+pub(super) fn find<'a>(content: &'a mut Content, id: &str) -> Result<&'a mut ReviewCheck> {
+    let mut checks = content.checks.as_mut_slice().iter_mut();
+    checks.find(|check| *check.check_id == *id).ok_or_else(gone)
 }
 
 async fn add(
@@ -367,13 +357,32 @@ async fn add(
     Form(key, form): Form<AddCheck>,
 ) -> Out<Response> {
     let id = crate::short_id("check-", &json!([case, key.as_str()]))?;
+    let place = words::check_place(&id);
     caller.write(|tx| {
         caller.get::<Cases>().edit(tx, &case, form.revision, &key, |_, content| {
             let check = ReviewCheck::new(id, form.label, form.required);
             content.checks.try_push(check).map_err(crate::full("verificaciones"))
         })
     })?;
-    Ok(back(&case, "verificaciones", "Verificación agregada"))
+    Ok(back(&case, &place, "Verificación agregada"))
+}
+
+async fn write_rules(
+    caller: Caller,
+    Path(case): Path<String>,
+    Form(key, form): Form<Rules>,
+) -> Out<Response> {
+    caller.write(|tx| {
+        caller.get::<Cases>().edit(tx, &case, form.revision, &key, |_, content| {
+            let scope = &mut content.scope;
+            scope.policy_name = Str::clip(&*form.policy_name);
+            scope.policy_version = Str::clip(&*form.policy_version);
+            scope.relationship = Str::clip(&*form.relationship);
+            scope.activity = Str::clip(&*form.activity);
+            Ok(())
+        })
+    })?;
+    Ok(back(&case, "verificaciones#reglas", "Reglas guardadas"))
 }
 
 async fn review(
@@ -381,25 +390,39 @@ async fn review(
     Path((case, id)): Path<(String, String)>,
     Form(key, form): Form<ReviewForm>,
 ) -> Out<Response> {
-    caller.write(|tx| {
-        caller.get::<Cases>().edit(tx, &case, form.revision, &key, |_, content| {
-            let mut checks = content.checks.as_mut_slice().iter_mut();
-            let check = checks.find(|check| *check.check_id == *id).ok_or_else(gone)?;
+    let saved = caller.write(|tx| {
+        caller.get::<Cases>().edit(tx, &case, form.revision, &key, |prior, content| {
+            let check = find(content, &id)?;
             if check.processing != Processing::Calculated {
                 check.execution = form.execution.unwrap_or(check.execution);
                 check.outcome = form.outcome.unwrap_or(check.outcome);
                 check.provenance = form.provenance.unwrap_or(check.provenance);
                 check.evidence_ids = List::new(form.evidence).map_err(crate::full("evidencias"))?;
+                // Whoever writes down what they found has already looked.
+                if check.outcome.answers() && check.execution == Execution::NotRequested {
+                    check.execution = Execution::Succeeded;
+                }
             }
             check.identity = form.identity;
-            check.review = form.review;
-            check.rationale = form.rationale;
-            check.receipt = form.receipt;
             check.valid_until = form.valid_until;
-            Ok(())
+            match form.review {
+                Some(review) => {
+                    check.review = review;
+                    check.rationale = form.rationale;
+                    check.receipt = form.receipt;
+                    Ok(())
+                }
+                None if prior.content.answered(&id).is_some() => Ok(()),
+                None => Err(Error::validation(Some("review".into()), "FIELD_REQUIRED")),
+            }
         })
     })?;
-    Ok(back(&case, "verificaciones", "Revisión guardada"))
+    let message = if saved.content.asked(&id).is_some() {
+        "Guardado. Quien la revisó tiene que responder otra vez"
+    } else {
+        "Revisión guardada"
+    };
+    Ok(back(&case, &words::check_place(&id), message))
 }
 
 async fn apply(
@@ -418,66 +441,4 @@ async fn apply(
         ApplyPolicy { expected_revision: form.revision, policy_id, policy_revision, policy_sha256 };
     caller.write(|tx| caller.get::<Cases>().apply_policy(tx, &case, &body, &key))?;
     Ok(back(&case, "verificaciones", "Política aplicada"))
-}
-
-async fn escalate(
-    caller: Caller,
-    Path(case): Path<String>,
-    Form(key, form): Form<AskForm>,
-) -> Out<Response> {
-    let cases = caller.get::<Cases>();
-    caller.write(|tx| {
-        if let Some(done) = cases.repeated(tx, &key, &case, form.revision)? {
-            return Ok(done);
-        }
-        let work = cases.get(tx, &case, None)?;
-        crate::same_version(work.revision, form.revision)?;
-        let check = work.content.find_check(&form.check).ok_or_else(gone)?;
-        let body = RequestEscalation {
-            expected_revision: work.revision,
-            expected_sha256: work.sha256.clone(),
-            check_sha256: digest_of(check)?,
-            check_id: form.check,
-            assignee: form.assignee,
-            due_date: form.due_date,
-            reason: form.reason,
-        };
-        cases.escalate(tx, &case, &body, &key)
-    })?;
-    Ok(back(&case, "verificaciones", "Revisión pedida"))
-}
-
-async fn change(
-    caller: Caller,
-    Path((case, task)): Path<(String, String)>,
-    Form(key, form): Form<ChangeForm>,
-) -> Out<Response> {
-    let cases = caller.get::<Cases>();
-    let action = form.action;
-    caller.write(|tx| {
-        if let Some(done) = cases.repeated(tx, &key, &case, form.revision)? {
-            return Ok(done);
-        }
-        let work = cases.get(tx, &case, None)?;
-        crate::same_version(work.revision, form.revision)?;
-        let body = ChangeEscalation {
-            expected_revision: work.revision,
-            expected_sha256: work.sha256.clone(),
-            action,
-            reason: form.reason,
-            assignee: form.assignee,
-            due_date: form.due_date,
-            review: form.review,
-            receipt: form.receipt,
-        };
-        body.check()?;
-        cases.change_escalation(tx, &case, &task, &body, &key)
-    })?;
-    let message = match action {
-        EscalationAction::Resolve => "Conclusión guardada",
-        EscalationAction::Cancel => "Revisión cancelada",
-        EscalationAction::Reassign => "Revisión asignada a otra persona",
-        EscalationAction::Rebase => "Revisión actualizada",
-    };
-    Ok(back(&case, "verificaciones", message))
 }

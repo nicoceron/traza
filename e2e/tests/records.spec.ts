@@ -1,57 +1,23 @@
 // Papers of a case, as the people who work with them: one member of the team notes what a file
 // says and another one checks it.
-import { type Page, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { type Sample, endless, excel, pdf, word } from "./records.files.js";
-import { RUN, certificate, fits, follow, openCase, press, row, test, titled, told, upload } from "./records.steps.js";
-
-/** Drags the mouse over a phrase of the page being read, as anybody would. */
-async function select(page: Page, phrase: string) {
-  const text = page.getByRole("region", { name: "Texto de la página" });
-  await expect(text).toContainText(phrase);
-  const [from, to] = await text.evaluate((region, phrase) => {
-    // Part of the phrase can be marked already, so it may be spread over several elements.
-    const start = region.textContent.indexOf(phrase);
-    const range = document.createRange();
-    const walker = document.createTreeWalker(region, NodeFilter.SHOW_TEXT);
-    let read = 0;
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const [first, last] = [start - read, start + phrase.length - read];
-      read += node.nodeValue?.length ?? 0;
-      if (first >= 0 && start < read) range.setStart(node, first);
-      if (last > 0 && start + phrase.length <= read) {
-        range.setEnd(node, last);
-        break;
-      }
-    }
-    range.startContainer.parentElement?.scrollIntoView({ block: "center", behavior: "instant" });
-    const boxes = [...range.getClientRects()];
-    const [open, close] = [boxes[0], boxes[boxes.length - 1]];
-    return [
-      { x: open.left + 1, y: (open.top + open.bottom) / 2 },
-      { x: close.right - 1, y: (close.top + close.bottom) / 2 },
-    ];
-  }, phrase);
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 5 });
-  await page.mouse.up();
-}
-
-/** Selects a phrase and keeps what it says as a value of the case. */
-async function note(page: Page, phrase: string, label: string, kind = "Texto") {
-  await select(page, phrase);
-  await press(page, "Anotar este dato");
-  const dialog = page.getByRole("dialog", { name: "Anotar un dato" });
-  await expect(dialog.getByLabel("La frase")).toHaveValue(phrase);
-  await dialog.getByLabel("Qué dato es").fill(label);
-  await dialog.getByLabel("Qué dice").fill(phrase);
-  await dialog.getByLabel("Tipo de dato").selectOption({ label: kind });
-  await press(dialog, "Guardar dato");
-  await told(page, "Dato guardado. Falta que otra persona lo revise.");
-}
-
-/** The list beside the page. The words of the page itself lead to the same places. */
-const noted = (page: Page) => page.getByRole("complementary");
+import {
+  RUN,
+  certificate,
+  fits,
+  follow,
+  note,
+  noted,
+  openCase,
+  press,
+  row,
+  select,
+  test,
+  titled,
+  told,
+  upload,
+} from "./records.steps.js";
 
 test("una frase de un certificado se vuelve un dato que otra persona confirma", async ({ page, marta }) => {
   const work = await openCase(page, "¿Está al día esta empresa?");
@@ -230,7 +196,7 @@ test("un archivo responde lo que pide la política cuando otra persona lo acepta
   await published.selectOption(await chosen.getAttribute("value"));
   await press(page, "Aplicar");
   await told(page, "Política aplicada");
-  const missing = page.getByText(`Falta evidencia vigente en ${rule}`);
+  const missing = page.getByText(`Falta un documento aceptado y vigente para ${rule}`);
   await page.goto(`${work}/decision`);
   await expect(missing).toBeVisible();
 

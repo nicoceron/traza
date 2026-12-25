@@ -1,11 +1,13 @@
 //! Looks at a signed contract again to plan for its possible renewal. It never claims that a
 //! renewal or a new tender exists.
 
-use chrono::{NaiveDate, NaiveDateTime};
+use chrono::{NaiveDate, NaiveDateTime, TimeDelta};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use traza_db::{Key, Tx};
-use traza_kit::{At, Check, Digest, Error, Identifier, Result, Rule, Str, choice, digest, rule};
+use traza_kit::{
+    At, Check, Digest, Error, Identifier, Result, Rule, Str, canonical, choice, digest, rule,
+};
 
 use crate::{
     Cases, Draft,
@@ -14,6 +16,9 @@ use crate::{
 };
 
 pub const DATASET: &str = "jbjy-vk9h";
+
+/// Time a person has to save the review of what they were shown.
+const PROOF_LIFE: TimeDelta = TimeDelta::days(1);
 
 const LIMITS: [&str; 5] = [
     "Hipótesis de planificación sin confirmar; no anuncia renovación ni licitación abierta.",
@@ -310,6 +315,31 @@ impl Cases {
             )
         })?;
         Ok((work, identity))
+    }
+
+    /// Keeps what the source answered for the person who is about to read it.
+    pub(crate) fn keep_proof(&self, tx: &Tx, proof: &Revalidation) -> Result<()> {
+        tx.require("case:read")?;
+        tx.run("DELETE FROM work_contract_proof WHERE created_at < ?", [tx.now() - PROOF_LIFE])?;
+        tx.run(
+            "INSERT OR IGNORE INTO work_contract_proof VALUES (?, ?, ?, ?, ?)",
+            (tx.tenant()?, tx.principal_id()?, &proof.proof_id, tx.now(), canonical(proof)),
+        )?;
+        Ok(())
+    }
+
+    pub(crate) fn kept_proof(&self, tx: &Tx, proof: &str) -> Result<Revalidation> {
+        tx.doc(
+            "SELECT payload_json FROM work_contract_proof
+             WHERE tenant_id = ? AND principal_id = ? AND proof_id = ? AND created_at >= ?",
+            (tx.tenant()?, tx.principal_id()?, proof, tx.now() - PROOF_LIFE),
+        )?
+        .ok_or_else(|| {
+            Error::missing(
+                "BUYER_CONTRACT_PROOF_NOT_FOUND",
+                "Esa consulta del contrato ya no está. Consúltalo de nuevo antes de guardar.",
+            )
+        })
     }
 
     pub fn preview_renewal(

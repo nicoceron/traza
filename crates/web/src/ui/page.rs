@@ -357,27 +357,19 @@ fn logo() -> Html {
 fn bar(req: Option<&Req>) -> Html {
     let viewer = req.and_then(|req| req.viewer.as_ref());
     let live = req.and_then(|req| req.app.find::<LiveStatus>()).map(|status| (status.0)());
-    let query = req
-        .filter(|req| req.path == "/search")
-        .and_then(|req| {
-            url::form_urlencoded::parse(req.query.as_bytes())
-                .find(|(name, _)| name == "q")
-                .map(|(_, value)| value.into_owned())
-        })
-        .unwrap_or_default();
     html! {
         header.bar {
             (brand())
-            form.omni action="/search" method="get" role="search" aria-label="Buscar en Traza" {
+            form.omni action="/search" method="get" role="search" aria-label="Todo Traza" {
                 svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" {
                     circle cx="7" cy="7" r="5.200" {} path d="m11 11 4 4" {}
                 }
-                input type="search" name="q" value=(query) autocomplete="off" spellcheck="false"
-                    placeholder="Busca una empresa, NIT, municipio o fuente"
+                input type="search" name="q" maxlength="120" autocomplete="off" spellcheck="false"
+                    placeholder="Busca un caso, empresa, NIT, municipio o fuente"
                     aria-label="Buscar en Traza" role="combobox" aria-expanded="false"
                     aria-controls="sugerencias" aria-autocomplete="list";
                 kbd aria-hidden="true" { "/" }
-                div.suggest id="sugerencias" role="listbox" aria-label="Sugerencias" {}
+                div.suggest {}
             }
             div.side {
                 @if let Some(live) = live {

@@ -364,7 +364,7 @@ test("the search box finds the pages of help and one's own requests without a mo
   const address = await ask(person, summary);
   await person.goto("/support");
   await person.keyboard.press("/");
-  const found = person.getByRole("listbox", { name: "Sugerencias" }).locator("a");
+  const found = person.getByRole("option");
   await person.keyboard.type("soporte");
   await expect(found.filter({ hasText: "Pedir ayuda" })).toBeVisible();
   await person.keyboard.press("ControlOrMeta+a");

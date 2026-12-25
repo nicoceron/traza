@@ -370,7 +370,7 @@ fn references(draft: &Draft) -> Result<()> {
 
 /// Everyone who changed what is being judged since the policy was applied. An incomplete
 /// history never grants an approval.
-fn preparers(tx: &Tx, head: &Revision) -> Result<BTreeSet<String>> {
+pub(crate) fn preparers(tx: &Tx, head: &Revision) -> Result<BTreeSet<String>> {
     let rows: Vec<String> = tx.values(
         "SELECT payload_json FROM work_revision WHERE tenant_id = ? AND case_id = ?
            AND revision <= ? ORDER BY revision DESC LIMIT ?",

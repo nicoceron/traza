@@ -91,9 +91,10 @@ fn windows(work: &Revision) -> Result<(Vec<Window>, Priority)> {
             .filter_map(|id| work.evidence(id))
             .filter(|item| rule.is_none_or(|rule| policy::satisfies(rule, item)))
             .collect();
-        // A person's check rests on their signed review. Approving looks for its file again.
-        let manual = rule.is_some_and(|rule| rule.collection == Collection::Manual);
-        let signed = manual && check.is_some_and(|c| c.review.settled() && !c.receipt.is_empty());
+        // What a person checked rests on their signed review. When a policy asks for a file,
+        // approving looks for it again.
+        let by_hand = rule.is_none_or(|rule| rule.collection == Collection::Manual);
+        let signed = by_hand && check.is_some_and(|c| c.review.settled() && !c.receipt.is_empty());
         let unanswered = check.is_none_or(|check| {
             check.execution != Execution::Succeeded
                 || matches!(check.outcome, Outcome::NotChecked | Outcome::Unavailable)
@@ -311,6 +312,9 @@ pub struct QueuePage {
     pub projection_watermark: i64,
     pub ordering: &'static str,
     pub default_priority_rule: Priority,
+    /// Cases in every page of this list.
+    #[serde(skip)]
+    pub total: i64,
 }
 
 /// How much is waiting, for the home page.
@@ -345,25 +349,30 @@ pub struct Acknowledgement {
     pub reason: String,
 }
 
+/// Required checks of an indexed version `p` that rest on nothing.
+pub(crate) const MISSING: &str = "(SELECT count(*) FROM review_queue_evidence e
+    WHERE e.sequence = p.sequence AND (e.missing = 1 OR e.observed_from > :asof))";
+
+/// Required checks of an indexed version `p` whose evidence ended, by its own date or because
+/// the private list it was compared with has a newer version.
+pub(crate) const STALE: &str = "(SELECT count(*) FROM review_queue_evidence e
+    WHERE e.sequence = p.sequence AND e.missing = 0 AND e.observed_from <= :asof
+      AND (e.valid_until <= :asof OR EXISTS (SELECT 1 FROM private_list_case_use u
+        WHERE u.tenant_id = p.tenant_id AND u.case_id = p.case_id AND u.case_revision = p.revision
+          AND u.check_id = e.check_id AND u.required = 1 AND NOT EXISTS (
+            SELECT 1 FROM private_list_revision h WHERE h.tenant_id = u.tenant_id
+              AND h.list_id = u.list_id AND h.status = 'active'
+              AND h.content_version = u.list_version AND h.retain_until >= :day
+              AND h.review_due_on >= :day AND h.revision = (SELECT max(r.revision)
+                FROM private_list_revision r WHERE r.tenant_id = u.tenant_id
+                  AND r.list_id = u.list_id)))))";
+
 /// Every open case with its live counts, ranked by the rule of its policy.
 fn ranked() -> String {
     let [gaps, findings] = [Priority::GapsFirst, Priority::FindingsFirst].map(Priority::as_str);
     format!(
         "WITH available AS (
-          SELECT p.*,
-            (SELECT count(*) FROM review_queue_evidence e WHERE e.sequence = p.sequence
-               AND (e.missing = 1 OR e.observed_from > :asof)) AS missing_required,
-            (SELECT count(*) FROM review_queue_evidence e WHERE e.sequence = p.sequence
-               AND e.missing = 0 AND e.observed_from <= :asof AND (e.valid_until <= :asof OR EXISTS (
-                 SELECT 1 FROM private_list_case_use u WHERE u.tenant_id = p.tenant_id
-                   AND u.case_id = p.case_id AND u.case_revision = p.revision
-                   AND u.check_id = e.check_id AND u.required = 1 AND NOT EXISTS (
-                     SELECT 1 FROM private_list_revision h WHERE h.tenant_id = u.tenant_id
-                       AND h.list_id = u.list_id AND h.status = 'active'
-                       AND h.content_version = u.list_version AND h.retain_until >= :day
-                       AND h.review_due_on >= :day AND h.revision = (SELECT max(r.revision)
-                         FROM private_list_revision r WHERE r.tenant_id = u.tenant_id
-                           AND r.list_id = u.list_id))))) AS stale_required,
+          SELECT p.*, {MISSING} AS missing_required, {STALE} AS stale_required,
             (SELECT count(*) FROM review_queue_task t WHERE t.sequence = p.sequence
                AND t.due_date < :day) AS overdue_tasks,
             EXISTS (SELECT 1 FROM review_queue_task t WHERE t.sequence = p.sequence
@@ -468,6 +477,11 @@ const PENDING: &str = "SELECT w.payload_json FROM work_revision w
       AND NOT EXISTS (SELECT 1 FROM review_queue_projection p WHERE p.tenant_id = w.tenant_id
         AND p.case_id = w.case_id AND p.revision = w.revision) LIMIT ?2";
 
+/// Whether some case of the workspace has not been indexed yet.
+pub(crate) fn pending(tx: &Tx) -> Result<bool> {
+    tx.exists(PENDING, (tx.tenant()?, 1))
+}
+
 /// Indexes cases that came from an earlier installation. Returns whether any remain.
 pub fn backfill(tx: &Tx, limit: i64) -> Result<bool> {
     tx.require("internal:review_queue_backfill")?;
@@ -485,7 +499,7 @@ pub fn list(
 ) -> Result<QueuePage> {
     tx.require("case:read")?;
     let (tenant, actor) = (tx.tenant()?, tx.principal_id()?);
-    if tx.exists(PENDING, (tenant, 1))? {
+    if pending(tx)? {
         return Err(Error::unavailable(
             "REVIEW_QUEUE_INDEX_PENDING",
             "La cola se está preparando. Vuelve en unos segundos.",
@@ -503,7 +517,9 @@ pub fn list(
     let owner = (!filters.owner.is_empty()).then_some(&*filters.owner);
     let rows = tx.all(
         &format!(
-            "{} SELECT * FROM ranked WHERE (:query = '' OR instr(fold(title), fold(:query)) > 0)
+            "{}, listed AS (
+               SELECT *, count(*) OVER () AS total FROM ranked
+               WHERE (:query = '' OR instr(fold(title), fold(:query)) > 0)
                AND (:kind IS NULL OR kind = :kind) AND (:owner IS NULL OR owner_id = :owner)
                AND (:state IS NULL OR review_state = :state)
                AND CASE :assignment WHEN 'mine' THEN owner_id = :actor OR assigned_to_me
@@ -515,8 +531,9 @@ pub fn list(
                      WHEN 'current' THEN missing_required + stale_required = 0 ELSE 1 END
                AND CASE :seen WHEN 'hide' THEN NOT acknowledged WHEN 'only' THEN acknowledged
                      ELSE 1 END
-               AND (:rank IS NULL OR priority_rank > :rank OR (priority_rank = :rank
-                     AND (updated_at < :updated OR (updated_at = :updated AND case_id > :last))))
+             ) SELECT * FROM listed
+             WHERE :rank IS NULL OR priority_rank > :rank OR (priority_rank = :rank
+               AND (updated_at < :updated OR (updated_at = :updated AND case_id > :last)))
              ORDER BY priority_rank, updated_at DESC, case_id LIMIT :limit",
             ranked()
         ),
@@ -539,18 +556,19 @@ pub fn list(
             ":last": anchor.as_ref().map(|anchor| &anchor.last),
             ":limit": limit as i64 + 1,
         },
-        raw,
+        |row| Ok((raw(row)?, row.get("total")?)),
     )?;
-    let page = Page::from_rows(rows, limit, &scope, |row| {
+    let page = Page::from_rows(rows, limit, &scope, |(row, _)| {
         vec![as_of.stamp(), watermark.to_string(), row.7.clone(), row.8.clone(), row.9.clone()]
     });
     Ok(QueuePage {
-        items: page.items.iter().map(|row| item(tx, row)).collect::<Result<_>>()?,
+        items: page.items.iter().map(|(row, _)| item(tx, row)).collect::<Result<_>>()?,
         next_cursor: page.next_cursor,
         as_of,
         projection_watermark: watermark,
         ordering: ORDERING,
         default_priority_rule: Priority::DEFAULT,
+        total: page.items.first().map_or(0, |(_, total)| *total),
     })
 }
 

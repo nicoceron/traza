@@ -188,7 +188,7 @@ fn basis(work: &Revision, check: &str) -> Result<Basis> {
     let refused = || {
         Error::invalid(
             "ESCALATION_POLICY_CHECK_REQUIRED",
-            "Solo se escalan verificaciones que pide la política publicada del caso.",
+            "Solo se le pide a otra persona una verificación que esté en la política del caso.",
         )
     };
     let parts = parts(&work.content, &work.evidence, check)
@@ -239,7 +239,9 @@ pub(crate) fn guard_tasks(prior: Option<&Revision>, content: &Content) -> Result
     if kept && known {
         return Ok(());
     }
-    Err(use_command("Esa tarea pertenece a una revisión escalada. Cámbiala desde la revisión."))
+    Err(use_command(
+        "Esa tarea es una revisión que se le pidió a alguien. Cámbiala desde la verificación.",
+    ))
 }
 
 /// A general edit cannot settle something a reviewer was asked to decide.
@@ -256,7 +258,7 @@ pub(crate) fn guard_edit(prior: &Revision, content: &Content) -> Result<()> {
         let old = prior.content.find_check(&check.check_id);
         let active = escalated(&|task, _| task.status == TaskStatus::Open, &check.check_id);
         if check.review == Review::Escalated && Some(check) != old && !active {
-            return Err(use_command("Para escalar una verificación, asígnala a una persona."));
+            return Err(use_command("Para pedir una revisión, elige a la persona que la hará."));
         }
         let controlled = escalated(
             &|task, escalation| {
@@ -282,7 +284,9 @@ pub(crate) fn reopen(prior: Option<&Revision>, draft: &mut Draft) -> Result<bool
             draft.content.task(&old.task_id).is_none_or(|task| task.escalation.is_none())
         });
     if lost {
-        return Err(use_command("Una revisión escalada no se puede quitar."));
+        return Err(use_command(
+            "Una revisión que se le pidió a alguien no se puede quitar. Cancélala.",
+        ));
     }
     let mut stale = Vec::new();
     for (index, task) in draft.content.tasks.iter().enumerate() {

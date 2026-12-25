@@ -10,6 +10,7 @@ use traza_web::{
     ui::{self, Choice, Item, Mark, Section, Tone},
 };
 
+use super::heading;
 use crate::{
     Cases,
     policy::{
@@ -50,10 +51,10 @@ fn status(policy: &Policy) -> Html {
 }
 
 async fn list(caller: Caller, Query(paged): Query<Paged>) -> Out<Page> {
-    let (page, names) = caller.read(|tx| {
-        Ok((caller.get::<Cases>().policies(tx, false, &paged.cursor, 25)?, tx.names()?))
-    })?;
     let manages = caller.can("policy:manage");
+    let (page, names) = caller.read(|tx| {
+        Ok((caller.get::<Cases>().policies(tx, !manages, &paged.cursor, 25)?, tx.names()?))
+    })?;
     Ok(Page::new("Políticas de verificación", Section::Settings)
         .crumb("/ajustes", "Ajustes")
         .lead("Una política dice qué hay que verificar de una empresa y cuánto dura cada evidencia.")
@@ -64,6 +65,7 @@ async fn list(caller: Caller, Query(paged): Query<Paged>) -> Out<Page> {
                     @if manages { (ui::main_btn("/policies/nueva", "Crear una política")) }
                 }))
             } @else {
+                (heading(page.items.len(), page.next_cursor.is_some(), "política", "políticas"))
                 (ui::items(page.items.iter().map(|policy| {
                     let required = policy.content.checks.iter().filter(|c| c.requirement == Requirement::Required).count();
                     Item::new(format!("/policies/{}", policy.policy_id), policy.content.name.as_str())
@@ -80,13 +82,15 @@ async fn list(caller: Caller, Query(paged): Query<Paged>) -> Out<Page> {
 
 async fn show(caller: Caller, Path(id): Path<String>, Query(at): Query<AtVersion>) -> Out<Page> {
     let cases = caller.get::<Cases>();
+    // Drafts are only for whoever writes policies. Everyone else sees what is in force.
+    let manages = caller.can("policy:manage");
     let (policy, versions, names, sources) = caller.read(|tx| {
-        let policy = cases.policy(tx, &id, at.version, false)?;
-        let versions = cases.policy_history(tx, &id, false, None, 20)?.items;
+        let policy = cases.policy(tx, &id, at.version, !manages)?;
+        let versions = cases.policy_history(tx, &id, !manages, None, 20)?.items;
         Ok((policy, versions, tx.names()?, cases.sources(tx)?))
     })?;
     let head = versions.first().is_none_or(|newest| newest.revision == policy.revision);
-    let manages = caller.can("policy:manage") && head;
+    let manages = manages && head;
     let content = &policy.content;
     Ok(Page::new(content.name.as_str(), Section::Settings)
         .crumb("/ajustes", "Ajustes")
@@ -103,7 +107,7 @@ async fn show(caller: Caller, Path(id): Path<String>, Query(at): Query<AtVersion
             div.split {
                 section {
                     h2 { "Qué se verifica" }
-                    (ui::table(["Verificación", "Exigencia", "Cómo", "Vale"]).rows(content.checks.iter().map(|check| vec![
+                    (ui::table(["Verificación", "Exigencia", "Cómo", "Vale"]).label("Qué se verifica").rows(content.checks.iter().map(|check| vec![
                         ui::cell(html! { strong { (check.label) } small { (check.rationale) } }),
                         check.requirement.label().into(),
                         ui::cell(html! { (check.collection.label()) @if let Some(name) = named(check, &sources) { small { (name) } } }),
@@ -205,7 +209,7 @@ fn editor(action: &str, policy: Option<&Policy>, sources: &[(String, String)]) -
     let text = |pick: fn(&PolicyContent) -> String| content.map(pick).unwrap_or_default();
     let starters: Vec<PolicyCheck> =
         content.map_or_else(standard, |content| content.checks.to_vec());
-    ui::form(
+    ui::guarded_form(
         action,
         html! {
             @if let Some(policy) = policy { (ui::hidden("revision", policy.revision)) }

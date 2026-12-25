@@ -1,12 +1,10 @@
-//! What people would change in Traza. The same address answers the search box as one types.
+//! What people would change in Traza.
 
 use serde::Deserialize;
 use traza_cases::Cases;
-use traza_kit::{Error, Kind, Page as Slice, Result, Str, fmt, text::excerpt, unchecked};
+use traza_kit::{Error, Page as Slice, Result, Str, fmt, text::excerpt, unchecked};
 use traza_web::{
-    Caller, Fault, Form, Hit, Html, Out, Page, Query, Response, Routes,
-    axum::response::IntoResponse,
-    html, redirect_with,
+    Caller, Form, Html, Out, Page, Query, Response, Routes, html, redirect_with,
     ui::{self, Item, Section},
 };
 
@@ -18,8 +16,6 @@ use crate::{
 };
 
 const MANY: usize = 25;
-/// Results of each kind that the search box shows while one types.
-const EACH: usize = 4;
 
 pub(super) fn routes() -> Routes {
     Routes::new().page("/sugerencias", page).form("/sugerencias", send)
@@ -28,8 +24,6 @@ pub(super) fn routes() -> Routes {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Asked {
-    /// What somebody is typing in the search box.
-    q: Option<String>,
     /// The page that the person was looking at.
     desde: Option<String>,
     etapa: Option<Stage>,
@@ -44,21 +38,7 @@ struct New {
 }
 unchecked!(Asked, New);
 
-async fn page(
-    caller: std::result::Result<Caller, Fault>,
-    Query(asked): Query<Asked>,
-) -> Out<Response> {
-    if let Some(query) = &asked.q {
-        return match caller {
-            Ok(caller) => Ok(found(query, &caller.find_all(&caller, query, EACH)?).into_response()),
-            // Someone who has not signed in still has a search box, without anything to show.
-            Err(Fault(error)) if error.kind() == Kind::Unauthorized => {
-                Ok(Html::default().into_response())
-            }
-            Err(fault) => Err(fault),
-        };
-    }
-    let caller = caller?;
+async fn page(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
     let everybody = caller.can("support:triage");
     let ideas = if everybody { queue(&caller, &asked)? } else { mine(&caller, &asked)? };
     let reviews = if caller.can("quality:review") && caller.can("case:read") {
@@ -69,38 +49,16 @@ async fn page(
     let page = Page::new("Sugerencias", Section::None)
         .crumb("/support", "Ayuda")
         .lead("Qué cambiarías de Traza y qué se decidió sobre cada idea.");
-    Ok(page
-        .body(html! {
-            div.split {
-                div.stack {
-                    @if everybody && asked.desde.is_none() { (ideas) (new(None)) }
-                    @else { (new(asked.desde.as_deref())) (ideas) }
-                    (pending(&reviews))
-                }
-                aside.stack { (next(&caller)) }
+    Ok(page.body(html! {
+        div.split {
+            div.stack {
+                @if everybody && asked.desde.is_none() { (ideas) (new(None)) }
+                @else { (new(asked.desde.as_deref())) (ideas) }
+                (pending(&reviews))
             }
-        })
-        .into_response())
-}
-
-/// Results for the search box, under a heading for each kind.
-fn found(query: &str, hits: &[Hit]) -> Html {
-    let mut groups: Vec<(&str, Vec<&Hit>)> = Vec::new();
-    for hit in hits {
-        match groups.iter_mut().find(|(name, _)| *name == hit.group) {
-            Some((_, list)) => list.push(hit),
-            None => groups.push((hit.group, vec![hit])),
+            aside.stack { (next(&caller)) }
         }
-    }
-    html! {
-        @if groups.is_empty() { p { "Nada en Traza se llama «" (query.trim()) "»." } }
-        @for (name, hits) in &groups {
-            div role="group" aria-label=(name) {
-                span { (name) }
-                @for hit in hits { a href=(hit.href) { (hit.title) @if !hit.detail.is_empty() { small { (hit.detail) } } } }
-            }
-        }
-    }
+    }))
 }
 
 /// A page of this installation. Anything else is not where the person was.

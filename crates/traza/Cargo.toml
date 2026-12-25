@@ -11,6 +11,7 @@ repository.workspace = true
 chrono.workspace = true
 clap.workspace = true
 fs4.workspace = true
+futures.workspace = true
 maud.workspace = true
 parking_lot.workspace = true
 serde.workspace = true

@@ -50,7 +50,8 @@ test("otra empresa responde desde un teléfono y el equipo recibe lo que firmó"
     await follow(lucia, "Atrás");
     await follow(lucia, "Seguir donde ibas");
     await expect(nit(lucia)).toHaveValue("999000101");
-    await nit(lucia).press("End");
+    // Pressing the empty part of the field leaves the cursor after what is written.
+    await nit(lucia).click();
     await nit(lucia).pressSequentially("-0");
     await expect(lucia.getByText("Borrador guardado")).toBeVisible();
     await lucia.goto("about:blank");

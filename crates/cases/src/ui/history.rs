@@ -3,15 +3,12 @@
 use serde::Deserialize;
 use traza_kit::{time, unchecked};
 use traza_web::{
-    Caller, Html, Out, Page, Path, Query, Routes, html,
+    Caller, Out, Page, Path, Query, Routes, html,
     ui::{self, Section},
 };
 
-use super::{Sheet, href, words};
-use crate::{
-    Cases,
-    work::{HistoryItem, OwnerChange},
-};
+use super::{Sheet, changes, href, words};
+use crate::Cases;
 
 pub(super) fn routes() -> Routes {
     Routes::new()
@@ -33,12 +30,19 @@ async fn history(
 ) -> Out<Page> {
     let (sheet, page) = caller.read(|tx| {
         let cases = caller.get::<Cases>();
-        Ok((Sheet::open(tx, &case, cases)?, cases.history(tx, &case, paged.cursor.as_deref(), 20)?))
+        let page = changes::steps(tx, cases, &case, paged.cursor.as_deref(), 20)?;
+        Ok((Sheet::open(tx, &case, cases)?, page))
     })?;
     let entries: Vec<_> = page
         .items
         .iter()
-        .map(|item| (item.summary.updated_at, headline(&sheet, item), detail(&sheet, item)))
+        .map(|step| {
+            let title = html! {
+                a href=(sheet.href(&format!("historial/{}", step.revision))) { "Versión " (step.revision) }
+                " de " (step.who)
+            };
+            (step.at, title, step.detail())
+        })
         .collect();
     Ok(sheet.page(html! {
         section.narrow {
@@ -48,30 +52,6 @@ async fn history(
             (ui::pager(page.next_cursor.as_deref()))
         }
     }))
-}
-
-fn headline(sheet: &Sheet, item: &HistoryItem) -> Html {
-    let summary = &item.summary;
-    html! {
-        a href=(sheet.href(&format!("historial/{}", summary.revision))) { "Versión " (summary.revision) }
-        " de " (sheet.names.of(&summary.updated_by))
-    }
-}
-
-fn detail(sheet: &Sheet, item: &HistoryItem) -> Option<Html> {
-    let reason = item.reopened_reason.as_deref().map(words::reopened);
-    if reason.is_none() && item.owner_changes.is_empty() {
-        return None;
-    }
-    let moved = |change: &OwnerChange| {
-        let what = if change.scope == "case" { "El caso" } else { "Una tarea" };
-        let (before, after) = (sheet.names.of(&change.before), sheet.names.of(&change.after));
-        format!("{what} pasó de {before} a {after}")
-    };
-    Some(html! {
-        @if let Some(reason) = reason { div { (reason) ". La decisión volvió a quedar pendiente." } }
-        @for change in &item.owner_changes { div { (moved(change)) } }
-    })
 }
 
 async fn version(caller: Caller, Path((case, revision)): Path<(String, i64)>) -> Out<Page> {
@@ -96,18 +76,18 @@ async fn version(caller: Caller, Path((case, revision)): Path<(String, i64)>) ->
             }
             @if !content.checks.is_empty() {
                 section { h2 { "Verificaciones" }
-                    (ui::table(["Verificación", "Resultado", "Revisión"]).rows(content.checks.iter().map(|check| {
+                    (ui::table(["Verificación", "Resultado", "Revisión"]).label("Verificaciones").rows(content.checks.iter().map(|check| {
                         vec![check.label.as_str().into(), words::support(check).into(), words::review(check.review).into()]
                     }))) }
             }
             @if !content.tasks.is_empty() {
                 section { h2 { "Tareas" }
-                    (ui::table(["Tarea", "Responsable", "Estado"]).rows(content.tasks.iter().map(|task| {
-                        vec![task.title.as_str().into(), names.of(&task.owner).into(), task.status.label().into()]
+                    (ui::table(["Tarea", "Responsable", "Estado"]).label("Tareas").rows(content.tasks.iter().map(|task| {
+                        vec![words::task(&task.title).into(), names.of(&task.owner).into(), task.status.label().into()]
                     }))) }
             }
             section { h2 { "Evidencia" }
-                (ui::table(["Evidencia", "Tipo", "Leída"]).rows(work.evidence.iter().map(|item| {
+                (ui::table(["Evidencia", "Tipo", "Leída"]).label("Evidencia").rows(work.evidence.iter().map(|item| {
                     vec![item.title().into(), item.kind.label().into(), time::moment(item.observed_at).into()]
                 }))) }
             (ui::more("Huella de esta versión", html! {

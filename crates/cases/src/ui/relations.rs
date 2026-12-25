@@ -9,7 +9,7 @@ use traza_web::{
     ui::{self, Choice, Tone},
 };
 
-use super::{Sheet, back, words};
+use super::{back, desk::Desk, words};
 use crate::{
     Cases,
     citation::{Citation, DocumentText},
@@ -30,60 +30,77 @@ pub(super) fn routes() -> Routes {
 
 async fn relations(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let cases = caller.get::<Cases>();
-    let (sheet, view, quotes) = caller.read(|tx| {
-        let sheet = Sheet::open(tx, &case, cases)?;
-        let view = cases.relationships(tx, &sheet.work)?;
-        let quotes = cases.quotes(tx, &sheet.work)?;
-        Ok((sheet, view, quotes))
+    let (desk, sides, view, quotes) = caller.read(|tx| {
+        let desk = Desk::open(tx, &case, cases)?;
+        let named = |side| cases.named_side(tx, &desk.work, side);
+        let list = desk.work.content.relationship_assertions.iter();
+        let sides = list
+            .map(|item| Ok((named(&item.terms.source)?, named(&item.terms.target)?)))
+            .collect::<Result<Vec<_>>>()?;
+        let view = cases.relationships(tx, &desk.work)?;
+        let quotes = cases.quotes(tx, &desk.work)?;
+        Ok((desk, sides, view, quotes))
     })?;
-    let list = &sheet.work.content.relationship_assertions;
+    let list = desk.work.content.relationship_assertions.iter().zip(&view.items).zip(&sides);
     let edits = caller.can("case:write");
-    Ok(sheet.page(html! {
+    Ok(desk.page(html! {
         section {
             h2 { "Relaciones registradas" }
             p.muted { "Son afirmaciones de tu equipo dentro de este caso. No se publican ni se mezclan con otras empresas." }
-            @if list.is_empty() { p { "No hay relaciones registradas." } }
-            @for (item, state) in list.iter().zip(&view.items) { (one(&sheet, item, state, &caller)) }
+            @if sides.is_empty() { p { "No hay relaciones registradas." } }
+            @for ((item, state), (source, target)) in list { (one(&desk, item, state, source, target, &caller)) }
         }
-        @if edits { (recorder(&sheet, &quotes)) }
+        @if edits { (recorder(&desk, &quotes)) }
     }))
 }
 
 fn one(
-    sheet: &Sheet,
+    desk: &Desk,
     item: &Relationship,
     state: &RelationshipInterpretation,
+    source: &str,
+    target: &str,
     caller: &Caller,
 ) -> Html {
-    let side =
-        |label: &Option<String>| label.clone().unwrap_or_else(|| "Dato no disponible".into());
+    let writers: Vec<_> = item.material_authors.iter().map(|id| desk.names.of(id)).collect();
     let path = format!("relaciones/{}", item.assertion_id);
-    let decided = [RelationReview::Accepted, RelationReview::Rejected, RelationReview::Disputed]
-        .map(|review| Choice::new(review.as_str(), review.label()));
+    let author = item.material_authors.iter().any(|id| **id == *caller.viewer.principal);
+    let decided: Vec<_> =
+        [RelationReview::Accepted, RelationReview::Rejected, RelationReview::Disputed]
+            .into_iter()
+            .filter(|review| !author || *review != RelationReview::Accepted)
+            .map(|review| Choice::new(review.as_str(), review.label()))
+            .collect();
     let open = item.review != RelationReview::Withdrawn;
     html! {
-        article {
-            h3 { (side(&state.source_label)) " " (item.terms.relation.label().to_lowercase()) " " (side(&state.target_label)) }
-            div.row { (words::relation(item.review)) @if state.evidence_state != EvidenceState::Current { (ui::line_with(ui::Line::Review, state.evidence_state.label())) } }
+        article.stack.tight id=(item.assertion_id) {
+            h3 { (source) " " (item.terms.relation.label().to_lowercase()) " " (target) }
+            div.row {
+                (words::relation(item.review))
+                @if open && state.evidence_state != EvidenceState::Current { (ui::line_with(ui::Line::Review, state.evidence_state.label())) }
+            }
             p { (item.rationale) }
             @for quote in &state.quotes { blockquote { "«" (excerpt(quote, 400)) "»" } }
             (ui::facts([
-                ("Registró", html! { (sheet.names.of(&item.updated_by)) }),
+                ("La registró", html! { (writers.join(", ")) }),
                 ("A la fecha", html! { (time::date(item.terms.as_of)) }),
                 ("Desde", html! { @match item.terms.valid_from { Some(day) => (time::date(day)), None => "Sin dato" } }),
                 ("Hasta", html! { @match item.terms.valid_to { Some(day) => (time::date(day)), None => "Sin dato" } }),
             ]))
-            @if !item.review_reason.is_empty() { p.muted { "Revisión: " (item.review_reason) } }
+            @if let (Some(who), Some(when)) = (&item.reviewed_by, item.reviewed_at) {
+                p.muted { (desk.names.of(who)) @if open { " la revisó" } @else { " la retiró" } " el " (time::moment(when)) ". " (item.review_reason) }
+            }
             @if open && caller.can("case:review") {
-                (ui::more("Revisar esta relación", sheet.form(&path, html! {
+                (ui::more(if item.reviewed_by.is_some() { "Cambiar la revisión" } else { "Revisar esta relación" }, desk.long_form(&path, &format!("La revisión de la relación con {target}"), html! {
                     (ui::hidden("assertion", &item.sha256))
+                    @if author { p.muted { "La escribiste tú, así que aceptarla le toca a otra persona." } }
                     (ui::radios("review", "Tu conclusión", &decided, ""))
                     (ui::textarea("rationale", "Razón").max(2000).hint("Al menos diez caracteres."))
                     (ui::submit("Guardar revisión"))
                 })))
             }
             @if open && caller.can("case:write") {
-                (ui::more("Retirar esta relación", sheet.form(&format!("{path}/retirar"), html! {
+                (ui::more("Retirar esta relación", desk.long_form(&format!("{path}/retirar"), &format!("El retiro de la relación con {target}"), html! {
                     (ui::hidden("assertion", &item.sha256))
                     (ui::textarea("rationale", "Por qué la retiras").max(2000).hint("Al menos diez caracteres."))
                     (ui::submit("Retirar"))
@@ -104,12 +121,12 @@ fn decode(value: &str, field: &str) -> Result<Citation> {
         .map_err(|_| Error::validation(Some(field.into()), "FIELD_REQUIRED"))
 }
 
-fn recorder(sheet: &Sheet, quotes: &[(DocumentText, String)]) -> Html {
+fn recorder(desk: &Desk, quotes: &[(DocumentText, String)]) -> Html {
     if quotes.is_empty() {
         return ui::note(
             Tone::Info,
             "Para registrar una relación hace falta un documento",
-            html! { "Sube el documento y marca los datos que la prueban. " a href=(sheet.href("documentos")) { "Ir a documentos" } },
+            html! { "Sube el documento y marca los datos que la prueban. " a href=(desk.href("documentos")) { "Ir a documentos" } },
         );
     }
     let read: Vec<_> =
@@ -117,7 +134,7 @@ fn recorder(sheet: &Sheet, quotes: &[(DocumentText, String)]) -> Html {
     html! {
         section {
             h2 { "Registrar una relación" }
-            (sheet.form("relaciones", html! {
+            (desk.long_form("relaciones", "Una relación nueva", html! {
                 (ui::radios("relation", "La empresa del caso", &options!(Relation), ""))
                 (ui::select("target", "Con quién o dónde", read.clone()).hint("Elige el dato leído en un documento que lo nombra. La relación solo se acepta con datos que otra persona ya revisó."))
                 (ui::multi("support", "Qué lo demuestra", &read, &[]))
@@ -188,6 +205,8 @@ async fn record(
     let citations =
         form.support.iter().map(|text| decode(text, "support")).collect::<Result<_>>()?;
     let target = decode(&form.target, "target")?;
+    let id = crate::short_id("relationship-", &json!([case, key.as_str()]))?;
+    let place = format!("relaciones#{id}");
     command(&caller, &case, form.revision, &key, |tx, cases, work| {
         let subject = work
             .evidence
@@ -197,7 +216,7 @@ async fn record(
         let body = RecordRelationship {
             expected_revision: work.revision,
             expected_sha256: work.sha256.clone(),
-            assertion_id: crate::short_id("relationship-", &json!([case, key.as_str()]))?,
+            assertion_id: id,
             prior_sha256: None,
             terms: Terms {
                 source: Endpoint::Directory {
@@ -220,7 +239,7 @@ async fn record(
         body.check()?;
         cases.record_relationship(tx, &case, &body, &key)
     })?;
-    Ok(back(&case, "relaciones", "Relación registrada"))
+    Ok(back(&case, &place, "Relación registrada"))
 }
 
 async fn review(
@@ -239,7 +258,7 @@ async fn review(
         body.check()?;
         cases.review_relationship(tx, &case, &id, &body, &key)
     })?;
-    Ok(back(&case, "relaciones", "Revisión guardada"))
+    Ok(back(&case, &format!("relaciones#{id}"), "Revisión guardada"))
 }
 
 async fn withdraw(
@@ -256,5 +275,5 @@ async fn withdraw(
         };
         cases.withdraw_relationship(tx, &case, &id, &body, &key)
     })?;
-    Ok(back(&case, "relaciones", "Relación retirada"))
+    Ok(back(&case, &format!("relaciones#{id}"), "Relación retirada"))
 }
