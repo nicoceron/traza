@@ -1,5 +1,6 @@
 /** The map: what it draws, what it counts and every way of asking about another place. */
 import { devices } from "@playwright/test";
+import { now } from "../support/clock.js";
 import {
   CENTER,
   CORNER,
@@ -138,7 +139,7 @@ test("the keyboard alone reads any place", async ({ page }) => {
 });
 
 test("crashes are hexagons from afar, points from near, and a filter changes both", async ({ page }) => {
-  const year = new Date().getFullYear();
+  const year = now().getFullYear();
   const recent = crashes.filter((crash) => crash.year >= 2022 && crash.year <= year);
   const deadly = recent.filter((crash) => crash.severity === "CON MUERTOS");
   const map = await CityMap.open(page, "layer=bogota-crashes");

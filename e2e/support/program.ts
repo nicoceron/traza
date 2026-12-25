@@ -5,6 +5,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+// The program opens on the same day as the tests.
+import "./clock.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 const BUILT = process.env.TRAZA_BIN;

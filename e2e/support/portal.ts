@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
 import { zstdDecompressSync } from "node:zlib";
+import { now } from "./clock.ts";
 import { NOWHERE } from "./program.ts";
 import { json, listen } from "./server.ts";
 
@@ -153,7 +154,7 @@ export class Portal {
     const columns = table.columns.map(([name, type]) => `"${name}" ${type === "Number" ? "NUMERIC" : "TEXT"}`);
     this.#db.exec(`DROP TABLE IF EXISTS "${table.dataset}"`);
     this.#db.exec(`CREATE TABLE "${table.dataset}" (":id" TEXT PRIMARY KEY, ":updated_at" TEXT, ${columns.join(", ")})`);
-    this.#tables.set(table.dataset, { ...table, updated: Date.now() });
+    this.#tables.set(table.dataset, { ...table, updated: now().getTime() });
     this.add(table.dataset, table.rows);
   }
 
@@ -202,7 +203,7 @@ export class Portal {
   }
 
   #stamp(table: Kept) {
-    table.updated = Math.max(Date.now(), table.updated + 1000);
+    table.updated = Math.max(now().getTime(), table.updated + 1000);
     return new Date(table.updated).toISOString();
   }
 

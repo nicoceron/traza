@@ -1,4 +1,6 @@
 {"dataset":"c82u-588k","name":"Personas Naturales, Personas Jurídicas y Entidades Sin Ánimo de Lucro",
+"as_of":"2026-12-25",
+"renewals":["fecha_renovacion","ultimo_ano_renovado"],
 "columns":[[":id","Text"],["codigo_camara","Text"],["camara_comercio","Text"],["matricula","Text"],["inscripcion_proponente","Text"],["razon_social","Text"],["sigla","Text"],["clase_identificacion","Text"],["codigo_clase_identificacion","Text"],["numero_identificacion","Text"],["nit","Text"],["digito_verificacion","Text"],["cod_ciiu_act_econ_pri","Text"],["cod_ciiu_act_econ_sec","Text"],["fecha_matricula","Text"],["fecha_renovacion","Text"],["ultimo_ano_renovado","Text"],["fecha_vigencia","Text"],["fecha_cancelacion","Text"],["codigo_tipo_sociedad","Text"],["tipo_sociedad","Text"],["codigo_organizacion_juridica","Text"],["organizacion_juridica","Text"],["codigo_categoria_matricula","Text"],["categoria_matricula","Text"],["codigo_estado_matricula","Text"],["estado_matricula","Text"],["fecha_actualizacion","Text"]],
 "index":["nit","cod_ciiu_act_econ_pri"],
 "rows":[

@@ -48,7 +48,6 @@ for (const [name, address] of PAGES) {
 }
 
 test("on a phone somebody goes from what they sell to the process that is open", async ({ page }) => {
-  test.skip(Date.now() > Date.parse("2027-01-22"), "the sample process of the city hall has closed");
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/customers");
   await page.getByLabel("Qué vendes").fill("papel");

@@ -4,6 +4,7 @@
  */
 import { createHash, createHmac, generateKeyPairSync, randomBytes, sign, type KeyObject } from "node:crypto";
 import type { ServerResponse } from "node:http";
+import { now } from "../support/clock.js";
 import { json, listen, type Json } from "../support/server.js";
 
 const base64 = (value: string | Buffer) => Buffer.from(value).toString("base64url");
@@ -108,7 +109,7 @@ export async function signInService() {
       back.searchParams.set("iss", service.origin);
       if (form.get("cancel")) back.searchParams.set("error", "access_denied");
       else {
-        const now = Math.floor(Date.now() / 1000);
+        const issued = Math.floor(now().getTime() / 1000);
         const email = form.get("email") ?? "";
         const code = token();
         const claims = {
@@ -119,8 +120,8 @@ export async function signInService() {
           email_verified: true,
           name: form.get("name") || undefined,
           nonce: form.get("nonce"),
-          iat: now,
-          exp: now + 3600,
+          iat: issued,
+          exp: issued + 3600,
         };
         codes.set(code, {
           claims,

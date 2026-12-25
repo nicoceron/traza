@@ -1,5 +1,6 @@
 /** Removing the files of reports once the time to keep their case is over, and what keeps them until then. */
 import { expect, test, type Page } from "@playwright/test";
+import { now } from "../support/clock.js";
 import { ask, cover, idOf, issue, openCase, outside, person, reported, said, section, send, share, title, unique, type State } from "./reports.js";
 
 test.describe.configure({ mode: "parallel", timeout: 120_000 });
@@ -18,7 +19,7 @@ const keep = (page: Page, path: string, expected_version: number, access: "activ
   send<Kept>(page.request, `/v1/lifecycle/cases/${idOf(path)}`, {
     expected_version,
     access,
-    retain_until: new Date(Date.now() + days * 86_400_000).toISOString(),
+    retain_until: now(days).toISOString(),
     reason: "Lo pide el contrato con la empresa.",
   });
 /** Closes a new case that nobody has to keep any longer. */

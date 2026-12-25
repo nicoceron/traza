@@ -15,7 +15,7 @@ use tokio::{
 use tracing_subscriber::EnvFilter;
 use traza_access::{local, settings};
 use traza_db::{Db, Pepper};
-use traza_kit::{Error, Result};
+use traza_kit::{Error, Result, time};
 use traza_net::{Access, Lake, Net, NetConfig, Partner};
 use traza_web::{App, Config, Mode, Shared, ui::LiveStatus};
 use url::Url;
@@ -190,6 +190,21 @@ async fn keep(app: Shared) -> Result<()> {
 
 fn written(name: &str) -> Option<String> {
     std::env::var(name).ok().map(|value| value.trim().to_owned()).filter(|value| !value.is_empty())
+}
+
+/// Tests look at made-up data of one day, so they make Traza live in it. It only works where
+/// something stands in for every source.
+pub fn calendar() -> Result<()> {
+    let Some(days) = written("TRAZA_DAYS_BACK") else { return Ok(()) };
+    let days = days.parse().ok().filter(|_| written("TRAZA_REROUTE").is_some());
+    let days = days.ok_or_else(|| {
+        Error::invalid(
+            "DAYS_BACK_INVALID",
+            "TRAZA_DAYS_BACK es un número de días y solo sirve en pruebas, junto con TRAZA_REROUTE.",
+        )
+    })?;
+    time::go_back(days);
+    Ok(())
 }
 
 /// Recorded sources that stand in for the real ones, as `host=http://127.0.0.1:port` or `*=` for

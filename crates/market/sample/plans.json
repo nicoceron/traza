@@ -1,4 +1,6 @@
 {"dataset":"9sue-ezhx","name":"SECOPII - Plan Anual De Adquisiciones Detalle",
+"as_of":"2026-12-25",
+"months":["annio","fecha_esperada_de_inicio","fecha_esperada_de_recepcion"],
 "columns":[[":id","Text"],["id","Text"],["identificador_unico","Text"],["descripcion","Text"],["fecha_esperada_de_inicio","Text"],["fecha_esperada_de_recepcion","Text"],["duracion_esperada","Number"],["unidad_de_duracion_esperada","Text"],["origen_recursos","Text"],["valor_total_esperado","Number"],["valor_esperado_de_presupuesto","Number"],["requiere_vigencias_futuras","Text"],["estado_de_solicitud_de","Text"],["modalidad","Text"],["categorias_unspsc","Text"],["seleccion_abreviada_o_acuerdo","Checkbox"],["url_proceso","Url"],["codigo_entidad","Text"],["nombre_entidad","Text"],["nit_entidad","Text"],["annio","Number"],["tipo","Text"],["version_del_paa","Number"],["fecha_version","Text"]],
 "index":[":id","nit_entidad","annio"],
 "rows":[

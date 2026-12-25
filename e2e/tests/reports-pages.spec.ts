@@ -4,6 +4,7 @@
  */
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { now } from "../support/clock.js";
 import { bring, choose, createList, decide, idOf, issue, openCase, pathOf, press, reported, said, send, title, unique } from "./reports.js";
 
 test.describe.configure({ mode: "parallel", timeout: 240_000 });
@@ -154,7 +155,7 @@ test("what is kept, what may go and its receipt", async ({ page }) => {
   await send(page.request, `/v1/lifecycle/cases/${id}`, {
     expected_version: 0,
     access: "restricted",
-    retain_until: new Date(Date.now() - 1000).toISOString(),
+    retain_until: new Date(now().getTime() - 1000).toISOString(),
     reason: HARD,
   });
   wrong.push(...(await look(page, ["/lifecycle/informes?estado=listos", `/lifecycle/informes/${id}`])));

@@ -2,6 +2,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, type Page } from "@playwright/test";
+import { now as moment } from "../support/clock.js";
 import { CLIENT, type Lie } from "./access.providers.js";
 import {
   ask, confirm, email, enter, hosting, inside, nothingWritten, openSpace, outside, paidSpace,
@@ -11,7 +12,7 @@ import { button, heading, look } from "./access.steps.js";
 
 hosting();
 
-const now = () => Math.floor(Date.now() / 1000);
+const now = () => Math.floor(moment().getTime() / 1000);
 const UNKNOWN = "No se pudo confirmar quién eres.";
 const UNCONFIRMED = "Tu cuenta tiene un correo sin confirmar.";
 const ANOTHER = "El intento de entrar venció o ya se usó.";

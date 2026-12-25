@@ -1,5 +1,6 @@
 /** What the specs of cases share: people, companies and the steps a person repeats. */
 import { expect, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
+import { day, now } from "../support/clock.js";
 
 /** People who share the computer. Only the first two exist in every installation. */
 export const PEOPLE = {
@@ -38,10 +39,7 @@ export function unique(title: string): string {
   return `${title} ${Date.now().toString(36)}${process.pid.toString(36)}${used}`;
 }
 
-/** A calendar day in Bogotá, some days from now, as a date field takes it. */
-export function day(fromNow: number): string {
-  return new Date(Date.now() + fromNow * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
-}
+export { day };
 
 /** The key that makes a repeated request count once. A title ends with what makes it unique. */
 const keyOf = (title: string) => `spec-${title.replace(/[^A-Za-z0-9]/g, "").slice(-100)}`;
@@ -118,7 +116,7 @@ type Row = { observation_id: string; buyer_name: string; description: string; en
 
 /** Saves purchases as a person does from the search, and returns the case and what they chose. */
 export async function savePurchases(request: APIRequestContext, title: string): Promise<{ path: string; rows: Row[] }> {
-  const year = new Date().getFullYear();
+  const year = now().getFullYear();
   for (const wanted of [year, year - 1, year - 2]) {
     const reply = await request.get("/v1/buyer-discovery", { params: { stage: "contracts", term: "papel", year: wanted, limit: 20 } });
     expect(reply.status(), await reply.text()).toBe(200);

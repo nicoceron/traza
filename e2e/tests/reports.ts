@@ -1,6 +1,7 @@
 /** What the specs of private lists and reports share: people, cases, files and the steps a person repeats. */
 import { readFile } from "node:fs/promises";
 import { expect, type APIRequestContext, type Browser, type BrowserContextOptions, type Locator, type Page } from "@playwright/test";
+import { day } from "../support/clock.js";
 import type { Cell } from "../support/xlsx.js";
 
 /** People who share the computer. Only Marta exists in every installation, and Lucía works in another company. */
@@ -40,10 +41,7 @@ export function unique(title: string): string {
 /** One word that nobody else writes, so finding it anywhere means something. */
 export const word = (start: string) => unique(start).replace(" ", "");
 
-/** A calendar day in Bogotá, some days from now, as a date field takes it. */
-export function day(fromNow: number): string {
-  return new Date(Date.now() + fromNow * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
-}
+export { day };
 
 export async function press(root: Page | Locator, name: string) {
   await root.getByRole("button", { name, exact: true }).click();

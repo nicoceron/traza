@@ -1,6 +1,7 @@
 use std::{
     fmt,
     ops::{Add, Deref, Sub},
+    sync::OnceLock,
 };
 
 use chrono::{
@@ -15,9 +16,19 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct At(DateTime<Utc>);
 
+/// How far behind the clock of this process runs.
+static BEHIND: OnceLock<TimeDelta> = OnceLock::new();
+
+/// Makes this process live some days ago, or ahead with a negative number. Only tests do it,
+/// because their data is of one day.
+pub fn go_back(days: i32) {
+    let _ = BEHIND.set(TimeDelta::days(days.into()));
+}
+
 impl At {
     pub fn now() -> Self {
-        Self(Utc::now().trunc_subsecs(6))
+        let behind = BEHIND.get().copied().unwrap_or_default();
+        Self((Utc::now() - behind).trunc_subsecs(6))
     }
 
     pub fn new(value: DateTime<Utc>) -> Self {

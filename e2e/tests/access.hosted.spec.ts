@@ -1,5 +1,6 @@
 /** Workspaces of other organizations: opening one, paying for it, inviting people and what each one may do. */
 import { expect, type Page } from "@playwright/test";
+import { day } from "../support/clock.js";
 import {
   accept, ask, confirm, email, enter, hosting, inside, invite, lapse, linkOf, mate, nothingWritten,
   openSpace, outside, paidSpace, pay, payments, secrets, test, traza,
@@ -266,8 +267,8 @@ test("quien opera el servicio enciende un plan que se pagó con factura", async 
   await host.getByLabel("Número de la factura o motivo").fill("Factura 1042");
   await button(host, "Encender el plan").click();
   await expect(host.getByText("Elige una fecha desde hoy.")).toBeVisible();
-  const day = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
-  await host.getByLabel("Último día").fill(day);
+  const last = day(90);
+  await host.getByLabel("Último día").fill(last);
   await button(host, "Encender el plan").click();
   await expect(note(host, "Listo. El plan ya está encendido.")).toBeVisible();
   await expect(host.getByText("Con factura", { exact: true })).toBeVisible();

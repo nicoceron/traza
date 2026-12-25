@@ -8,6 +8,7 @@ import { createServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
+import { now } from "../support/clock.js";
 import { folder, open, run } from "../support/program.js";
 
 async function freePort(): Promise<number> {
@@ -35,7 +36,7 @@ export async function installation(settings: Record<string, string> = {}) {
     /** Lets the term of everything in a table run out, as if days had passed. */
     expire(table: string) {
       const db = new DatabaseSync(join(path, "app.sqlite"), { timeout: 10_000 });
-      db.prepare(`UPDATE ${table} SET expires_at = ?`).run(new Date(Date.now() - 60_000).toISOString());
+      db.prepare(`UPDATE ${table} SET expires_at = ?`).run(new Date(now().getTime() - 60_000).toISOString());
       db.close();
     },
     /** Makes days go by for the plans of everyone. */

@@ -1,4 +1,5 @@
 {"dataset":"qmzu-gj57","name":"SECOP II - Proveedores Registrados",
+"as_of":"2026-12-25",
 "columns":[[":id","Text"],[":updated_at","Calendar date"],["codigo","Text"],["nombre","Text"],["nit","Text"],["es_entidad","Text"],["es_grupo","Text"],["esta_activa","Text"],["fecha_creacion","Calendar date"],["codigo_categoria_principal","Text"],["descripcion_categoria_principal","Text"],["pais","Text"],["departamento","Text"],["municipio","Text"],["tipo_empresa","Text"],["espyme","Text"],["ubicacion","Text"]],
 "index":["codigo","nit"],
 "rows":[

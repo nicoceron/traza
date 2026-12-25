@@ -1,6 +1,7 @@
 /** What the specs of sources, usage and help share: people and the steps that a person repeats. */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type APIRequestContext, type APIResponse, type Browser, type Locator, type Page } from "@playwright/test";
+import { day } from "../support/clock.js";
 
 /** What a role is called on the team page, and who has it in the servers with sample people. */
 const ROLES = {
@@ -111,7 +112,7 @@ export async function newCase(request: APIRequestContext, title: string): Promis
       title,
       content: {
         owner: "usr_local",
-        scope: { question: "¿Quién puede entregar papel?", geography: "Bogotá", as_of: new Date().toISOString().slice(0, 10) },
+        scope: { question: "¿Quién puede entregar papel?", geography: "Bogotá", as_of: day() },
       },
       // Servers without a directory of companies take any well-formed one.
       candidate_ids: [candidates[0]?.candidate_id ?? `company-candidate-${"a1".repeat(32)}`],

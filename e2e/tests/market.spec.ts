@@ -90,7 +90,6 @@ test("chosen contracts become an opportunity that keeps them", async ({ page }) 
 });
 
 test("an open process and a purchase plan can be saved too", async ({ page }) => {
-  test.skip(Date.now() > Date.parse("2027-07-31"), "the sample plans have started by then");
   for (const [tab, order] of [["Procesos abiertos", "Primero los que cierran antes"], ["Planes de compra", "Primero los que empiezan antes"]] as const) {
     const name = unique(tab);
     await page.goto("/customers?q=papel");

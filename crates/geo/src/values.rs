@@ -3,7 +3,7 @@
 //! Nothing is corrected or guessed. What the source leaves empty is missing. What breaks a rule is
 //! treated as not published and counted apart, so that people can see how often it happened.
 
-use chrono::{DateTime, Datelike, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, NaiveDate};
 use serde_json::Value;
 
 use crate::layers::{Derived, Field, Stored};
@@ -38,7 +38,7 @@ pub fn read(field: &Field, raw: &Value) -> Outcome {
         None => match field.stored {
             Stored::Text => text(field, raw),
             Stored::Date => day(raw)
-                .filter(|day| (1990..=Utc::now().year() + 1).contains(&day.year()))
+                .filter(|day| (1990..=traza_kit::time::today().year() + 1).contains(&day.year()))
                 .map(|day| day.to_string().into()),
             _ => number(raw).and_then(|value| {
                 if field.stored.is_whole() { whole(field, value) } else { measure(field, value) }

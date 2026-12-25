@@ -1,6 +1,6 @@
 //! Road crashes: how many, how serious, when and where.
 
-use chrono::{Datelike, Utc};
+use chrono::Datelike;
 use traza_kit::Result;
 
 use super::{Asked, Distribution, Outcome, Shape, Share, Tally, total};
@@ -9,7 +9,7 @@ const FIRST_YEAR: i64 = 2015;
 
 pub(super) fn read(asked: &Asked<'_>) -> Result<Outcome> {
     let layer = asked.layer;
-    let last_year = i64::from(Utc::now().year());
+    let last_year = i64::from(traza_kit::time::today().year());
     let mut count = 0_u64;
     let mut hours = [0_u64; 24];
     let mut years = vec![0_u64; (last_year - FIRST_YEAR + 1) as usize];

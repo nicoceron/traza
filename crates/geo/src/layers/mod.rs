@@ -11,7 +11,7 @@ mod zones;
 
 use std::sync::LazyLock;
 
-use chrono::{Datelike, NaiveDate, Utc};
+use chrono::{Datelike, NaiveDate};
 use serde_json::{Map, Value, json};
 use traza_kit::{Error, Result, choice};
 
@@ -391,7 +391,7 @@ impl Layer {
         match self.reading {
             Reading::Buildings => vec![range("floors", "Pisos", 1, 150, None)],
             Reading::Events => {
-                let year = i64::from(Utc::now().year());
+                let year = i64::from(traza_kit::time::today().year());
                 vec![
                     range("year", "Años", 2015, year, Some((2022, year))),
                     range("hour", "Hora del día", 0, 23, None),

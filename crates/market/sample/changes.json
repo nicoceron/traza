@@ -1,4 +1,5 @@
 {"dataset":"u8cx-r425","name":"SECOP II - Modificaciones a contratos",
+"as_of":"2026-12-25",
 "columns":[[":id","Text"],["fecha_de_carga","Calendar date"],["fuente_del_registro","Text"],["identificador","Text"],["identificador_modificacion","Text"],["id_contrato","Text"],["fecha_de_aprobacion","Calendar date"],["fecha_inicio_contrato","Calendar date"],["fecha_fin_contrato","Calendar date"],["fecha_creacion","Calendar date"],["descripcion","Text"],["dias_extendidos","Number"],["proposito_modificacion","Text"],["valor_modificacion","Number"],["estado_modificacion","Text"],["fecha_version","Calendar date"],["numero_version","Number"],["liquidacion","Text"]],
 "index":["id_contrato"],
 "rows":[

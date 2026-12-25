@@ -1,4 +1,5 @@
 {"dataset":"ceth-n4bn","name":"Grupos de Proveedores - SECOP II",
+"as_of":"2026-12-25",
 "columns":[[":id","Text"],["codigo_grupo","Text"],["nombre_grupo","Text"],["nit_grupo","Text"],["es_entidad","Text"],["es_proveedor","Text"],["esta_activo","Text"],["es_mipyme","Text"],["tipo_empresa_grupo","Text"],["codigo_categor_a_principal_grupo","Text"],["descripci_n_c_digo_categor_a_principal_grupo","Text"],["pais_grupo","Text"],["departamento_grupo","Text"],["minucipio","Text"],["ubicaci_n_grupo","Text"],["fecha_creaci_n_grupo","Calendar date"],["codigo_participante","Text"],["nombre_participante","Text"],["nit_participante","Text"],["participacion","Number"],["es_lider_del_grupo","Text"],["tipo_empresa_participante","Text"],["ubicaci_n_participante","Text"],["fecha_creaci_n_participante","Calendar date"]],
 "index":["codigo_grupo","codigo_participante"],
 "rows":[

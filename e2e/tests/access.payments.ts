@@ -4,6 +4,7 @@
  */
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
+import { now } from "../support/clock.js";
 import { json, listen, type Asked, type Json } from "../support/server.js";
 import { page, token } from "./access.providers.js";
 
@@ -107,7 +108,7 @@ export async function paymentService(notices: () => string) {
     const data = last ? { customer: { external_id: last.customer } } : {};
     const body = JSON.stringify({ type: "subscription.updated", data });
     const id = change.id ?? `aviso_${randomUUID()}`;
-    const stamp = String(Math.floor(Date.now() / 1000) + (change.away ?? 0));
+    const stamp = String(Math.floor(now().getTime() / 1000) + (change.away ?? 0));
     const signature = createHmac("sha256", change.password ?? secret).update(`${id}.${stamp}.${body}`).digest("base64");
     const reply = await fetch(notices(), {
       method: "POST",
@@ -160,7 +161,7 @@ export async function paymentService(notices: () => string) {
       return 200;
     }
     if (!solvent) return 402;
-    if (to.every !== one.product.every) [one.start, one.end] = [new Date(), after(new Date(), to.every)];
+    if (to.every !== one.product.every) [one.start, one.end] = [now(), after(now(), to.every)];
     [one.product, one.next] = [to, null];
     return 200;
   }
@@ -267,7 +268,7 @@ export async function paymentService(notices: () => string) {
     },
     /** Someone has a subscription, and Polar tells Traza. */
     async subscribe(customer: string, to: Product) {
-      const [id, start] = [randomUUID(), new Date()];
+      const [id, start] = [randomUUID(), now()];
       const end = after(start, to.every);
       const one = { id, status: "active", customer, product: to, start, end, late: null, canceling: false, next: null };
       subscriptions.set(id, one);
@@ -277,7 +278,7 @@ export async function paymentService(notices: () => string) {
     stop: (status = "canceled") =>
       subscriptions.forEach((one) => {
         one.status = status;
-        one.late = status === "past_due" ? new Date() : null;
+        one.late = status === "past_due" ? now() : null;
       }),
     resume: () => subscriptions.forEach((one) => Object.assign(one, { status: "active", late: null })),
     /** Days go by. What was going to end ends, and everything else starts another period. */

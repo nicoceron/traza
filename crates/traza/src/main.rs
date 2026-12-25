@@ -36,7 +36,9 @@ fn main() -> ExitCode {
 async fn run() -> ExitCode {
     let line = cli::read();
     let options = &line.options;
+    let done = start::calendar();
     let done = match line.command {
+        _ if done.is_err() => done,
         None => start::run(options, false).await,
         Some(Command::Demo) => start::run(options, true).await,
         Some(Command::Link { person }) => commands::link(options, &person),

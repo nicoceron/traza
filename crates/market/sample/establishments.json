@@ -1,4 +1,6 @@
 {"dataset":"nb3d-v3n7","name":"Establecimientos - Agencias - Sucursales",
+"as_of":"2026-12-25",
+"renewals":["fecha_renovacion","ultimo_ano_renovado"],
 "columns":[[":id","Text"],["codigo_camara","Text"],["camara_comercio","Text"],["matricula","Text"],["razon_social","Text"],["codigo_estado_matricula","Text"],["estado_matricula","Text"],["categoria_matricula","Text"],["ultimo_ano_renovado","Text"],["fecha_matricula","Text"],["fecha_renovacion","Text"],["fecha_cancelacion","Text"],["cod_ciiu_act_econ_pri","Text"],["codigo_tipo_propietario","Text"],["tipo_propietario","Text"],["nit_propietario","Text"],["digito_verificacion","Text"],["matr_cula_propietario","Text"],["codigo_camara_propietario","Text"],["camara_comercio_propitario","Text"],["clase_identificacion","Text"],["codigo_clase_identificacion","Text"],["numero_identificacion","Text"]],
 "index":["nit_propietario","cod_ciiu_act_econ_pri"],
 "rows":[

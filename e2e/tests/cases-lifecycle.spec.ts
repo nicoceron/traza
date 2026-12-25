@@ -1,5 +1,6 @@
 /** Until when a case is kept, who may still open it and what the operator can hide. */
 import { expect, test, type Page } from "@playwright/test";
+import { now } from "../support/clock.js";
 import { folder, open } from "../support/program.js";
 import { day, marta, openCounterparty, person, press, said, section, unfold, unique } from "./cases.js";
 
@@ -94,7 +95,7 @@ test("a case stops being seen when its date passes, and a new date brings it bac
   const { version } = (await (await page.request.get(address)).json()) as { version: number };
   const passed = await page.request.post(address, {
     headers: { "Idempotency-Key": `pasa-${idOf(path)}` },
-    data: { expected_version: version, access: "active", retain_until: new Date(Date.now() - 1000).toISOString(), reason: "Pasó el día elegido." },
+    data: { expected_version: version, access: "active", retain_until: new Date(now().getTime() - 1000).toISOString(), reason: "Pasó el día elegido." },
   });
   expect(passed.status(), await passed.text()).toBe(200);
   const other = await marta(browser);
