@@ -67,7 +67,7 @@ pub(super) fn read(asked: &Asked<'_>) -> Result<Outcome> {
     if let Some(name) = layer.zone_category {
         let label = format!("Área por {}", layer.known_field(name)?.label.to_lowercase());
         let names = ["area_by_category", label.as_str(), "ha"];
-        found.distributions.push(categories.named(layer, name, names, usize::MAX)?);
+        found.distributions.push(categories.named(layer, name, names)?);
     }
     if let Some(name) = layer.zone_value {
         let field = layer.known_field(name)?;

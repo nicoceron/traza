@@ -6,7 +6,7 @@ use traza_kit::{Error, Result};
 use traza_web::Caller;
 
 use super::{
-    pick::Offers,
+    pick::{Offer, Offers, called},
     sentences,
     view::{View, coordinates},
     words,
@@ -15,12 +15,12 @@ use crate::{
     layers::{Layer, Reading},
     names::{self, Named},
     selection::{Circle, Selection},
-    service::{Geo, Wanted},
+    service::{Geo, Standing, Wanted},
     store::Edition,
 };
 
 /// Places listed for a search.
-const MATCHES: usize = 8;
+pub const MATCHES: usize = 8;
 
 /// One view and what was read for it. Every reading comes from the same edition.
 pub struct Scene {
@@ -72,8 +72,8 @@ impl Scene {
             if layer.reading == Reading::Sites {
                 near = names::near(caller, layer, circle)?;
             }
-            let others = offers.ready(city).filter(|other| other.id != layer.id);
-            around = beside(caller, others.collect(), circle, view.first()).await;
+            let others = offers.of(city).filter(|other| other.layer.id != layer.id);
+            around = beside(caller, others, circle, view.first()).await;
         }
         let matches = search(caller, &view)?;
         Ok(Self { view, edition, found, zone, first, near, around, matches })
@@ -90,18 +90,25 @@ impl Scene {
     }
 }
 
-/// Reads the same circle in other layers at once, each with how it usually opens.
+/// Reads the same circle in other layers at once, each with how it usually opens. One that does
+/// not answer says so, because a missing line would read as if there were nothing.
 async fn beside(
     caller: &Caller,
-    layers: Vec<&'static Layer>,
+    offers: impl Iterator<Item = &Offer>,
     circle: Circle,
     first: Option<Circle>,
 ) -> Vec<Around> {
-    let tasks: Vec<_> = layers
-        .into_iter()
-        .map(|layer| {
-            let app = caller.app.clone();
+    let tasks: Vec<_> = offers
+        .map(|offer| {
+            let (app, layer) = (caller.app.clone(), offer.layer);
+            let silent = match &offer.standing {
+                Standing::Down(why) => Some(called(why)[0]),
+                _ => None,
+            };
             let work = async move {
+                if let Some(why) = silent {
+                    return Ok((why.to_owned(), first.map(|_| why.to_owned())));
+                }
                 if circle.radius_m > f64::from(layer.max_radius_m) {
                     let most = words::distance(f64::from(layer.max_radius_m));
                     return Ok((format!("Se lee hasta {most} de radio"), None));
@@ -143,7 +150,8 @@ fn search(caller: &Caller, view: &View) -> Result<Vec<Match>> {
         let detail = "Coordenadas que escribiste".into();
         return Ok(vec![Match { name: words::coordinates(place), detail, place }]);
     }
-    let found = names::find(caller, Some(view.layer.city), &view.search, MATCHES)?;
+    // One more than the ones shown, to know whether there are others.
+    let found = names::find(caller, Some(view.layer.city), &view.search, MATCHES + 1)?;
     let found = found.into_iter();
     Ok(found
         .map(|named| Match { name: named.name, detail: named.kind, place: named.place })

@@ -75,8 +75,8 @@ async fn open(caller: Caller, RawQuery(query): RawQuery) -> Out<Page> {
     };
     let layer = offer.layer;
     let view = View::read(&asked, layer);
-    if let Standing::Down { message, paused, .. } = &offer.standing {
-        let why = pick::down(message, *paused, Some(layer));
+    if let Standing::Down(why) = &offer.standing {
+        let why = pick::down(why, Some(layer));
         return Ok(missing(&offers, tab, Some(layer.city), Some(&view), why));
     }
     let scene = Scene::read(&caller, &offers, view).await?;
@@ -107,7 +107,7 @@ fn sheet(scene: &Scene, offers: &Offers, may_keep: bool) -> Result<Page> {
                     h1 tabindex="-1" { "Mapa de " (city.name) }
                     (pick::tabs(city, Some(view), Tab::Map))
                     (pick::controls(offers, city, Some(view), Tab::Map))
-                    (panel::search(scene))
+                    (panel::search(scene, offers))
                 }
                 (map::stage(scene, offers))
                 div.geo-read {
@@ -131,7 +131,7 @@ fn tables(scene: &Scene, offers: &Offers, may_keep: bool) -> Result<Page> {
             (pick::tabs(city, Some(view), Tab::Table))
             div.geo-choose {
                 (pick::controls(offers, city, Some(view), Tab::Table))
-                (panel::search(scene))
+                (panel::search(scene, offers))
                 (panel::controls(scene))
             }
             (reading::region(scene, offers, may_keep)?)

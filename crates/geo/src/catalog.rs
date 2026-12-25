@@ -79,12 +79,12 @@ pub fn catalog(app: &App) -> Result<Catalog> {
         match geo.standing(app, layer)? {
             Standing::Absent => continue,
             Standing::Ready(edition) => catalog.layers.push(summary(&edition)),
-            Standing::Down { code, message, paused } => catalog.unavailable.push(Unavailable {
+            Standing::Down(why) => catalog.unavailable.push(Unavailable {
                 layer_id: layer.id.clone(),
                 city_id: layer.city.id.into(),
                 title: layer.title.clone(),
-                code,
-                customer_message: paused.then_some(message),
+                code: why.code,
+                customer_message: why.closed.then_some(why.message),
             }),
         }
         listed.insert(layer.city.id, layer.city);

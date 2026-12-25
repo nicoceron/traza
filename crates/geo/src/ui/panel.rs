@@ -8,15 +8,13 @@ use traza_web::{
 use url::form_urlencoded;
 
 use super::{
+    pick::Offers,
     reading::swap,
-    scene::Scene,
+    scene::{MATCHES, Scene},
     view::{STEP, Tab, View, pair, radii},
     words,
 };
-use crate::{
-    layers::{Ask, Filter},
-    names,
-};
+use crate::layers::{Ask, Filter, Reading};
 
 /// Longest range that is offered as a closed list.
 const LISTED: i64 = 30;
@@ -31,17 +29,29 @@ pub fn hidden(view: &View) -> Html {
     }
 }
 
+/// What has a name that can be looked for now, in the field and in the answer. A layer that is
+/// missing or closed is not the same as a name that does not exist.
+fn named(scene: &Scene, offers: &Offers) -> Option<[&'static str; 2]> {
+    let ready = |reading| offers.ready(scene.view.layer.city).any(|layer| layer.reading == reading);
+    match (ready(Reading::PopulationZones), ready(Reading::Sites)) {
+        (true, true) => Some(["Una zona, un sitio", "una zona ni un sitio"]),
+        (true, false) => Some(["Una zona", "una zona"]),
+        (false, true) => Some(["Un sitio", "un sitio"]),
+        (false, false) => None,
+    }
+}
+
 /// Goes to a place by its name or its coordinates.
-pub fn search(scene: &Scene) -> Html {
+pub fn search(scene: &Scene, offers: &Offers) -> Html {
     let view = &scene.view;
     let map = view.tab == Tab::Map;
     let [lon, lat] = view.layer.city.center;
     let example = format!("{lat}, {lon}");
+    let named = named(scene, offers);
     let field = ui::search("buscar", "Ir a un lugar").value(&view.search).max(80);
-    let field = if names::any(view.layer.city) {
-        field.placeholder("Una zona, un sitio o unas coordenadas")
-    } else {
-        field.placeholder(format!("Coordenadas, como {example}"))
+    let field = match named {
+        Some([places, _]) => field.placeholder(format!("{places} o unas coordenadas")),
+        None => field.placeholder(format!("Coordenadas, como {example}")),
     };
     html! {
         div.geo-find {
@@ -52,12 +62,16 @@ pub fn search(scene: &Scene) -> Html {
                 @if map { noscript { button.btn type="submit" { "Buscar" } } }
                 @else { button.btn type="submit" { "Buscar" } }
             }
-            div #lugares { @if !view.search.is_empty() { (matches(scene, &example)) } }
+            div #lugares {
+                @if !view.search.is_empty() { (matches(scene, named.map(|named| named[1]), &example)) }
+            }
         }
     }
 }
 
-fn matches(scene: &Scene, example: &str) -> Html {
+fn matches(scene: &Scene, named: Option<&str>, example: &str) -> Html {
+    let city = scene.view.layer.city.name;
+    let more = scene.matches.len() > MATCHES;
     html! {
         @if scene.matches.is_empty() && pair(&scene.view.search).is_some() {
             p data-say {
@@ -66,23 +80,34 @@ fn matches(scene: &Scene, example: &str) -> Html {
             }
         } @else if scene.matches.is_empty() {
             p data-say {
-                "No hay una zona ni un sitio de " (scene.view.layer.city.name) " que se llame «"
-                (scene.view.search) "». También puedes pegar unas coordenadas, como " (example) "."
+                @if let Some(named) = named {
+                    "No hay " (named) " de " (city) " que se llame «" (scene.view.search)
+                    "». También puedes pegar unas coordenadas, como " (example) "."
+                } @else {
+                    "Ahora no hay nombres de lugares de " (city) " para buscar. Pega unas "
+                    "coordenadas, como " (example) "."
+                }
             }
         } @else {
             p.sr data-say {
-                @if let [_] = scene.matches[..] { "Aparece un lugar" }
+                @if more { "Aparecen los primeros " (MATCHES) " lugares" }
+                @else if let [_] = scene.matches[..] { "Aparece un lugar" }
                 @else { "Aparecen " (scene.matches.len()) " lugares" }
                 " para «" (scene.view.search) "»."
             }
             ul aria-label={ "Lugares para «" (scene.view.search) "»" } {
-                @for found in &scene.matches {
+                @for found in scene.matches.iter().take(MATCHES) {
                     li {
                         a href=(scene.view.at(found.place).address()) data-swap=[swap(scene)] {
                             (found.name)
                         }
                         span.muted { (found.detail) }
                     }
+                }
+            }
+            @if more {
+                p.muted.geo-note {
+                    "Hay más. Escribe otra palabra del nombre para encontrar el tuyo."
                 }
             }
         }

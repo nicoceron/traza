@@ -17,7 +17,7 @@ pub(super) fn read(asked: &Asked<'_>) -> Result<Outcome> {
         Ok(())
     })?;
     let named = |tally: Tally, name: &str, label: &str| {
-        tally.named(asked.layer, name, [name, label, "sitios"], 24)
+        tally.named(asked.layer, name, [name, label, "sitios"])
     };
     Ok(Outcome {
         count,

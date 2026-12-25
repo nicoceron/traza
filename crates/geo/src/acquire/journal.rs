@@ -12,7 +12,7 @@ use crate::{layers::Layer, manifest::Manifest};
 
 const VERSION: &str = "city-geo-refresh/1";
 /// Attempts people see for each layer.
-const SHOWN: usize = 20;
+pub const SHOWN: usize = 20;
 
 choice! {
     pub enum Phase {

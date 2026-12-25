@@ -212,8 +212,25 @@ fn notes(distribution: &Distribution) -> Option<String> {
     (!all.is_empty()).then(|| all.join(" "))
 }
 
+/// A distribution that could not be read. Its title and the reason, because a table without rows
+/// would read as if there were nothing.
+fn unread(distribution: &Distribution) -> Html {
+    let title = labels::title(distribution);
+    html! {
+        figure.chart aria-label=(title) {
+            figcaption {
+                b { (title) }
+                @if let Some(why) = notes(distribution) { span { (why) } }
+            }
+        }
+    }
+}
+
 /// A distribution as bars, or as columns when its order is a scale with many steps.
 pub fn drawing(layer: &Layer, distribution: &Distribution) -> Html {
+    if distribution.unread().is_some() {
+        return unread(distribution);
+    }
     let unit = distribution.unit.as_deref();
     let items = &distribution.items;
     let note = notes(distribution).unwrap_or_default();
@@ -262,6 +279,9 @@ pub fn drawing(layer: &Layer, distribution: &Distribution) -> Html {
 
 /// A distribution as a table.
 pub fn listing(distribution: &Distribution) -> Html {
+    if distribution.unread().is_some() {
+        return unread(distribution);
+    }
     let unit = distribution.unit.as_deref();
     let sum = sum(distribution);
     let parts = adds_up(distribution) && sum > 0.0;
@@ -291,6 +311,9 @@ pub fn listing(distribution: &Distribution) -> Html {
 /// The same distribution in both places. People, dwellings and ground go as proportions, as one
 /// place may have many more than the other. A few crashes or sites are too few for a percentage.
 fn side_by_side(layer: &Layer, first: &Distribution, second: &Distribution) -> Html {
+    if let Some(silent) = [first, second].into_iter().find(|one| one.unread().is_some()) {
+        return unread(silent);
+    }
     let sums = [sum(first), sum(second)];
     let unit = first.unit.as_deref();
     let few = matches!(layer.reading, Reading::Events | Reading::Sites | Reading::Buildings);

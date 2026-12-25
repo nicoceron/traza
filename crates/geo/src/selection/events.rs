@@ -40,8 +40,8 @@ pub(super) fn read(asked: &Asked<'_>) -> Result<Outcome> {
         amount("injury", "Con heridos", "CON HERIDOS"),
         amount("damage", "Solo daños", "SOLO DANOS"),
     ];
-    let named = |tally: Tally, name: &str, label: &str, limit| {
-        tally.named(layer, name, [name, label, "siniestros"], limit)
+    let named = |tally: Tally, name: &str, label: &str| {
+        tally.named(layer, name, [name, label, "siniestros"])
     };
     let bars = |name: &str, label: &str, items: Vec<Share>, note: Option<&str>| Distribution {
         name: name.into(),
@@ -64,16 +64,16 @@ pub(super) fn read(asked: &Asked<'_>) -> Result<Outcome> {
     });
     let distributions = vec![
         bars("hour", "Siniestros por hora", by_hour.collect(), None),
-        named(weekday, "weekday", "Por día de la semana", 8)?,
-        named(severity, "severity", "Por gravedad", 8)?,
-        named(class, "crash_class", "Por clase", 12)?,
+        named(weekday, "weekday", "Por día de la semana")?,
+        named(severity, "severity", "Por gravedad")?,
+        named(class, "crash_class", "Por clase")?,
         bars(
             "year",
             "Siniestros por año",
             by_year.collect(),
             Some("Desde 2023 casi no se registran siniestros con solo daños."),
         ),
-        named(locality, "locality", "Por localidad", 24)?,
+        named(locality, "locality", "Por localidad")?,
     ];
     Ok(Outcome { count, totals, distributions, ..Outcome::default() })
 }

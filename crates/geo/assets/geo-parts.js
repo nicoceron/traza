@@ -10,9 +10,10 @@ const pause = (signal) =>
     signal.addEventListener("abort", () => (clearTimeout(clock), done()), { once: true });
   });
 
-// What was found, or whether asking again is useless.
+// What was found, or whether asking again is useless. With this header every refusal is written
+// for a program and never as a page.
 async function ask(address, read, signal) {
-  const reply = await fetch(address, { signal });
+  const reply = await fetch(address, { signal, headers: { "x-traza": "map" } });
   if (reply.ok) return { found: await read(reply) };
   if (reply.status < 500) return { gone: reply.status !== 429 };
   return { gone: (await reply.json()).error.code.startsWith("CAPABILITY") };

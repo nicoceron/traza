@@ -1,6 +1,7 @@
 //! What each figure is called on screen. The API and the cases keep the names that the layers
 //! give to their figures, and here those names become the words a person would use.
 
+use super::words;
 use crate::{layers::Layer, names::readable, selection::Distribution};
 
 /// A figure of a layer, by its name in the reading.
@@ -102,8 +103,15 @@ pub fn part(distribution: &str, label: &str) -> String {
 
 /// What to know before reading a distribution.
 pub fn note(distribution: &Distribution) -> Option<String> {
+    if let Some(why) = distribution.unread() {
+        return Some(format!("No se pudo leer esta amenaza. {}", words::capital(why)));
+    }
     let note = distribution.note.as_deref()?;
     Some(match (distribution.name.as_str(), note) {
+        // The old application wrote the code of an edition here.
+        (name, _) if name.starts_with("exposure_") => {
+            "Cada manzana cuenta en la zona más severa que contiene su punto interior.".to_owned()
+        }
         ("services", _) => {
             "Cada dato es un conteo aparte. No son las partes de un total.".to_owned()
         }

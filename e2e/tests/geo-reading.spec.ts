@@ -95,6 +95,12 @@ test("side by side, the parts keep their order and what was not read is not a ze
   const crashes = places.map((circle) => inside(records<Crash>("bogota-crashes"), circle));
   const counted = (year: number) => crashes.map((found) => String(found.filter((crash) => crash.year === year).length));
   expect(await table("Por año")).toEqual([2022, 2023, 2024].map((year) => [String(year), ...counted(year)]));
+
+  // A place without crashes was read too, so beside the other one it is a zero.
+  await page.goto(`/geo?tab=table&layer=bogota-crashes&${around({ place: NOWHERE, radius: 300 })}&a=${CENTER}&year_from=2022&year_to=2024`);
+  const parts = await table("Por gravedad");
+  const total = sum([2022, 2023, 2024], (year) => Number(counted(year)[0]));
+  expect([sum(parts, ([, one]) => Number(one)), sum(parts, ([, , other]) => Number(other))]).toEqual([total, 0]);
 });
 
 test("that nothing was found is also an answer", async ({ page }) => {

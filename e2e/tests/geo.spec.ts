@@ -15,6 +15,7 @@ import {
   sum,
   tabTo,
   test,
+  unique,
   unlike,
   written,
   type Block,
@@ -220,8 +221,16 @@ test("a place is found by its name or its coordinates", async ({ page }) => {
   await map.says(blocks, { place: [clinic.lon, clinic.lat], radius: 300 }, 1);
   await expect(map.reading.getByRole("heading", { level: 2 }).first()).toBeFocused();
 
+  // Many zones share a word. The list says so, and another word finds the one that was meant.
+  const places = page.getByRole("list", { name: /^Lugares para/ }).getByRole("link");
+  await field.fill("norte");
+  await expect(page.getByText("Hay más. Escribe otra palabra del nombre para encontrar el tuyo.")).toBeVisible();
+  await expect(places).toHaveCount(8);
+  await field.fill("norte mirla");
+  await expect(places).toHaveText(["Mirla Norte"]);
+
   await field.fill(`${CORNER[1]}, ${CORNER[0]}`);
-  await page.getByRole("list", { name: /^Lugares para/ }).getByRole("link").click();
+  await places.filter({ hasText: String(CORNER[1]) }).click();
   await map.says(blocks, { place: CORNER, radius: 300 }, 1);
 
   await field.fill("zzz");
@@ -249,6 +258,63 @@ test("the other city has its own places and figures", async ({ page }) => {
   await map.drawn();
   const circle: Circle = { place: [-75.5736, 6.2442], radius: 500 };
   await expect(map.reading).toContainText(people(inside(records<Block>("medellin-census-2018"), circle)));
+  // None of its layers has names, and that is not the same as a name that does not exist.
+  await page.getByRole("searchbox", { name: "Ir a un lugar" }).fill("laureles");
+  await expect(page.locator("#lugares")).toContainText("Ahora no hay nombres de lugares de Medellín para buscar.");
+});
+
+test("a layer that is closed gives no data anywhere, says why, and comes back as it was", async ({ page, request, baseURL }) => {
+  const layer = "bogota-land-value-2026";
+  const name = "Valor de referencia del suelo, 2026";
+  const operators = `/v1/source-operations/capabilities/${encodeURIComponent(`geo:${layer}`)}`;
+  test.skip((await request.get(operators)).status() === 404, "this server only has the pages of the map");
+  const decide = async (action: "quarantine" | "restore", customer_message: string) => {
+    const { serving } = (await (await request.get(operators)).json()) as { serving: { decision_revision: unknown } };
+    const reply = await request.post(`${operators}/decisions`, {
+      data: { action, expected_revision: serving.decision_revision, reason: "Prueba de un cierre verdadero", customer_message },
+      headers: { origin: baseURL!, "Idempotency-Key": unique(action).replaceAll(" ", "-") },
+    });
+    expect(reply.status(), await reply.text()).toBe(200);
+  };
+
+  const here = `layer=${layer}&${around(START)}`;
+  const drawing = page.waitForRequest((asked) => asked.url().includes(`/layers/${layer}/tiles/`));
+  const map = await CityMap.open(page, here);
+  const finding = map.reading.getByText(/^El metro cuadrado de suelo vale en promedio/);
+  const said = await finding.innerText();
+  const selection = `/v1/geo/layers/${layer}/selection?${around(START)}`;
+  const figures: unknown = await (await request.get(selection)).json();
+
+  const why = unique("Estamos revisando los valores de esta capa");
+  await decide("quarantine", why);
+  try {
+    for (const address of [selection, (await drawing).url(), `/geo/datos.csv?${here}`]) {
+      const reply = await request.get(address);
+      expect([address, reply.status()]).toEqual([address, 503]);
+      expect(await reply.text()).toContain(why);
+    }
+    // A page that was open finds out as soon as it needs another part of the drawing.
+    await map.press("Alejar");
+    await expect(map.stage.getByText("Esta capa cambió o ya no se puede leer.")).toBeVisible();
+    await map.stage.getByRole("link", { name: "Volver a cargar la página" }).click();
+    const main = page.getByRole("main");
+    await expect(main).toContainText("Esta capa está en pausa");
+    await expect(main).toContainText(why);
+    await expect(finding).toHaveCount(0);
+
+    // Where the layer used to be listed it says so, instead of being left out in silence.
+    await page.goto(`/geo?tab=review&city=bogota`);
+    const listed = main.getByRole("listitem").filter({ has: page.getByRole("link", { name }) });
+    await expect(listed).toContainText("En pausa");
+    await expect(listed).toContainText(why);
+    await page.goto(`/geo?tab=table&${around(START)}`);
+    await expect(main.getByRole("term").filter({ hasText: name }).locator("xpath=following-sibling::dd")).toHaveText("En pausa");
+  } finally {
+    await decide("restore", "Esta capa está en servicio otra vez");
+  }
+  expect(await (await request.get(selection)).json()).toEqual(figures);
+  await CityMap.open(page, here);
+  await expect(finding).toHaveText(said);
 });
 
 test.describe("on a phone", () => {

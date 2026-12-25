@@ -10,7 +10,7 @@ use traza_web::{
 };
 
 use super::{
-    figures,
+    figures, labels,
     pick::{self, Offers},
     reading,
     scene::Scene,
@@ -112,11 +112,16 @@ fn about(scene: &Scene, lines: &mut Vec<Line>) {
 }
 
 fn list(place: &str, found: &Selection, lines: &mut Vec<Line>) {
-    let missing = "Sin dato publicado";
-    let mut say = |group: &str, name: &str, value: Option<f64>, unit: Option<&str>| {
-        let value = value.map_or_else(|| missing.into(), decimal);
+    let mut write = |group: &str, name: &str, value: String, unit: Option<&str>| {
         let unit = unit.unwrap_or_default().to_owned();
         lines.push([place.to_owned(), group.into(), name.into(), value, unit]);
+    };
+    // What could not be read leaves a line too.
+    for silent in found.distributions.iter().filter(|one| one.unread().is_some()) {
+        write(&silent.label, "Aviso", labels::note(silent).unwrap_or_default(), None);
+    }
+    let mut say = |group: &str, name: &str, value: Option<f64>, unit: Option<&str>| {
+        write(group, name, value.map_or_else(|| "Sin dato publicado".into(), decimal), unit);
     };
     for total in &found.totals {
         say("Totales", &total.label, total.value, total.unit.as_deref());

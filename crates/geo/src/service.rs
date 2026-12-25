@@ -43,12 +43,21 @@ pub enum Standing {
     Ready(Arc<Edition>),
     /// This installation never loaded it.
     Absent,
-    Down {
-        code: String,
-        message: String,
-        /// Whether operators paused it, so its data must not appear anywhere.
-        paused: bool,
-    },
+    Down(Refusal),
+}
+
+/// Why a layer that was loaded does not answer now.
+pub struct Refusal {
+    pub code: String,
+    pub message: String,
+    /// Whether operators closed it, so its data must not appear anywhere.
+    pub closed: bool,
+}
+
+impl Refusal {
+    fn new(error: &Error, closed: bool) -> Self {
+        Self { code: error.code().into(), message: error.message().into(), closed }
+    }
 }
 
 /// What to read. Without a revision it reads the edition in use.
@@ -105,19 +114,11 @@ impl Geo {
 
     /// Whether the layer answers now. The first time, it also proves its content.
     pub fn standing(&self, app: &App, layer: &'static Layer) -> Result<Standing> {
-        if let Err(paused) = in_service(app, layer) {
-            return Ok(Standing::Down {
-                code: paused.code().into(),
-                message: paused.message().into(),
-                paused: true,
-            });
+        if let Err(error) = in_service(app, layer) {
+            return Ok(Standing::Down(Refusal::new(&error, true)));
         }
         let shelved = self.shelved(app)?;
-        let down = |error: &Error| Standing::Down {
-            code: error.code().into(),
-            message: error.message().into(),
-            paused: false,
-        };
+        let down = |error: &Error| Standing::Down(Refusal::new(error, false));
         let Some(edition) = shelved.edition(layer, None) else {
             let damaged = shelved.unreadable.iter().any(|lost| lost.id == layer.id);
             return Ok(if damaged { down(&crate::manifest::damaged()) } else { Standing::Absent });
@@ -240,9 +241,7 @@ impl Geo {
         layers::hazards(layer.city)
             .filter_map(|hazard| match self.standing(app, hazard) {
                 Ok(Standing::Ready(edition)) => Some(Ok(Hazard::Ready(edition))),
-                Ok(Standing::Down { message, .. }) => {
-                    Some(Ok(Hazard::Unavailable(hazard, message)))
-                }
+                Ok(Standing::Down(why)) => Some(Ok(Hazard::Unavailable(hazard, why.message))),
                 Ok(Standing::Absent) => None,
                 Err(error) => Some(Err(error)),
             })

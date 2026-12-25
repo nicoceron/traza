@@ -7,7 +7,7 @@ use super::view::{Asked, Tab, View};
 use crate::{
     layers::{self, CITIES, City, LAYERS, Layer, Reading, Theme},
     manifest::Manifest,
-    service::{Geo, Standing},
+    service::{Geo, Refusal, Standing},
 };
 
 /// A layer that was loaded here, and whether it can be read now.
@@ -184,8 +184,8 @@ fn option(offer: &Offer, current: Option<&Layer>, href: &str) -> Html {
             small {
                 @match &offer.standing {
                     Standing::Ready(edition) => (period(&edition.manifest)),
-                    Standing::Down { paused: true, .. } => "en pausa",
-                    _ => "no disponible",
+                    Standing::Down(why) => (called(why)[0].to_lowercase()),
+                    Standing::Absent => "sin cargar",
                 }
             }
         }
@@ -220,16 +220,24 @@ pub fn nothing(why: &Nothing) -> Html {
     }
 }
 
+/// What people read about a layer that does not answer, in a list and as a title.
+pub fn called(why: &Refusal) -> [&'static str; 2] {
+    match why.code.as_str() {
+        "CAPABILITY_QUARANTINED" => ["En pausa", "Esta capa está en pausa"],
+        "CAPABILITY_WITHDRAWN" => ["Retirada", "Esta capa fue retirada"],
+        "CAPABILITY_MEANING_BLOCKED" => ["En revisión", "Esta capa está en revisión"],
+        _ => ["No se puede leer", "Esta capa no se puede leer ahora"],
+    }
+}
+
 /// Why a loaded layer shows nothing now.
-pub fn down(message: &str, paused: bool, about: Option<&Layer>) -> Html {
-    let title =
-        if paused { "Esta capa está en pausa" } else { "Esta capa no se puede leer ahora" };
+pub fn down(why: &Refusal, about: Option<&Layer>) -> Html {
     ui::note(
         ui::Tone::Warn,
-        title,
+        called(why)[1],
         html! {
-            p { (message) }
-            @if paused { p { "Mientras tanto no se muestra ningún dato suyo." } }
+            p { (why.message) }
+            @if why.closed { p { "Por eso no se muestra ningún dato suyo." } }
             @if let Some(layer) = about {
                 p { a href={ "/geo?tab=review&layer=" (layer.id) } { "Ver de dónde sale esta capa" } }
             }

@@ -12,6 +12,19 @@ use crate::{
     store::{Edition, Question},
 };
 
+/// How the note begins when the hazard did not answer. The first one is written here, and the
+/// others are in readings that the old application kept.
+const SILENT: [&str; 4] =
+    ["Exposición no disponible. ", "Exposición no disponible: ", "No disponible: ", "Pendiente: "];
+
+impl Distribution {
+    /// Why it could not be read, which is not the same as having nothing.
+    pub fn unread(&self) -> Option<&str> {
+        let note = self.note.as_deref()?;
+        SILENT.iter().find_map(|opening| note.strip_prefix(opening))
+    }
+}
+
 /// A hazard layer beside a census reading, or why it cannot be used now.
 pub enum Hazard {
     Ready(Arc<Edition>),
@@ -41,7 +54,7 @@ impl Hazard {
     ) -> Result<Distribution> {
         let layer = self.layer();
         let (items, note) = match self {
-            Self::Unavailable(_, why) => (Vec::new(), format!("Exposición no disponible. {why}")),
+            Self::Unavailable(_, why) => (Vec::new(), format!("{}{why}", SILENT[0])),
             Self::Ready(edition) => (
                 people(edition, blocks, circle)?,
                 "Cada manzana cuenta en la zona más severa que contiene su punto interior.".into(),

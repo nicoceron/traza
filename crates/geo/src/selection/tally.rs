@@ -25,14 +25,14 @@ impl Tally {
         self.0.get(&Some(key.to_owned())).copied().unwrap_or(0.0)
     }
 
-    /// The largest first, and what is empty at the end of a tie.
-    pub(super) fn ranked(self, limit: usize) -> Vec<(Option<String>, f64)> {
+    /// Every value, so that the parts add up to the whole. The largest first, and what is empty at
+    /// the end of a tie.
+    pub(super) fn ranked(self) -> Vec<(Option<String>, f64)> {
         let mut rows: Vec<_> = self.0.into_iter().collect();
         rows.sort_by(|a, b| {
             let names = || (a.0.is_none(), &a.0).cmp(&(b.0.is_none(), &b.0));
             b.1.total_cmp(&a.1).then_with(names)
         });
-        rows.truncate(limit);
         rows
     }
 
@@ -43,11 +43,10 @@ impl Tally {
         layer: &Layer,
         column: &str,
         [name, label, unit]: [&str; 3],
-        limit: usize,
     ) -> Result<Distribution> {
         let field = layer.known_field(column)?;
         let mut items: Vec<Share> = Vec::new();
-        for (key, value) in self.ranked(limit) {
+        for (key, value) in self.ranked() {
             let text = key.as_deref().map_or("Sin dato", |key| field.meaning_of(key));
             match items.iter_mut().find(|item| item.label == text) {
                 Some(item) => item.value += value,

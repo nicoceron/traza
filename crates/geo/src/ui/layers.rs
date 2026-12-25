@@ -19,7 +19,7 @@ use super::{
 use crate::{
     acquire::{
         self,
-        journal::{Attempt, Reference},
+        journal::{Attempt, Reference, SHOWN},
     },
     layers::{self, CITIES, City, Field, LAYERS, Layer, Meaning},
     manifest::Quality,
@@ -82,6 +82,9 @@ fn of_city(city: &'static City, offers: &Offers) -> Html {
                         .meta(words::plain(&edition.manifest.source.content_period))
                         .meta(records(layer, edition))
                         .meta(html! { "Leída el " (time::moment(edition.manifest.acquisition.retrieved_to)) }),
+                    Some(Standing::Down(why)) => {
+                        item.meta(&why.message).meta(words::plain(layer.source.content_period))
+                    }
                     _ => item.meta(words::plain(layer.source.content_period)),
                 }
             })))
@@ -102,8 +105,9 @@ fn state(standing: Option<&Standing>) -> Html {
             ui::mark(Mark::Half, "Datos de muestra")
         }
         Some(Standing::Ready(_)) => ui::mark(Mark::Full, "Lista para leer"),
-        Some(Standing::Down { paused: true, .. }) => ui::mark(Mark::Stop, "En pausa"),
-        Some(Standing::Down { .. }) => ui::mark(Mark::Due, "No se puede leer"),
+        Some(Standing::Down(why)) => {
+            ui::mark(if why.closed { Mark::Stop } else { Mark::Due }, pick::called(why)[0])
+        }
         Some(Standing::Absent) | None => ui::mark(Mark::Open, "Sin cargar"),
     }
 }
@@ -112,10 +116,10 @@ fn detail(caller: &Caller, layer: &'static Layer, offers: &Offers) -> Result<Pag
     let standing = offers.standing(layer);
     let attempts = caller.read(|tx| acquire::attempts(tx, layer))?;
     let shelved = caller.get::<Geo>().shelved(caller)?;
-    // A paused layer shows what it is, never what it holds.
-    let paused = matches!(standing, Some(Standing::Down { paused: true, .. }));
+    // A layer that operators closed shows what it is, never what it holds.
+    let closed = matches!(standing, Some(Standing::Down(why)) if why.closed);
     let mut editions: Vec<_> = shelved.editions.iter().filter(|e| e.layer.id == layer.id).collect();
-    editions.retain(|_| !paused);
+    editions.retain(|_| !closed);
     editions.sort_by(|a, b| b.revision().cmp(a.revision()));
     let ready = match standing {
         Some(Standing::Ready(edition)) => Some(&edition.manifest),
@@ -154,7 +158,7 @@ fn detail(caller: &Caller, layer: &'static Layer, offers: &Offers) -> Result<Pag
 
 fn why_not(standing: Option<&Standing>) -> Html {
     match standing {
-        Some(Standing::Down { message, paused, .. }) => pick::down(message, *paused, None),
+        Some(Standing::Down(why)) => pick::down(why, None),
         _ => ui::note(
             Tone::Info,
             "Esta capa no está cargada",
@@ -268,6 +272,7 @@ fn history(attempts: &[Attempt]) -> Html {
                 "que no hubiera fallos."
             }
         } @else {
+            @if attempts.len() == SHOWN { p { "Estos son los " (SHOWN) " más recientes." } }
             (ui::history(&attempts.iter().map(entry).collect::<Vec<_>>()))
         }
     }

@@ -27,7 +27,9 @@ export async function start(set, view) {
     run(await open(set, view));
   } catch (error) {
     console.error(error);
-    fail(view, "Este navegador no pudo dibujar el mapa.");
+    const table = link("Leer lo mismo sin el mapa", view.now.links.table);
+    table.dataset.place = "table";
+    fail("Este navegador no pudo dibujar el mapa.", table);
   }
 }
 
@@ -96,11 +98,11 @@ function run(sheet) {
 
 /* Messages over the map ---------------------------------------------------- */
 
-function fail(view, text) {
-  const link = Object.assign(document.createElement("a"), { textContent: "Leer lo mismo sin el mapa" });
-  link.href = view.now.links.table;
-  link.dataset.place = "table";
-  says.replaceChildren(text, " ", link);
+const link = (textContent, href) => Object.assign(document.createElement("a"), { textContent, href });
+
+// The drawing cannot go on, and the link says where a person can.
+function fail(text, way) {
+  says.replaceChildren(text, " ", way);
   says.classList.add("failed");
   says.hidden = false;
 }
@@ -124,7 +126,8 @@ function message(sheet) {
 function hint(sheet) {
   if (says.classList.contains("failed")) return;
   if (sheet.pieces.gone) {
-    return fail(sheet.view, "El dibujo de esta capa ya no está disponible. Vuelve a cargar la página.");
+    // An empty address is always the one of the page, which then says why.
+    return fail("Esta capa cambió o ya no se puede leer.", link("Volver a cargar la página", ""));
   }
   const text = message(sheet);
   if (says.textContent !== text) says.textContent = text;

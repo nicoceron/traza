@@ -48,7 +48,7 @@ pub(super) fn read(asked: &Asked<'_>) -> Result<Outcome> {
         median: median(&floors),
     };
     let flag = |tally: Tally, name: &str, label: &str| {
-        tally.named(layer, name, [name, label, "registros"], 3)
+        tally.named(layer, name, [name, label, "registros"])
     };
     let distributions = vec![
         Distribution {
@@ -96,7 +96,7 @@ fn median(sorted: &[i64]) -> Option<f64> {
 }
 
 fn below_ground(tally: Tally) -> Distribution {
-    let mut rows = tally.ranked(8);
+    let mut rows = tally.ranked();
     rows.sort_by_key(|(key, _)| {
         (key.is_none(), key.as_ref().and_then(|key| key.parse::<i64>().ok()))
     });

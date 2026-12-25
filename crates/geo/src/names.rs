@@ -100,11 +100,6 @@ fn named_layers(city: Option<&'static City>) -> impl Iterator<Item = &'static La
     })
 }
 
-/// Whether some layer of a city has names, loaded or not.
-pub fn any(city: &'static City) -> bool {
-    named_layers(Some(city)).next().is_some()
-}
-
 /// Names in which some word begins like each word of the text. The ones that begin like the text
 /// itself come first, and zones before facilities.
 pub fn find(
