@@ -32,6 +32,9 @@ const OPENERS: &[&str] = &[
     "campo",
     "columna",
     "dato",
+    "elemento",
+    "pertenece",
+    "pertenecen",
     "hace",
     "hacen",
     "referencia",
@@ -173,13 +176,15 @@ pub fn read(model: &Model, about: &str) -> Option<Said> {
         .split(|c: char| !c.is_alphanumeric() && c != '%' && c != '/')
         .filter(|word| !word.is_empty())
         .skip_while(|word| OPENERS.contains(word))
+        // The model keeps "nombres" for columns that only say that: they are people's.
+        .map(|word| if word == "nombres" { "nombre" } else { word })
         .take(14)
         .collect();
     let words = model.vocabulary.read(&rest.join(" "));
     let first = words.first()?;
     // "Nombre del proyecto" names a project. "Nombre con el que…" does not say what it names.
     let owned = |used: usize| {
-        let next = rest.iter().skip(used).find(|word| !matches!(**word, "completo" | "unico"));
+        let next = rest.iter().skip(used).find(|word| !PART_OF_NAME.contains(word));
         next.is_none_or(|next| {
             matches!(*next, "de" | "del" | "y" | "o" | "la" | "el") || rest.len() <= used + 2
         })
@@ -249,6 +254,10 @@ pub fn read(model: &Model, about: &str) -> Option<Said> {
         _ => None,
     }
 }
+
+/// What follows "nombre" or "primer" before saying whose name it is.
+const PART_OF_NAME: &[&str] =
+    &["completo", "completos", "unico", "nombre", "apellido", "apellidos"];
 
 /// Written anywhere, they say that the answer is yes or no.
 const YES_NO: &[&str] = &[

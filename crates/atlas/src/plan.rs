@@ -5,7 +5,7 @@
 use crate::{
     model::{Privacy, Role},
     source::{Kind, Table},
-    table::{Mapped, Reading},
+    table::{Level, Mapped, Place, Reading},
     terms::Terms,
 };
 
@@ -91,7 +91,7 @@ impl Plan {
             return plan;
         }
         if reading.people {
-            let by = groups(&reading.columns);
+            let by = groups(&reading.columns, &reading.place);
             if by.is_empty() {
                 plan.bring = Bring::Link(Why::OnlyPeople);
                 return plan;
@@ -233,7 +233,7 @@ fn proof(columns: &[Mapped]) -> Option<usize> {
 
 /// What people can be counted by without pointing at any of them: when, where, sex, age group
 /// and up to two classes.
-fn groups(columns: &[Mapped]) -> Vec<usize> {
+fn groups(columns: &[Mapped], place: &Place) -> Vec<usize> {
     let open = |column: &Mapped| column.privacy == Privacy::Open;
     let find = |things: &[&str], says: &[&str]| {
         columns.iter().position(|column| {
@@ -243,10 +243,15 @@ fn groups(columns: &[Mapped]) -> Vec<usize> {
                 && (things.is_empty() || things.contains(&thing))
         })
     };
+    // The town where the table places each row, before any other it names.
+    let town = match place {
+        Place::Column { level: Level::Municipality, at } if open(&columns[*at]) => Some(*at),
+        _ => find(&["municipio"], &["codigo"]).or_else(|| find(&["municipio"], &["nombre"])),
+    };
     let mut chosen: Vec<usize> = [
         find(&[], &["anio"]),
         find(&[], &["mes", "semestre", "trimestre", "periodo"]),
-        find(&["municipio"], &["codigo"]).or_else(|| find(&["municipio"], &["nombre"])),
+        town,
         find(&["departamento"], &["codigo"]).or_else(|| find(&["departamento"], &["nombre"])),
         find(&[], &["sexo"]),
         find(&[], &["grupo_edad"]),

@@ -20,7 +20,7 @@ suma: sum
 actividad: activ actividades
 organizacion: org organiz
 institucion: inst instituc instituciones
-apellido: apell apellidos
+apellido: apell apellidos apel apelidos apelido
 primer: primero prim primera
 segundo: 2do segunda
 presupuesto: ppto presup presupuestos ppt
@@ -152,8 +152,8 @@ numerador: numerad
 denominador: denomin
 vivienda: viv viviendas
 principal: ppal princ
-secundario: secundaria secun
-primario: primaria
+secundaria: secundario secun
+primaria: primario
 nivel: niv
 infraestructura: infra
 localizacion: locali localiz
@@ -254,3 +254,5 @@ adquisicion: adquisiones adquisisciones adquiciones adquisisiones
 
 # In the weather tables of Bucaramanga "Est." is a station and not a state
 estacion: est_san est_lagos est_santa est_laciudadela
+presunto: presunta presuntos presuntas
+procesado: procesada procesados procesadas

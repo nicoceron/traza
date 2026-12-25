@@ -24,6 +24,17 @@ A reading is `thing.trait@qualifier #conversion`, with `!personal`, `!mixed` (a 
 and a person in others) or `!sensitive` when it applies. `contrato.valor@pagado #dinero` is the money
 paid of a contract.
 
+The names are read first. Then the whole table says what no single name can:
+
+- Sex, age, origin, income group and disability belong to who the table is about: the patient, the
+  student, the victim, or the person captured when the column says so.
+- "No.", "ID" and "Consecutivo" number the rows. They never join two tables.
+- Two columns that read the same are told apart by the words that differ in their names.
+- The date of a row is when it happened. The day the data was cut or loaded counts only when there
+  is no other, except in accounts.
+- The town of a row is where it happened or where the person lives, never where they were born or
+  got a document. A register of births is the exception.
+
 ## Checking tables by hand
 
 ```
@@ -42,10 +53,11 @@ cargo run -p traza-atlas --example audit -- dump > before.tsv # every reading, t
    no right reading may get worse.
 5. Write the table in `columns.txt` with only the columns that the rules still read wrong. A table
    listed there counts as checked, columns not listed included, so list it only after reading all.
+   `field => literal` keeps the name its office gave when a rule reads more than the name says.
 6. When neither the name nor the explanation says what a column is, `literal.<field>` is the right
    answer. Never guess.
 
 Privacy errs on the side of the person. Names, documents, addresses, telephones and mails of people
-are `!personal`. Health, origin, belief, orientation and being a victim are `!sensitive`. A supplier,
-a taxpayer or an owner who may be a person or a company is `!mixed`. In a table whose rows are
-people, say `people` in its first line.
+and the plates of cars are `!personal`. Health, origin, belief, orientation and being a victim are
+`!sensitive`. A supplier, a taxpayer or an owner who may be a person or a company is `!mixed`. In a
+table whose rows are people, say `people` in its first line.

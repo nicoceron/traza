@@ -67,7 +67,7 @@ valor | Valor en dinero | measure | valor, monto, cuantia, costo, precio, saldo,
 porcentaje | Porcentaje | measure | porcentaje, %, proporcion, participacion, cobertura, distribucion porcentual, porcentual, variacion | porcentaje
 tasa | Tasa o índice | measure | tasa, indice, razon tasa, coeficiente, relacion, ratio, factor, densidad, intensidad | decimal
 promedio | Promedio | measure | promedio, media, mean, average | decimal
-mediana | Mediana | measure | mediana, percentil, cuartil, desviacion, varianza, desviacion estandar, error estandar, limite inferior, limite superior, intervalo confianza, moda | decimal
+mediana | Mediana o percentil | measure | mediana, percentil, cuartil, desviacion, varianza, desviacion estandar, error estandar, limite inferior, limite superior, intervalo confianza, moda | decimal
 minimo | Mínimo | measure | minimo, min, valor minimo | decimal
 maximo | Máximo | measure | maximo, max, valor maximo, pico | decimal
 puntaje | Puntaje | measure | puntaje, puntuacion, nota final, score, peso ponderado, ponderacion, punto obtenido | decimal
@@ -96,13 +96,13 @@ estado_civil | Estado civil | trait | estado civil, estado conyugal | categoria
 nivel_educativo | Nivel educativo | trait | nivel educativo, escolaridad, ultimo ano aprobado, nivel formacion, nivel academico, grado escolaridad, nivel estudio, titulo obtenido, profesion, formacion, ultimo grado aprobado, grado | categoria
 ocupacion | Ocupación o cargo | trait | ocupacion, cargo, profesion oficio, rol laboral, empleo cargo, dedicacion, tipo vinculacion, denominacion cargo, tipo contrato laboral, puesto | categoria
 nacionalidad | Nacionalidad | trait | nacionalidad, pais nacionalidad, ciudadania | categoria
-orientacion_sexual | Orientación sexual | trait | orientacion sexual, lgbti, lgbt, lgtbi, lgbtiq | delicado
+orientacion_sexual | Orientación sexual | trait | orientacion sexual, lgbti, lgbt, lgtbi, lgbtiq, lgtbiq | delicado
 religion | Religión | trait | religion, credo, culto | delicado
 regimen_salud | Régimen de salud | trait | regimen salud, regimen, tipo regimen, regimen seguridad social, seguridad social, tipo seguridad social, regimen afiliacion, tipo afiliado, tipo afiliacion, tip ss | categoria
 tipo_sangre | Tipo de sangre | trait | tipo sangre, grupo sanguineo, factor rh, rh | delicado
 parentesco | Parentesco | trait | parentesco, relacion familiar, jefe hogar, cabeza familia, relacion victima | categoria
 fecha_nacimiento | Fecha de nacimiento | trait | fecha nacimiento, fecha nac, ano nacimiento, mes nacimiento, hora nacimiento | fecha_nacimiento
-poblacion_especial | Grupo de especial atención | trait | poblacion especial, grupo especial, tipo poblacion, poblacion vulnerable, grupo vulnerable, vulnerabilidad, condicion vulnerabilidad, enfoque diferencial, desplazado condicion, victima conflicto, habitante calle, migrante, reinsertado, tipo poblacion vulnerable, sector social, caracterizacion | delicado
+poblacion_especial | Grupo de especial atención | trait | poblacion especial, grupo especial, tipo poblacion, poblacion vulnerable, grupo vulnerable, vulnerabilidad, condicion vulnerabilidad, enfoque diferencial, desplazado condicion, victima conflicto, habitante calle, migrante, reinsertado, tipo poblacion vulnerable, sector social | delicado
 condicion_salud | Condición de salud | trait | condicion salud, diagnostico principal, diagnostico, antecedente, enfermedad cronica, alergia, imc, talla nino, peso nacer, clasificacion nutricional, sintoma, estado nutricional | delicado
 
 # Left by map software and forms; they mean nothing outside their file

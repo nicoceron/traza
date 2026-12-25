@@ -389,3 +389,1386 @@ taxonomia => estado_financiero.version@taxonomia
 id_taxonomia => estado_financiero.codigo@taxonomia
 codigo_instancia => estado_financiero.codigo@informe
 numero_radicado => solicitud.codigo@radicacion del informe
+
+# Health, justice, education, people and environment
+
+# One person with COVID-19. The unit of the age is 1 years, 2 months, 3 days
+gt2j-8ykr: people
+unidad_medida => paciente.unidad@edad
+fecha_diagnostico => enfermedad.fecha@diagnostico
+fecha_inicio_sintomas => enfermedad.fecha_inicio@sintomas
+estado => paciente.estado@gravedad !sensitive
+recuperado => paciente.estado@recuperado o fallecido !sensitive
+tipo_recuperacion => paciente.tipo@como se supo la recuperacion !sensitive
+ubicacion => paciente.categoria@lugar de atencion !sensitive
+fuente_tipo_contagio => enfermedad.tipo@contagio !sensitive
+fecha_muerte => paciente.fecha@muerte
+per_etn_ => paciente.etnia@codigo
+nom_grupo_ => paciente.etnia
+pais_viajo_1_cod => pais.codigo@viaje
+pais_viajo_1_nom => pais.nombre@viaje
+id_de_caso => enfermedad.codigo@caso !personal
+
+# Weather and rivers: one reading of a sensor. Each table measures one thing and its title says which
+s54a-sgyg: not people
+valorobservado => agua.volumen@lluvia
+
+sbwg-7ju4: not people
+valorobservado => aire.temperatura
+
+62tk-nxj5: not people
+valorobservado => aire.resultado@presion atmosferica
+
+sgfv-3yp8: not people
+valorobservado => aire.velocidad@viento
+
+kiw7-v9ta: not people
+valorobservado => aire.resultado@direccion del viento
+
+# Pupils counted by school, grade, age, sex and origin
+ngw5-c5nw: not people
+secretaria => entidad.nombre@secretaria de educacion
+codigo_sed => entidad.codigo@secretaria de educacion
+cte_id_zona => zona.tipo@codigo
+cte_id_sector => institucion_educativa.categoria@codigo
+sector_conpes_2 => institucion_educativa.categoria@sector conpes
+sector_conpes => institucion_educativa.categoria@sector conpes codigo
+cte_id_calendario => institucion_educativa.tipo@calendario codigo
+cod_especialidad => institucion_educativa.categoria@especialidad codigo
+nombre_establecimiento => institucion_educativa.nombre
+cte_tipo_jornada => programa_academico.tipo@jornada codigo
+tipo_jornada => programa_academico.tipo@jornada
+codigo_grado => estudiante.nivel_educativo@codigo
+anno_inf => estudiante.anio
+genero => estudiante.sexo@codigo
+grupo_etnico => estudiante.etnia@codigo
+
+# Attentions counted by diagnosis, place and year
+4k9h-8qiu: not people
+numeroatenciones => procedimiento.cantidad@atenciones
+
+uext-mhny: not people
+valorobservado => aire.porcentaje@humedad
+
+# What laboratories, wholesalers and hospitals report of each medicine they buy or sell
+3he6-m866: not people
+consecutivo => medicamento.codigo@consecutivo cum
+codigoium => medicamento.codigo@ium
+rolactordesc => empresa.tipo@rol en el mercado
+tipoentidaddesc => empresa.tipo@entidad que reporta
+transaccionsismeddesc => precio.tipo@transaccion
+tiporeportepreciodesc => precio.tipo@reporte
+valormaximo => medicamento.maximo@precio #dinero
+valorminimo => medicamento.minimo@precio #dinero
+valorpromedio => medicamento.promedio@precio #dinero
+unidadfacturadesc => medicamento.unidad@facturacion
+unidades => medicamento.cantidad@unidades
+
+# One person who took the school leaving exam
+kgxf-xxbe: people
+
+# Colombians abroad counted by where they live and who they are. An age of -1 is unknown
+y399-rzwf: not people
+localizaci_n => lugar.coordenada@residencia
+localizaci_n_address => lugar.direccion@residencia !personal
+localizaci_n_city => lugar.nombre@ciudad de la coordenada
+localizaci_n_state => lugar.nombre@estado de la coordenada
+localizaci_n_zip => lugar.codigo@postal
+pa_s => pais.nombre@residencia
+c_digo_iso_pa_s => pais.codigo@residencia
+ciudad_de_residencia => lugar.nombre@ciudad de residencia
+nivel_acad_mico => poblacion.nivel_educativo
+oficina_de_registro => dependencia.nombre@consulado
+fecha_de_registro => poblacion.periodo@registro
+
+ccvq-rp9s: not people
+valorobservado => aire.temperatura@maxima
+
+# Victims counted by municipality, fact, sex, age and origin. "SEXO" also holds LGBTI
+9qih-4vkc: not people
+
+afdg-3zpb: not people
+valorobservado => aire.temperatura@minima
+
+g4t8-zkc3: not people
+msfl_code => aire.nombre@contaminante
+med_concentracion_estandar => aire.concentracion@condiciones estandar
+med_fecha_inicio => aire.fecha_inicio@medicion
+med_fecha_final => aire.fecha_fin@medicion
+sigla_unidad => aire.unidad@sigla
+duraci_n => aire.duracion@minutos
+nombre_fgda => entidad.nombre@autoridad ambiental
+nombre_est => estacion.nombre
+
+# Prescriptions counted by diagnosis, insurer, clinic and place
+vf5x-ngeg: not people
+ambitoatencion => procedimiento.tipo@ambito de atencion
+procedimiento => procedimiento.nombre
+numeroprescripciones => medicamento.cantidad@prescripciones
+soportenutricional => producto.tipo@soporte nutricional
+
+# One sample of fodder with its composition, in grams per 100 grams of dry matter
+6arb-d547: not people
+id => cultivo.codigo@registro
+categor_a => cultivo.categoria
+subcategor_a => cultivo.categoria@subcategoria
+ingrediente => cultivo.nombre@ingrediente
+sistema_productivo => predio.tipo@sistema productivo
+topograf_a => predio.categoria@topografia
+textura_de_suelo => suelo.categoria@textura
+epocarecoleccion => cultivo.categoria@epoca de recoleccion
+m_todo_de_conservaci_n => cultivo.tipo@metodo de conservacion
+altura_planta_cm_ => cultivo.distancia@altura de la planta
+altura_corte_cm_ => cultivo.distancia@altura de corte
+edad_corte_d_ => cultivo.duracion@edad de corte
+prote_na_cruda_g_100_g_1_ms_ => cultivo.concentracion@proteina cruda
+extracto_et_reo_g_100_g_1_ms_ => cultivo.concentracion@extracto etereo
+glicerol_g_100_g_1_ms_ => cultivo.concentracion@glicerol
+ceniza_g_100_g_1_ms_ => cultivo.concentracion@ceniza
+lignina_g_100_g_1_ms_ => cultivo.concentracion@lignina
+hemicelulosa_g_100_g_1_ms_ => cultivo.concentracion@hemicelulosa
+fdn_g_100_g_1_ms_ => cultivo.concentracion@fibra en detergente neutro
+fda_g_100_g_1_ms_ => cultivo.concentracion@fibra en detergente acido
+almid_ntotal_g_100_g_1_ms_ => cultivo.concentracion@almidon total
+carbohidratos_solubles_g_100_g_1_ms_ => cultivo.concentracion@carbohidratos solubles
+carbohidratos_no_estructurales_g_100_g_1_ms_ => cultivo.concentracion@carbohidratos no estructurales
+ndt_g_100_g_1_ms_ => cultivo.concentracion@nutrientes digestibles totales
+digestibilidad_ms_g_100_g_1_ms_ => cultivo.concentracion@materia seca digestible
+edrumiantes_mcal_kg_1_ms_ => cultivo.resultado@energia digestible
+emrumiantes_mcal_kg_1_ms_ => cultivo.resultado@energia metabolizable
+enlrumiantes_mcal_kg_1_ms_ => cultivo.resultado@energia neta de lactancia
+enmrumiantes_mcal_kg_1_ms_ => cultivo.resultado@energia neta de mantenimiento
+engrumiantes_mcal_kg_1_ms_ => cultivo.resultado@energia neta de ganancia
+
+# One person of a sample of the Sisbén. I1 to I15 are what the household lacks for the poverty index
+hq2v-5umk: people
+llave => vivienda.codigo !personal
+hogar => hogar.codigo !personal
+orden => persona.codigo@orden en el hogar !personal
+clasificacion => persona.estrato@clasificacion del sisben
+grupo => persona.estrato@grupo del sisben
+nivel => persona.estrato@nivel del sisben
+h_5 => hogar.marca@pobreza multidimensional
+i1 => hogar.marca@privacion bajo logro educativo
+i2 => hogar.marca@privacion analfabetismo
+i3 => hogar.marca@privacion inasistencia escolar
+i4 => hogar.marca@privacion rezago escolar
+i5 => hogar.marca@privacion cuidado de la primera infancia
+i6 => hogar.marca@privacion trabajo infantil
+i7 => hogar.marca@privacion desempleo de larga duracion
+i8 => hogar.marca@privacion trabajo informal
+i9 => hogar.marca@privacion sin aseguramiento en salud
+i10 => hogar.marca@privacion barreras de acceso a la salud
+i11 => hogar.marca@privacion sin agua mejorada
+i12 => hogar.marca@privacion eliminacion de excretas
+i13 => hogar.marca@privacion material de los pisos
+i14 => hogar.marca@privacion material de las paredes
+i15 => hogar.marca@privacion hacinamiento critico
+per001 => persona.sexo
+per002 => persona.edad
+per003 => persona.parentesco@jefe del hogar
+per004 => persona.estado_civil
+per005 => persona.marca@conyuge vive en el hogar #categoria
+per005b => persona.codigo@conyuge en el hogar !personal
+per006 => persona.marca@padre o madre vive en el hogar #categoria
+per006b => persona.codigo@padre o madre en el hogar !personal
+per007 => persona.regimen_salud
+per008 => persona.marca@enfermo en los ultimos 30 dias #categoria !sensitive
+per009 => persona.marca@acudio a un prestador de salud #categoria !sensitive
+per010 => persona.marca@lo atendieron #categoria !sensitive
+per011 => persona.marca@embarazo #categoria !sensitive
+per012 => persona.marca@ha tenido hijos #categoria !sensitive
+per013 => persona.categoria@con quien pasa el dia el menor de 5 anos
+per014 => persona.marca@recibe desayuno o almuerzo #categoria
+per015 => persona.marca@sabe leer y escribir #categoria
+per016 => persona.marca@estudia #categoria
+per017 => persona.nivel_educativo
+per018 => persona.marca@cotiza a pension #categoria
+per019 => persona.ocupacion@actividad principal
+per020 => persona.ocupacion@posicion
+
+ykxr-xynr: not people
+
+m64i-rnss: not people
+
+# Its explanations do not say it, but "SEXO" holds LGBTI as in the other reports of the register
+krnc-8azs: not people
+sexo => victima.sexo !sensitive
+
+# One person who took the exam at the end of a university degree
+u37r-hjmu: people
+
+# Votes counted by table, candidate and party. ZZ is the electoral zone and PP the polling place
+75f2-fe2s: not people
+ndepto => departamento.nombre
+nmpio => municipio.nombre
+zz => lugar.codigo@zona electoral
+pp => lugar.codigo@puesto de votacion
+npuesto => lugar.nombre@puesto de votacion
+mesa => lugar.codigo@mesa de votacion
+ncircunscripcion => votacion.tipo@circunscripcion
+candidato => persona.nombre@candidato !personal
+
+bdmn-sqnh: not people
+valorobservado => agua.resultado@nivel del rio
+
+vkjr-c6fe: not people
+ndepto => departamento.nombre
+nmpio => municipio.nombre
+zz => lugar.codigo@zona electoral
+pp => lugar.codigo@puesto de votacion
+npuesto => lugar.nombre@puesto de votacion
+mesa => lugar.codigo@mesa de votacion
+ncircunscripcion => votacion.tipo@circunscripcion
+candidato => persona.nombre@candidato !personal
+
+# Colombians in prison abroad counted by country, crime, sex and age. The point is the country's
+e97j-vuf7: not people
+geocoded_column => pais.coordenada@prision
+geocoded_column_address => lugar.direccion@coordenada
+geocoded_column_city => lugar.nombre@ciudad de la coordenada
+geocoded_column_state => lugar.nombre@estado de la coordenada
+geocoded_column_zip => lugar.codigo@postal
+latitud => pais.latitud@prision
+longitud => pais.longitud@prision
+consulado => entidad.nombre@consulado
+extraditado_y_o_repatriado => agresor.marca@en extradicion o repatriacion
+situaci_n_jur_dica => agresor.estado@situacion juridica
+
+# One petition for the protection of a right, with no names. SEP is "subject of special protection"
+wamb-dzb6: not people
+id_expediente => expediente.codigo@anonimizado
+decision_1 => expediente.estado@decision de primera instancia
+decision_2 => expediente.estado@decision de segunda instancia
+impugnacion => expediente.marca@impugnado
+accionante => solicitante.tipo
+legitimacion => solicitante.categoria@legitimacion
+sep => solicitante.poblacion_especial
+
+vfth-yucv: not people
+valorobservado => agua.resultado@nivel maximo del rio
+
+# One health registration and one company of those named in it: owner, maker or importer
+y4qt-w6tk: not people
+expediente => medicamento.codigo@expediente
+estado_registro => medicamento.estado@registro sanitario
+fecha_vencimiento => medicamento.fecha_fin@registro sanitario
+nivel_riesgo => medicamento.categoria@nivel de riesgo
+usos => medicamento.descripcion@usos
+vida_util => medicamento.duracion@vida util #texto
+presentacion_comercial => medicamento.descripcion@presentacion comercial
+titular => empresa.nombre@titular !mixed
+ciudad_titular => lugar.nombre@ciudad del titular
+rol => empresa.tipo@rol
+nombre_rol => empresa.nombre@rol !mixed
+ciudad_rol => lugar.nombre@ciudad del rol
+
+ui32-p9f2: not people
+expediente => medicamento.codigo@expediente
+rsynso => medicamento.codigo@registro sanitario
+estadoregistro => medicamento.estado@registro sanitario
+fechavencimiento => medicamento.fecha_fin@registro sanitario
+nivelriesgo => medicamento.categoria@nivel de riesgo
+usos => medicamento.descripcion@usos
+vidautil => medicamento.duracion@vida util #texto
+nombredireccion => dependencia.nombre@direccion que vigila el producto
+titular => empresa.nombre@titular !mixed
+rol => empresa.tipo@rol
+nombrerol => empresa.nombre@rol !mixed
+
+# One attention of a patient in Envigado
+xkra-wdh4: people
+codigo_cie_10 => enfermedad.codigo #cie10
+nombre_cie_10 => enfermedad.nombre
+codigo_agrupado_298 => enfermedad.categoria@lista de 298 grupos codigo
+nombre_codigo_agrupado_298 => enfermedad.categoria@lista de 298 grupos
+residencia => lugar.nombre@residencia
+nombre_prestador => prestador_salud.nombre !mixed
+
+# The affiliates of Boyacá without their number: the rows are a fifth of the people, so each one is
+# a combination of place, insurer, age and sex, and its totals do not count affiliates
+vdtf-vxs4: people
+nivel => paciente.estrato@nivel del sisben
+estado => paciente.estado@afiliacion
+
+pt9a-aamx: not people
+valorobservado => agua.resultado@nivel minimo del rio
+
+# Affiliates counted by insurer, municipality, sex and age. The department and the municipality come
+# by name, although they are explained as codes
+tq4m-hmg2: not people
+dpr_nombre => departamento.nombre
+mnc_nombre => municipio.nombre
+zns_nombre => zona.tipo@afiliacion
+ent_id => aseguradora.codigo
+ent_nombre => aseguradora.nombre
+tps_rgm_nombre => paciente.regimen_salud
+tps_afl_nombre => paciente.tipo@afiliado
+tps_est_afl_nombre => paciente.estado@afiliacion
+tps_gnr_nombre => paciente.sexo
+tps_grp_etr_id => paciente.grupo_edad@codigo
+tps_grp_pbl_id => paciente.poblacion_especial
+tps_nvl_ssb_id => paciente.estrato@nivel del sisben
+tps_cnd_bnf_nombre => paciente.categoria@discapacidad o escolaridad !sensitive
+cantidad => paciente.cantidad
+
+jurc-ck3a: not people
+
+# Students of higher education counted by program, place and sex
+5wck-szir: not people
+matriculados_2015 => estudiante.cantidad@matricula
+id_g_nero => estudiante.sexo@codigo
+id_nivel => programa_academico.categoria@nivel academico codigo
+id_nivel_formacion => programa_academico.categoria@nivel de formacion codigo
+id_metodologia => programa_academico.tipo@metodologia codigo
+id_area => programa_academico.categoria@area de conocimiento codigo
+id_nucleo => programa_academico.categoria@nucleo basico de conocimiento codigo
+n_cleo_b_sico_del_conocimiento_nbc => programa_academico.categoria@nucleo basico de conocimiento
+c_digo_snies_delprograma => programa_academico.codigo
+departamento_de_oferta_del_programa => departamento.nombre@programa
+municipio_de_oferta_del_programa => municipio.nombre@programa
+instituci_n_de_educaci_n_superior_ies => institucion_educativa.nombre
+ies_padre => institucion_educativa.codigo@principal
+principal_oseccional => institucion_educativa.tipo@principal o seccional
+id_caracter => institucion_educativa.tipo@caracter codigo
+id_sector => institucion_educativa.categoria@codigo
+c_digo_del_departamento_ies => departamento.codigo@institucion
+departamento_de_domicilio_de_la_ies => departamento.nombre@institucion
+c_digo_del_municipio_ies => municipio.codigo@institucion
+municipio_dedomicilio_de_la_ies => municipio.nombre@institucion
+
+# One crime of one case. A case with several crimes has several rows
+dbdv-iihs: not people
+proceso_anonimizado => expediente.codigo@anonimizado
+estado => expediente.estado
+etapa => expediente.estado@etapa
+tipo_noticia => expediente.tipo@noticia criminal
+seccional => dependencia.nombre@direccion seccional
+a_o_creacion_proceso => expediente.anio@creacion
+trimestre_creacion => expediente.trimestre@creacion
+mes_creacion_proceso => expediente.mes@creacion
+es_ruptura => expediente.marca@ruptura
+proceso_conexado => expediente.marca@unido a otro
+proceso_con_conexidad => expediente.marca@con otros unidos
+procedimiento_abreviado => expediente.marca@procedimiento abreviado
+titulo_delito => delito.categoria@titulo
+capitulo_delito => delito.categoria@capitulo
+tipo_delito => delito.tipo@reparto o concurso
+delito_querellable => delito.marca@querellable
+cod_dane_hecho => municipio.codigo@hecho
+dir_hecho_rural_urbana => zona.tipo@hecho
+fecha_corte_datos => delito.fecha@corte
+
+d7a5-cnra: not people
+dpr_nombre => departamento.nombre
+mnc_nombre => municipio.nombre
+zns_nombre => zona.tipo@afiliacion
+ent_id => aseguradora.codigo
+ent_nombre => aseguradora.nombre
+tps_rgm_nombre => paciente.regimen_salud
+tps_afl_nombre => paciente.tipo@afiliado
+tps_est_afl_nombre => paciente.estado@afiliacion
+tps_gnr_nombre => paciente.sexo
+tps_grp_etr_id => paciente.grupo_edad@codigo
+tps_grp_pbl_id => paciente.poblacion_especial
+tps_nvl_ssb_id => paciente.estrato@nivel del sisben
+tps_cnd_bnf_nombre => paciente.categoria@discapacidad o escolaridad !sensitive
+
+# Drugs seized by municipality and day. Kilos, litres and units share one column with no unit
+kk69-w2jj: not people
+clase_bien => producto.tipo@droga incautada
+cantidad => producto.cantidad@incautada sin unidad #decimal
+
+ma9c-mk5w: not people
+
+dhy3-732k: not people
+clase_bien => vehiculo.tipo
+cantidad => vehiculo.cantidad@recuperados
+
+# One member of a household helped by UNIDOS. Each goal says whether the household reached it
+snvf-epj8: people
+logro1 => hogar.marca@logro documentos de identidad #categoria
+logro2 => hogar.marca@logro aseguramiento en salud #categoria
+logro3 => hogar.marca@logro vacunacion #categoria !sensitive
+logro4 => hogar.marca@logro tamizaje de desnutricion #categoria !sensitive
+logro5 => hogar.marca@logro crecimiento y desarrollo #categoria !sensitive
+logro6 => hogar.marca@logro educacion inicial #categoria
+logro7 => hogar.marca@logro acceso a la educacion #categoria
+logro8 => hogar.marca@logro trabajo infantil #categoria
+logro9 => hogar.marca@logro acceso a agua #categoria
+logro10 => hogar.marca@logro saneamiento basico #categoria
+logro11 => hogar.marca@logro ingreso sobre la pobreza extrema #categoria
+logro12 => hogar.marca@logro libreta militar #categoria
+logro13 => hogar.marca@logro registro de discapacidad #categoria !sensitive
+logro14 => hogar.marca@logro productos de apoyo a la discapacidad #categoria !sensitive
+logro15 => hogar.marca@logro seguridad alimentaria #categoria
+logro16 => hogar.marca@logro derechos sexuales y reproductivos #categoria !sensitive
+logro17 => hogar.marca@logro leer y escribir #categoria
+logro18 => hogar.marca@logro estudios postsecundarios #categoria
+logro19 => hogar.marca@logro herramientas digitales #categoria
+logro20 => hogar.marca@logro educacion financiera #categoria
+logro21 => hogar.marca@logro pisos #categoria
+logro22 => hogar.marca@logro paredes #categoria
+logro23 => hogar.marca@logro hacinamiento #categoria
+logro24 => hogar.marca@logro ingreso propio de adultos mayores #categoria
+logro25 => hogar.marca@logro actividad productiva #categoria
+logro26 => hogar.marca@logro seguridad juridica del predio #categoria
+he11 => vivienda.marca@paredes de material firme #categoria
+he12 => vivienda.marca@pisos en tierra #categoria
+he13 => predio.marca@propio #categoria
+he14 => vivienda.marca@escritura registrada #categoria
+he15 => vivienda.marca@acueducto #categoria
+he16 => vivienda.marca@inodoro conectado #categoria
+he17 => hogar.cantidad@personas
+he18 => hogar.cantidad@cuartos para dormir
+he20 => hogar.valor@ingreso mensual
+he21 => hogar.marca@un menor dejo de comer #categoria
+he22 => hogar.marca@se quedo sin alimentos #categoria
+he23 => hogar.marca@poca variedad de alimentos #categoria
+pe34 => persona.marca@afiliada a salud #categoria
+pe35 => persona.marca@discapacidad #categoria !sensitive
+pe36 => persona.marca@en el registro de discapacidad #categoria !sensitive
+pe37 => persona.marca@le recetaron producto de apoyo #categoria !sensitive
+pe38 => persona.marca@recibio producto de apoyo #categoria !sensitive
+pe39 => persona.marca@orientacion en derechos sexuales #categoria !sensitive
+pe40 => persona.marca@sabe leer y escribir #categoria
+pe41 => persona.marca@estudia #categoria
+pe42 => persona.nivel_educativo@ultimo grado aprobado
+pe43 => persona.marca@trabaja #categoria
+pe44 => persona.marca@curso de educacion financiera #categoria
+pe45 => persona.marca@uso computador el ultimo mes #categoria
+pe46 => persona.marca@edema en el empeine #categoria !sensitive
+pe48 => persona.marca@fiebre vomito o diarrea #categoria !sensitive
+pe50 => persona.marca@vacunas al dia #categoria !sensitive
+pe51 => persona.marca@asiste a jardin infantil #categoria
+codigofamilia => hogar.codigo !personal
+puntajesisben => persona.estrato@puntaje del sisben en rangos
+beneficiariosisben => persona.marca@tiene sisben
+pais => pais.nombre@origen
+
+# One school. The mail is the one of who runs it
+cfw5-qzt5: not people
+nombre_establecimiento => institucion_educativa.nombre
+rector => representante.nombre@rector !personal
+email => institucion_educativa.correo@rector !personal
+cod_secretaria => entidad.codigo@secretaria de educacion
+secretaria => entidad.nombre@secretaria de educacion
+cod_calendario => institucion_educativa.tipo@calendario codigo
+
+xkyt-k6pk: not people
+id_expediente => expediente.codigo@anonimizado
+derecho => expediente.categoria@derecho demandado
+decision_1 => expediente.estado@decision de primera instancia
+decision_2 => expediente.estado@decision de segunda instancia
+impugnacion => expediente.marca@impugnado
+accionante => solicitante.tipo
+legitimacion => solicitante.categoria@legitimacion
+sep => solicitante.poblacion_especial
+
+2pnw-mmge: not people
+
+# One victim in one case: who has several cases appears once in each
+hr73-zqjf: people
+proceso_anonimizado => expediente.codigo@anonimizado
+proceso_anonimizado_origen => expediente.codigo@donde se registro la victima
+estado => expediente.estado
+etapa => expediente.estado@etapa
+tipo_noticia => expediente.tipo@noticia criminal
+seccional => dependencia.nombre@direccion seccional
+a_o_creacion_origen => expediente.anio@creacion
+trimestre_creacion_origen => expediente.trimestre@creacion
+mes_creacion_origen => expediente.mes@creacion
+es_ruptura => expediente.marca@ruptura
+proceso_conexado => expediente.marca@unido a otro
+proceso_con_conexidad => expediente.marca@con otros unidos
+procedimiento_abreviado => expediente.marca@procedimiento abreviado
+a_o_hecho_origen => delito.anio
+trimestre_hecho_origen => delito.trimestre
+mes_hecho_origen => delito.mes
+titulo_delito => delito.categoria@titulo
+capitulo_delito => delito.categoria@capitulo
+modalidad_homicidio_femi => delito.tipo@modalidad del homicidio o feminicidio
+caracterizacion_homicidio_femi => delito.categoria@caracterizacion del homicidio o feminicidio
+cod_dane_hecho_origen => municipio.codigo@hecho
+municipio_hecho_origen => municipio.nombre@hecho
+departamento_hecho_origen => departamento.nombre@hecho
+occiso_homi_femi => victima.marca@occisa en homicidio o feminicidio
+victima_nna => victima.marca@menor de edad
+sexo => victima.sexo !sensitive
+identidad_genero_orient_sexual => victima.orientacion_sexual@identidad de genero
+aplica_lgbti => victima.marca@poblacion lgbti !sensitive
+comunidad_indigena => pueblo.nombre@comunidad de la victima !sensitive
+nivel_educativo => victima.nivel_educativo
+profesor => victima.ocupacion@profesor
+periodista => victima.ocupacion@periodista
+religioso => victima.ocupacion@religioso !sensitive
+ddhh => victima.ocupacion@defensor de derechos humanos !sensitive
+fecha_actualizacion_datos => delito.fecha@corte
+
+# One thing asked for in one tutela, so a tutela has several rows
+g3ma-7zce: not people
+id_expediente => expediente.codigo@anonimizado
+pretension => expediente.categoria@pretension
+derecho => expediente.categoria@derecho demandado
+decision_1 => expediente.estado@decision de primera instancia
+decision_2 => expediente.estado@decision de segunda instancia
+impugnacion => expediente.marca@impugnado
+accionante => solicitante.tipo
+legitimacion => solicitante.categoria@legitimacion
+sep => solicitante.poblacion_especial
+
+# One user of the public clinics of Bucaramanga in one month
+8hwz-6ugn: people
+numeracion => informacion.codigo@consecutivo
+zonificacion => prestador_salud.nombre@centro de salud asignado
+zona_del_centro_de_salud => zona.nombre@centro de salud
+coumna_de_centro_de_salud => localidad.codigo@centro de salud
+rango_por_ruta => paciente.grupo_edad@curso de vida
+rango_edad => paciente.grupo_edad
+edad_en_a_os_automatica => paciente.edad
+
+# One person who took the exam at the end of a technical degree
+iwgf-bkfk: people
+
+dyjp-uwwh: not people
+
+# People caught by the police, counted
+3jdh-nmwu: not people
+descripcion_conducta_captura => delito.nombre
+cantidad => agresor.cantidad
+
+# One product of a research group with one of its authors
+33dq-ab5a: not people
+cod_grupo_gr => investigacion.codigo@grupo
+nme_grupo_gr => investigacion.nombre@grupo
+id_producto_pd => investigacion.codigo@producto
+nme_producto_pd => investigacion.nombre@producto
+nme_clase_pd => investigacion.tipo@clase de producto
+id_tipo_pd_med => investigacion.codigo@tipo de producto
+nme_tipo_medicion_pd => investigacion.tipo@producto
+nme_tipologia_pd => investigacion.tipo@tipologia del producto
+nme_categoria_pd => investigacion.categoria@producto
+fcreacion_pd => investigacion.fecha@presentacion del producto
+id_persona_pd => persona.codigo@autor del producto !personal
+
+# Cars and motorcycles stolen: the police counts the vehicles, and says who lost them
+9vha-vh9n: not people
+cantidad => vehiculo.cantidad@hurtados
+
+# One attention of one user of the public clinics of Bucaramanga
+9qvn-tgs8: people
+gran_causa_de_morbilidad => enfermedad.categoria@gran causa
+subgrupo_causa_de_morbilidad => enfermedad.categoria@subgrupo
+
+# One person who took the exam at the end of school
+rnvb-vnyh: people
+
+# One person who went to a house of justice in one quarter
+yh8b-89bi: people
+fecha => solicitud.fecha@ultima del trimestre
+numvisitas => solicitud.cantidad@de la persona en el trimestre
+nomgrupoetario => solicitante.grupo_edad
+sexo => solicitante.sexo
+etnia => solicitante.etnia
+estrato => solicitante.estrato
+nacionalidad => solicitante.nacionalidad
+nomocupacion => solicitante.ocupacion
+nomprogramabeneficio => solicitante.categoria@programa del que es beneficiario
+
+4hyg-wa9d: not people
+
+# Foreigners who came in, by nationality, month and border post
+96sh-4v8d: not people
+indefinido => poblacion.cantidad@sexo indefinido
+codigo_m49 => pais.codigo@nacionalidad m49
+ubicacion_pcm => lugar.coordenada@puesto de control migratorio
+
+# One request. Its number is explained as an amount, but the name says it is a code and five million
+# rows are far more than houses, offices and days with something to count
+fuyf-sb4r: not people
+idsolicitud => solicitud.codigo
+nomcasajusticia => entidad.nombre@casa de justicia
+nomentidad => entidad.nombre@que atiende
+
+vuyt-mqpw: not people
+cantidad => victima.cantidad
+
+rz2g-mxda: not people
+
+fpe5-yrmw: not people
+cantidad => victima.cantidad
+
+72sg-cybi: not people
+cantidad => victima.cantidad
+
+# One site of a clinic. Who runs it can be a person or a company
+c36g-9fc2: not people
+claseprestador => prestador_salud.tipo
+naturalezajuridica => prestador_salud.tipo@naturaleza juridica
+numeroidentificacion => prestador_salud.nit !mixed
+codigohabilitacionsede => sede.codigo
+municipio_prestador => municipio.codigo@prestador
+municipioprestadordesc => municipio.nombre@prestador
+municipiosede => municipio.codigo@sede
+municipiosededesc => municipio.nombre@sede
+
+m8fd-ahd9: not people
+_modalidad_presunta => delito.tipo@modalidad presunta
+spoa_caracterizacion => delito.categoria@caracterizacion en la fiscalia
+
+ynab-fjc9: not people
+sexo => victima.sexo !sensitive
+
+# One household of a sample. The answers are codes and each weighs as many households as FEX says
+ab8a-uwf7: people
+llave => vivienda.codigo !personal
+hogar => hogar.codigo !personal
+hog001 => hogar.categoria@tenencia de la vivienda
+hog002 => hogar.cantidad@cuartos
+hog003 => hogar.cantidad@cuartos para dormir
+hog004 => hogar.categoria@tipo de sanitario
+hog005 => hogar.categoria@lugar del sanitario
+hog006 => hogar.categoria@uso exclusivo del sanitario
+hog007 => hogar.categoria@fuente del agua para cocinar
+hog008 => hogar.marca@agua los siete dias #categoria
+hog009 => hogar.cantidad@dias con agua a la semana
+hog010 => hogar.marca@agua las 24 horas #categoria
+hog011 => hogar.duracion@horas con agua al dia #entero
+hog012 => hogar.categoria@tratamiento del agua para beber
+hog013 => hogar.categoria@eliminacion de la basura
+hog014 => hogar.marca@tiene cocina #categoria
+hog015 => hogar.categoria@lugar donde cocina
+hog016 => hogar.categoria@uso exclusivo de la cocina
+hog017 => hogar.categoria@energia para cocinar
+hog018 => hogar.marca@tiene nevera #categoria
+hog019 => hogar.marca@tiene lavadora #categoria
+hog020 => hogar.marca@tiene internet #categoria
+hog021 => vivienda.marca@afectada por inundacion #categoria
+hog022 => vivienda.marca@afectada por avalancha #categoria
+hog023 => vivienda.marca@afectada por terremoto #categoria
+hog024 => vivienda.marca@afectada por incendio #categoria
+hog025 => vivienda.marca@afectada por vendaval #categoria
+hog026 => vivienda.marca@afectada por hundimiento #categoria
+hog027 => hogar.cantidad@personas
+
+# There is an amount, but two million rows for a few thousand combinations: each one is a person
+6eyy-q57b: people
+departamento_divipola => departamento.codigo@residencia
+
+# One missing person
+8hqm-7fdt: people
+id => victima.codigo@caso
+contexto => delito.categoria@contexto
+clasificacion_de_la_desaparicion => delito.categoria@desaparicion
+estado_de_la_desaparicion => victima.estado@desaparicion
+pertenencia_grupal => victima.poblacion_especial@pertenencia grupal
+pueblo_indigena_del_desaparecido => victima.etnia@pueblo indigena
+estado_civil_del_desaparecido => victima.estado_civil
+ciclo_vital_del_desaparecido => victima.grupo_edad@curso de vida
+grupo_mayor_y_menor_de_edad_del_desaparecido => victima.grupo_edad@mayoria de edad
+identidad_de_genero_del_desaparecido => victima.sexo@identidad de genero !sensitive
+pais_de_nacimiento_del_desaparecido => pais.nombre@nacimiento
+fecha_de_la_desaparicion => delito.fecha
+a_o_de_la_desaparicion => delito.anio
+mes_de_la_desaparicion => delito.mes
+dia_de_la_desaparicion => delito.dia
+pais_donde_ocurre_la_desaparicion => pais.nombre@desaparicion
+departamento_donde_ocurre_la_desaparicion_dane => departamento.nombre@desaparicion
+municipio_donde_ocurre_la_desaparicion_dane => municipio.nombre@desaparicion
+localidad_donde_ocurre_la_desaparicion => localidad.nombre@desaparicion
+zona_donde_ocurre_la_desaparicion => zona.tipo@desaparicion
+entidad_que_realiza_el_registro_de_la_desaparicion => entidad.nombre@que registra la desaparicion
+
+# One accused person in one case: who has several cases appears once in each
+piva-db2c: people
+id_procesado_anonimizado => agresor.codigo@anonimizado
+categoria_procesado => agresor.estado@condicion juridica
+proceso_anonimizado => expediente.codigo@anonimizado
+proceso_anonimizado_origen => expediente.codigo@donde se registro al procesado
+estado => expediente.estado
+etapa => expediente.estado@etapa
+tipo_noticia => expediente.tipo@noticia criminal
+tipo_sentencia => expediente.tipo@sentencia
+seccional => dependencia.nombre@direccion seccional
+a_o_creacion_origen => expediente.anio@creacion
+trimestre_creacion_origen => expediente.trimestre@creacion
+mes_creacion_origen => expediente.mes@creacion
+es_ruptura => expediente.marca@ruptura
+proceso_conexado => expediente.marca@unido a otro
+proceso_con_conexidad => expediente.marca@con otros unidos
+procedimiento_abreviado => expediente.marca@procedimiento abreviado
+a_o_hecho_origen => delito.anio
+trimestre_hecho_origen => delito.trimestre
+mes_hecho_origen => delito.mes
+titulo_delito => delito.categoria@titulo
+capitulo_delito => delito.categoria@capitulo
+cod_dane_hecho_origen => municipio.codigo@hecho
+municipio_hecho_origen => municipio.nombre@hecho
+departamento_hecho_origen => departamento.nombre@hecho
+sexo => agresor.sexo !sensitive
+identidad_genero_orient_sexual => agresor.orientacion_sexual@identidad de genero
+aplica_lgbti => agresor.marca@poblacion lgbti !sensitive
+comunidad_indigena => pueblo.nombre@comunidad del procesado !sensitive
+nivel_educativo => agresor.nivel_educativo
+profesor => agresor.ocupacion@profesor
+periodista => agresor.ocupacion@periodista
+religioso => agresor.ocupacion@religioso !sensitive
+ddhh => agresor.ocupacion@defensor de derechos humanos !sensitive
+fecha_actualizacion_datos => delito.fecha@corte
+
+gepp-dxcs: not people
+
+# One person examined for violence at home
+ers2-kerr: people
+id => victima.codigo@caso
+
+4rxi-8m8d: not people
+
+# One kind of capacity (beds, rooms, ambulances) of one site of a clinic
+s2ru-bqt6: not people
+nom_sede_ips => sede.nombre
+num_digito_verificion => prestador_salud.digito_verificacion
+num_nivel_atencion => prestador_salud.categoria@nivel de atencion
+nom_grupo_capacidad => prestador_salud.categoria@grupo de capacidad
+nom_descripcion_capacidad => prestador_salud.tipo@capacidad
+num_cantidad_capacidad_instalada => prestador_salud.capacidad@instalada
+naturaleza => prestador_salud.tipo@naturaleza juridica
+
+izf8-2qpv: not people
+
+4v6r-wu98: not people
+
+# Children who entered the process that restores their rights, counted
+gj35-hct5: not people
+motivo_ingreso => expediente.causa@ingreso
+cantidad_procesos => expediente.cantidad
+cod_regional => dependencia.codigo@regional
+regional => dependencia.nombre@regional
+centro_zonal => dependencia.nombre@centro zonal
+
+wy34-4u9y: not people
+
+# One vehicle in one crash with dead or injured
+6jmc-vaxk: not people
+autoridad_de_transito => entidad.nombre@autoridad de transito
+
+# One patient who left the hospital
+5c4n-qdbv: people
+cidigo_cie_10 => enfermedad.codigo #cie10
+destino_al_egreso => paciente.categoria@destino al egreso
+edad_de_atencion_a_os => paciente.edad
+
+# People helped by the prevention programmes of ICBF, counted
+g58z-k6f6: not people
+area_misional => dependencia.nombre@area misional
+rango_edad => beneficiario.grupo_edad
+sexo => beneficiario.sexo
+nacionalidad => beneficiario.nacionalidad
+grupo_etnico => beneficiario.etnia
+agrupaci_n_etnica => pueblo.nombre !sensitive
+presenta_discapacidad => beneficiario.discapacidad
+v_ctima => beneficiario.poblacion_especial@victima del conflicto
+estado_atencion_beneficiario => beneficiario.estado@atencion
+zona_ubicacion_beneficiario => zona.tipo@beneficiario
+
+# People with a disability registered each day in each town, counted
+kjje-h58h: not people
+tipoalteracion => persona.discapacidad@alteracion
+
+# One person examined for injuries caused by somebody else
+e3xi-4zq5: people
+id => victima.codigo@caso
+
+# One indicator of quality of one clinic in one period
+thui-g47e: not people
+idips => prestador_salud.codigo@clicsalud
+nomindicador => indicador.nombre
+nomcategorias => indicador.categoria
+nomunidad => indicador.unidad
+nomfuente => indicador.origen_dato
+nomespecifique => literal
+
+# One student enrolled in one semester
+5pqr-ifsd: people
+nivel => programa_academico.nivel_educativo
+convenio => estudiante.marca@admitido por convenio #categoria
+
+bz43-8ahq: not people
+
+# One consultation of one patient of the public clinics of Pasto
+gbte-byrg: people
+fecha_cons => paciente.fecha@consulta
+codigo_dxppal => enfermedad.codigo #cie10
+descrip => enfermedad.nombre
+cod_consulta => procedimiento.codigo #cups
+nomconsulta => procedimiento.nombre
+
+# Visitors counted by month, country where they live and city they go to
+7wm8-w5ad: not people
+paisoeeresidencia => pais.nombre@residencia
+cant_extranjeros_no_residentes => poblacion.cantidad@extranjeros no residentes
+
+2iz5-9bbz: not people
+clase_bien => producto.tipo@arma de fuego
+cantidad => producto.cantidad@armas incautadas
+
+# Homes and shops robbed: the police counts the victims
+6sqw-8cg5: not people
+cantidad => victima.cantidad
+
+# One lawsuit for or against one public entity
+52tq-ag6c: not people
+flag_encontra => expediente.marca@en contra de la nacion
+flag_demenrepre => expediente.marca@no demanda en representacion de otro
+foutlier_condena => expediente.marca@condena atipica
+jurisdiccion => expediente.categoria@jurisdiccion
+accion => expediente.tipo@medio de control
+causa_proceso => expediente.causa
+id_de_la_entidad => entidad.codigo@ekogui
+nombre_ua_sector => entidad.categoria@sector
+fecha_de_admision_o_mandamiento_de_pago => expediente.fecha@admision
+fecha_de_registro_del_proceso => expediente.fecha@registro
+fecha_de_la_actuacion_de_terminacion_del_proceso => expediente.fecha_fin
+actuacion_de_terminacion_del_proceso => expediente.tipo@actuacion de terminacion
+estado_general_del_proceso => expediente.estado@general
+estado_del_proceso_para_la_entidad => expediente.estado@para la entidad
+sentido_te => expediente.estado@sentido del fallo
+sentido_te_entidad => expediente.estado@sentido del fallo para la entidad
+instancia_condena => expediente.categoria@instancia de la condena
+ano_te => expediente.anio@sentencia ejecutoriada
+ano_te_entidad => expediente.anio@sentencia ejecutoriada para la entidad
+valor_indexada_condena => expediente.valor@condena indexada
+despacho_inicial => juzgado.nombre@inicial
+id_del_despacho_inicial => juzgado.codigo@inicial
+
+asax-zfyb: not people
+
+# One person who applied in one semester
+mqpd-2jhs: people
+admitido => estudiante.marca@admitido
+nivel => programa_academico.nivel_educativo
+modalidad => programa_academico.tipo@modalidad del pregrado
+rango_ano_terminacion => estudiante.categoria@tiempo desde el ultimo grado
+
+# Two more tables of the same university, read with the same names
+3j5e-x7c4: people
+nivel => programa_academico.nivel_educativo
+convenio => estudiante.marca@admitido por convenio #categoria
+
+g6ci-7e9g: people
+sede_admision => sede.nombre@admision
+cod_padre => programa_academico.codigo@programa padre
+nivel_comp_ciud => prueba_saber.categoria@desempeno competencias ciudadanas
+nivel_comu_escr => prueba_saber.categoria@desempeno comunicacion escrita
+nivel_ingles => prueba_saber.categoria@desempeno ingles
+nivel_lect_crit => prueba_saber.categoria@desempeno lectura critica
+nivel_razo_cuant => prueba_saber.categoria@desempeno razonamiento cuantitativo
+
+# One area of the plan that orders the basin of the Sogamoso
+xgsu-v9xq: not people
+d_cat_ord => cuenca.categoria@ordenacion
+d_zo_us_ma => zona.tipo@uso y manejo
+d_szo_us_m => zona.tipo@subzona de uso y manejo
+
+# The police counts the people threatened
+meew-mguv: not people
+cantidad => victima.cantidad
+
+# One consultation of one patient. The hospital writes 0 for women and 1 for men
+46tm-da7f: people
+servicio => servicio.tipo
+descripcio_del_servicio => servicio.nombre
+codserv => servicio.codigo@prestado
+no_registro => paciente.codigo@consecutivo
+sexo => paciente.sexo #categoria
+
+# One sanction of one person who held a public post or did public work
+iaeu-rcn6: people
+tipo_identificacion => persona.tipo_documento@codigo
+nombre_tipo_identificacion => persona.tipo_documento
+calidad_persona => persona.tipo@calidad
+sanciones => infraccion.nombre@sancion
+duracion_anos => infraccion.duracion@anos
+duracion_mes => infraccion.duracion@meses
+duracion_dias => infraccion.duracion@dias
+providencia => expediente.categoria@instancia
+autoridad => entidad.nombre@autoridad que sanciona
+entidad_municipio => municipio.nombre@entidad
+entidad_departamento => departamento.nombre@entidad
+
+ntej-qq7v: not people
+
+csb4-y6v2: not people
+cantidad => vehiculo.cantidad@hurtados
+
+# One certificate to bring food or drink into the country or take it out
+qu3n-jbd7: not people
+nombresitiocontrol => lugar.nombre@sitio de control
+estadocis => certificado.estado
+tipo => certificado.tipo
+
+32sa-8pi3: not people
+
+# One analysis that a laboratory is accredited to do, with its method and its range
+2waz-acaa: not people
+nit => empresa.nit !mixed
+nombre_del_laboratorio => empresa.nombre !mixed
+c_digo_de_laboratorio => empresa.codigo@laboratorio
+direcci_n => empresa.direccion !mixed
+tel_fono => empresa.telefono !mixed
+correo => empresa.correo !mixed
+actos_administrativos_que => norma.codigo@alcance de la acreditacion
+acogimiento_a_resoluci_n => licencia.marca@acogimiento a la resolucion 0651 de 2020 #categoria
+actividad => licencia.tipo@actividad acreditada
+matriz => indicador.categoria@matriz ambiental
+componente => indicador.categoria@componente
+grupo => indicador.categoria@grupo
+t_cnica => indicador.tipo@tecnica de medicion
+m_todo => indicador.descripcion@metodo de medicion
+rango_de_trabajo => indicador.descripcion@rango de trabajo
+identificaci_n_de_equipo => equipo.codigo@identificacion
+
+2x55-9wxm: people
+
+# One part of the exam taken by one student
+6kwm-9788: people
+
+kwvf-nwea: not people
+
+# One crime with its victim, placed on the map
+75fz-q98y: people
+orden => victima.codigo@consecutivo
+estado_civil_persona => victima.estado_civil
+conducta => delito.nombre
+descripcion_conducta => delito.nombre@articulo y descripcion
+movil_victima => victima.medio@como se movilizaba
+movil_agresor => agresor.medio@como se movilizaba
+
+# Many variables in one column: the sensor of each row says which one
+57sv-p2fu: not people
+
+ia8x-22em: not people
+valorobservado => agua.resultado@nivel del mar
+
+# One person who must declare their public post to banks
+3qxn-uc22: people
+nombre_pep => servidor.nombre
+enlace_hoja_vida_sigep => servidor.enlace@hoja de vida !personal
+
+uxy3-jchf: not people
+valorobservado => agua.resultado@nivel maximo del mar
+
+# One clinic or hospital, which may belong to a person
+ugc5-acjp: not people
+fecha_radicacion => prestador_salud.fecha@radicacion
+fecha_corte_reps => prestador_salud.fecha@corte
+clase_persona => prestador_salud.tipo@clase de persona
+nits_nit => prestador_salud.nit !mixed
+razon_social => prestador_salud.nombre@razon social !mixed
+nombre_prestador => prestador_salud.nombre !mixed
+direccion => prestador_salud.direccion !mixed
+telefono => prestador_salud.telefono !mixed
+fax => prestador_salud.telefono@fax !mixed
+email => prestador_salud.correo !mixed
+nivel => prestador_salud.categoria@nivel de complejidad
+habilitado => prestador_salud.marca@habilitado
+
+# The indicators of preschool to secondary school, by town, department and secretary of education
+nudc-7mev: not people
+
+ji8i-4anb: not people
+
+sras-4t5p: not people
+
+# One test done to one patient
+9ngu-5gpf: people
+factura_paciente => paciente.codigo@factura !personal
+codigo_servicio => servicio.codigo@prestado
+nombre_proce => procedimiento.nombre
+
+# Teachers of public schools, counted
+pgrh-8um9: not people
+codigo_sed => entidad.nombre@entidad territorial certificada
+estatuto_3a => docente.tipo@estatuto docente
+tipo_vinculacion => docente.tipo@vinculacion
+niv_educ_d => docente.nivel_educativo
+
+7mn7-vzqp: not people
+
+# A person or a company that must give public money back, and the decisions that say so
+jr8e-e8tu: not people
+identificaci_n => empresa.tipo_documento@sancionado
+n_mero_de_identificaci_n => empresa.nit@sancionado !mixed
+raz_n_social_de_la_entidad => empresa.nombre@sancionado !mixed
+tipo_de_sanci_n_multa => infraccion.tipo@sancion
+descripci_n_o_detalle_resumen => infraccion.descripcion@caso !personal
+tema_clasificaci_n_o_motivo => infraccion.causa@tema o motivo
+monto_de_la_multa_o_sanci => infraccion.valor@multa
+n_mero_de_resoluci_n_de_la => norma.codigo@impone la sancion
+fecha_de_resoluci_n_de_la => infraccion.fecha@resolucion que sanciona
+fecha_de_firmeza_de_la_decisi => infraccion.fecha@firmeza de la decision
+informaci_n_de_recursos => expediente.tipo@recurso interpuesto
+n_mero_de_resoluci_n_que => norma.codigo@resuelve el recurso
+fecha_de_resoluci_n_que => expediente.fecha_fin@recurso
+
+# Sibling tables, read with the same names
+
+# One part of the technicians' exam taken by one student
+upcp-qane: people
+
+# One researcher recognised in one call of the ministry of science
+bqtm-4y2h: people
+id_persona_pr => persona.codigo
+edad_anos_pr => persona.edad
+nme_genero_pr => persona.sexo
+txt_grupo_etnico => persona.etnia
+txt_poblacion_disca => persona.discapacidad
+id_victima_conflicto => persona.poblacion_especial@victima del conflicto
+nme_niv_form_pr => persona.nivel_educativo
+id_niv_formacion_pr => persona.nivel_educativo@codigo
+nro_orden_form_pr => persona.nivel_educativo@orden
+nme_clasificacion_pr => persona.categoria@reconocimiento
+id_clas_pr => persona.categoria@reconocimiento codigo
+orden_clas_pr => persona.categoria@reconocimiento orden
+nme_gran_area_pr => investigacion.categoria@gran area
+nme_area_pr => investigacion.categoria@area
+nme_esp_area_pr => investigacion.categoria@especialidad
+id_area_con_pr => investigacion.categoria@area codigo
+inst_filia => entidad.nombre@filiacion
+cod_dane_res_pr => municipio.codigo@residencia
+nme_municipio_res_pr => municipio.nombre@residencia
+nme_departamento_res_pr => departamento.nombre@residencia
+nme_region_res_pr => region.nombre@residencia
+nme_pais_res_pr => pais.nombre@residencia
+cod_dane_nac_pr => municipio.codigo@nacimiento
+nme_municipio_nac_pr => municipio.nombre@nacimiento
+nme_departamento_nac_pr => departamento.nombre@nacimiento
+nme_region_nac_pr => region.nombre@nacimiento
+nme_pais_nac_pr => pais.nombre@nacimiento
+
+# One research group recognised in one call
+hrhc-c4wu: not people
+cod_grupo_gr => investigacion.codigo@grupo
+nme_grupo_gr => investigacion.nombre@grupo
+fcreacion_gr => investigacion.fecha_inicio@creacion del grupo
+edad_anos_gr => investigacion.duracion@anos del grupo
+nme_clasificacion_gr => investigacion.categoria@reconocimiento
+orden_clas_gr => investigacion.categoria@reconocimiento orden
+nme_gran_area_gr => investigacion.categoria@gran area
+nme_area_gr => investigacion.categoria@area
+nme_area_esp_gr => investigacion.categoria@especialidad
+id_area_con_gr => investigacion.categoria@area codigo
+nme_prog_colc1_gr => programa.nombre@nacional de ciencia principal
+nme_prog_colc2_gr => programa.nombre@nacional de ciencia secundario
+inst_aval => entidad.nombre@que avala el grupo
+cod_dane_gr => municipio.codigo
+nme_municipio_gr => municipio.nombre
+nme_departamento_gr => departamento.nombre
+nme_region_gr => region.nombre
+nme_pais_gr => pais.nombre
+
+# One person of the school of public administration in one welfare activity
+59va-da5r: people
+id => persona.codigo@consecutivo
+estamento => persona.tipo@estamento
+programa_de_bienestar => programa_academico.nombre
+metodologia_de_programa_del_estudiante => programa_academico.tipo@metodologia
+rea => servicio.categoria@area de bienestar
+linea_tematica => servicio.categoria@linea tematica
+canal_del_portafolio => servicio.medio@canal
+uso_del_servicio => servicio.cantidad@usos
+
+# Rows that are people, and no rule could tell
+
+# One case that a person took to the family commission
+wjr2-f7vk: people
+tipo_de_caso => solicitud.tipo@caso
+fecha_de_atencion => solicitud.fecha@atencion
+observaciones => solicitud.observacion !personal
+resultado__intervencion => solicitud.estado@resultado de la intervencion
+
+# One tourist who answered a survey
+xv5t-qgec: people
+tipo_alojamiento => persona.categoria@alojamiento
+medio => persona.medio@como supo del destino
+motivo_principal_del_viaje => persona.categoria@motivo del viaje
+departamento => departamento.nombre@procedencia
+noches => persona.duracion@noches en el departamento
+gasto_turistico_generado => gasto.valor@turistico
+
+# One certificate of residence that one person asked for
+38t2-j7vd: people
+tramite => tramite.estado
+estado_del_tramite => tramite.estado@codigo
+residente_colombiano => persona.nacionalidad@residente colombiano
+numero => literal
+
+# One neighbour who pays less at the toll
+8ghx-8brg: people
+nombres => beneficiario.nombre
+apellidos => beneficiario.nombre@apellidos
+n => beneficiario.codigo@consecutivo
+
+isnx-a8fc: people
+apellidos => beneficiario.nombre
+codigo => beneficiario.codigo
+
+# One officer of the elderly programme
+ug47-z9bu: people
+pr_nombre => beneficiario.nombre@primer nombre
+sg_nombre => beneficiario.nombre@segundo nombre
+pr_apellido => beneficiario.nombre@primer apellido
+sg_apellido => beneficiario.nombre@segundo apellido
+c_digo => beneficiario.codigo
+estado => beneficiario.estado
+
+# One household that gets back a tax
+39xk-bb6e: people
+nombre_titular => beneficiario.nombre
+g_nero => beneficiario.sexo
+
+# One councillor, senator or member of a board
+2vbe-6gas: people
+nombre => representante.nombre@consejera
+correo_electronico => representante.correo@consejera
+
+q2mg-dde7: people
+nombre => representante.nombre@miembro
+correo_electronico => representante.correo@miembro
+tipo_de_institucio => entidad.nombre@que representa y su municipio
+entidad_empresa => empresa.nombre@que representa
+
+784m-ukeb: people
+dignatario => representante.nombre@dignatario
+correo_electronico => representante.correo@dignatario
+ruc => organizacion.codigo@registro unico comunal
+
+wk45-pgw8: people
+nombre_consejero => representante.nombre@consejero
+tipo_asignacion => votacion.tipo@asignacion de la curul
+curul => votacion.categoria@curul
+
+sjwx-dr6n: people
+nombre => representante.nombre@senador
+telefono => representante.telefono@senador
+correo_electr_nico => representante.correo@senador
+ext => representante.telefono@extension
+pagina_web => representante.web !personal
+twitter => representante.web@twitter !personal
+facebook => representante.web@facebook !personal
+a_o_de_nacimiento => representante.anio@nacimiento !personal
+g_nero => representante.sexo
+partido => organizacion.nombre@partido
+comisi_n_constitucional => dependencia.nombre@comision constitucional
+comisi_n_legal => dependencia.nombre@comision legal
+
+48i3-vuny: people
+sesion => representante.nombre
+
+# One woman of a programme of technology
+ypxe-q68v: people
+tel_fono => beneficiario.telefono
+correo_electr_nico => beneficiario.correo
+descripci_n => beneficiario.descripcion@emprendimiento
+emprendimiento => beneficiario.descripcion@nombre del emprendimiento !personal
+
+# Offices that name who attends in them
+nav4-rbv7: not people
+nombre_unidad_armda_nacional => entidad.nombre@unidad
+
+e3dj-zguu: not people
+telefono => entidad.telefono@oficina !open
+buz_n_zona_de_profesionales => responsable.nombre@gestor
+
+kvs2-zsr7: not people
+disciplina => evento.categoria@disciplina
+gestor_territorial => responsable.nombre@gestor territorial
+formador => docente.nombre@formador
+direccion => lugar.direccion@donde se practica !open
+latitud => lugar.latitud
+longitud => lugar.longitud
+lunes => evento.horario@lunes
+martes => evento.horario@martes
+miercoles => evento.horario@miercoles
+jueves => evento.horario@jueves
+viernes => evento.horario@viernes
+sabado => evento.horario@sabado
+domingo => evento.horario@domingo
+fecha_inicial => evento.fecha_inicio
+fecha_final => evento.fecha_fin
+id => evento.codigo@consecutivo
+estado => evento.estado
+nombre_oferta => programa.nombre@oferta
+iniciativa_priorizada => proyecto.nombre@iniciativa priorizada
+
+bhcx-bx97: not people
+departamen => departamento.nombre@del gestor
+mpnombre => municipio.nombre@oficial
+mpcategor => municipio.categoria
+mpcodigo => municipio.codigo@oficial
+mpnorma => norma.nombre@crea el municipio
+mparea => municipio.area
+mpaltitud => municipio.altitud
+gestor_cat => entidad.nombre@gestor catastral
+gestor_con => entidad.nombre@gestor contratante
+url_habili => norma.enlace@habilita al gestor
+acto_admin => norma.codigo@habilita al gestor
+fecha_cont => contrato.fecha@gestion catastral
+inicio => servicio.fecha_inicio@gestion catastral
+estado_act => servicio.estado@gestion catastral
+ley617 => municipio.categoria@ley 617
+shape_le_1 => predio.tecnico@longitud de la figura
+restriccio => servicio.requisito@restriccion
+
+# The person who leads a project of research
+gd6u-pgwr: not people
+dir_proyecto => productor.nombre@dirige el proyecto
+
+# The networks of a small business are those of its owner
+9k2r-nycx: people
+redes_sociales => productor.web@redes sociales !personal
+
+# Inventories that ask for the name of the official
+mknn-brbt: not people
+custodio => responsable.nombre@custodio
+
+be74-zt3w: not people
+responsable_de_la_informaci_n => responsable.nombre@responsable de la informacion
+
+984z-pkzh: not people
+cargo => representante.nombre@lider del proceso y su cargo
+custodia => dependencia.nombre@custodia la informacion
+usuarios => dependencia.nombre@usa la informacion !open
+
+# The telephone and the mail that they give are of an official
+qupf-yaz9: not people
+telefono_fijo_siau => servidor.telefono@siau
+correo_electronico_siau => servidor.correo@siau
+
+i4g2-uq7h: not people
+quien_entrega => solicitante.nombre
+recibe => dependencia.nombre@recibe
+
+6v8v-dyc5: not people
+quien_lo_comunica => responsable.nombre@comunica
+nombre_del_proceso => dependencia.proceso
+como_comunica => informacion.medio@comunica
+cuando_comunica => informacion.frecuencia@comunica
+que_comunica => informacion.nombre@comunica
+a_quien_comunica => beneficiario.nombre@destinatario
+
+# Licences and contracts that a person can hold too
+6hcf-xdqm: not people
+empresa => empresa.nombre !mixed
+estado => licencia.estado
+fecha => licencia.fecha
+resolucion => norma.codigo@otorga la licencia
+
+b2fa-nitm: not people
+correo => proveedor.correo
+
+b3c3-mdm6: not people
+actividad_que_desempe_a => contrato.objeto@actividad
+correo_electronico => proveedor.correo@institucional
+telefono_institucional => proveedor.telefono@institucional
+ciudad_de_nacimiento => municipio.nombre@nacimiento !mixed
+formacion_academica => proveedor.nivel_educativo
+
+# The name of the accountant who was punished
+fs36-azrv: people
+contador => persona.nombre
+proceso_jur_dico => expediente.codigo
+fecha_ejecutoria => norma.fecha@queda en firme
+meses => infraccion.duracion@meses
+
+# An emergency and the team that attended it
+xsag-hp7j: not people
+atendido_por => entidad.nombre@atendio
+
+# The surnames of elderly people
+pbiw-2i7h: people
+_1er_apel => beneficiario.nombre@primer apellido
+_2do_apel => beneficiario.nombre@segundo apellido
+_1er_nom => beneficiario.nombre@primer nombre
+_2do_nom => beneficiario.nombre@segundo nombre
+cc => beneficiario.documento
+muncp => municipio.nombre
+
+# Bills of the Senate. Their author is a senator or an office
+feim-cysj: not people
+titulo => proyecto.nombre@de ley
+autor => representante.nombre@autor del proyecto
+n_senado => proyecto.codigo@senado
+n_camara => proyecto.codigo@camara
+f_presentado => proyecto.fecha@presentacion
+estado => proyecto.estado
+comision => dependencia.nombre@comision
+
+eze3-t67n: not people
+nombrecomercial => empresa.nombre@transportadora
+nombrevia => via.nombre@de salida
+ciudad_dpto => municipio.nombre@destino
+departamento => departamento.nombre@destino
+
+2rwb-a3zb: not people
+suscriptores => beneficiario.cantidad@suscriptores
+
+# How much of its income each town may spend on running its offices, Ley 617 de 2000
+vztn-viv4: not people
+totalicldnetodepartamentomunicipio => ingreso.valor@corriente de libre destinacion neto
+limitelegalgastoconcejocalculadocgr => gasto.maximo@concejo
+limitelegalgastospersoneriasmlvm => gasto.maximo@personerias en salarios minimos
+limitelegalgastodepartamentomunicipio => gasto.maximo@porcentaje para funcionamiento
+limitegastosmlmpersonerias => gasto.resultado@personerias en salarios minimos
+limitelegalgastospersoneriaicld => gasto.maximo@personerias como porcentaje del ingreso
+totalgastosejecutadosasambleadrpssd => gasto.valor@ejecutado por la asamblea
+totalgastoscomprometidosremuneraciondiputados => gasto.valor@remuneracion de diputados
+gastoscomprometidoscontraloriasmunicipalesdistritales => gasto.valor@comprometido por contralorias municipales
+gastoscomprometidoscontraloriasdepartamentales => gasto.valor@comprometido por contralorias departamentales
+limitegastoicldpersonerias => gasto.porcentaje@personerias sobre el ingreso
+limiteley617asambleascalculadocgr => gasto.resultado@asambleas
+limitemaximopresupuestocontraloriasmunicipalesdistritales => presupuesto.maximo@contralorias municipales
+totalgastosfuncionamientodepartamentomunicipio => gasto.valor@funcionamiento
+limitemaximogastoscontraloriasdepartamentales => gasto.maximo@contralorias departamentales
+indicadorley617gficlddepartamentomunicipio => indicador.porcentaje@funcionamiento sobre el ingreso
+limitelegalgastoasambleas => gasto.maximo@asambleas
+nombremunicipiodepartamento => municipio.nombre@o departamento
+
+# How many times and minutes each feeder of electricity was off, and why
+pi36-ryaa: not people
+mercado => energia.nombre@mercado de comercializacion
+id_mercado => energia.codigo@mercado de comercializacion
+codigo_del_circuito_o_linea => equipo.codigo@circuito
+subestacion => equipo.nombre@subestacion
+propiedad => equipo.tipo@propiedad
+voltaje_nominal => equipo.resultado@voltaje nominal
+longitud_red => equipo.distancia@longitud de la red
+rele_de_recierre => equipo.marca@rele de recierre
+alimentador_radial => equipo.marca@alimentador radial
+normalmente_abierto => equipo.marca@normalmente abierto
+inter_por_seg_ciudadana__min => servicio.duracion@minutos por seguridad ciudadana
+inter_por_seg_ciudadana_inter => servicio.cantidad@interrupciones por seguridad ciudadana
+limitacion_de_suministro_min => servicio.duracion@minutos por limitacion de suministro
+limitacion_de_suministro_inter => servicio.cantidad@interrupciones por limitacion de suministro
+falla_act_niv1_prop_usu_min => servicio.duracion@minutos por fallas de activos del usuario
+falla_act_niv1_prop_usu_inter => servicio.cantidad@interrupciones por fallas de activos del usuario
+acuerdos_cal_zonas_esp_min => servicio.duracion@minutos por acuerdos de zonas especiales
+acuerdos_cal_zonas_esp_inter => servicio.cantidad@interrupciones por acuerdos de zonas especiales
+eventos_activos_stn_str_min => servicio.duracion@minutos por eventos de transmision
+eventos_activos_stn_str_inter => servicio.cantidad@interrupciones por eventos de transmision
+proyectos_de_expansion_min => servicio.duracion@minutos por proyectos de expansion
+proyectos_de_expansion_inter => servicio.cantidad@interrupciones por proyectos de expansion
+actos_de_terrorismo__min => servicio.duracion@minutos por terrorismo
+actos_de_terrorismo__inter => servicio.cantidad@interrupciones por terrorismo
+catastrofes_naturales__min => servicio.duracion@minutos por catastrofes naturales
+catastrofes_naturales__inter => servicio.cantidad@interrupciones por catastrofes naturales
+inter_no_prog_no_exclu_min => servicio.duracion@minutos no programados no excluibles
+inter_no_prog_no_exclu_inter => servicio.cantidad@interrupciones no programadas no excluibles
+inter_prog_no_excluibles_min => servicio.duracion@minutos programados no excluibles
+inter_prog_no_excluibles_inter => servicio.cantidad@interrupciones programadas no excluibles
+trab_subest_remo_repos_min => servicio.duracion@minutos por trabajos en subestaciones
+trab_subest_remo_repos_inter => servicio.cantidad@interrupciones por trabajos en subestaciones
+exigencia_tras_ade_infra_min => servicio.duracion@minutos por traslado de infraestructura
+exigencia_tras_ade_infra_inter => servicio.cantidad@interrupciones por traslado de infraestructura
+raciona_emer_eventos_gen_min => servicio.duracion@minutos por racionamiento de generacion
+raciona_emer_evento_gene_inter => servicio.cantidad@interrupciones por racionamiento de generacion

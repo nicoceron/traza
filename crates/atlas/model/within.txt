@@ -66,3 +66,43 @@ atencion_salud: procedimientos => procedimiento.nombre
 atencion_salud: nom procedimiento => procedimiento.nombre
 prestador_salud: procedimiento => procedimiento.nombre
 prestador_salud: procedimientos => procedimiento.nombre
+
+# The breed of a pet is not the origin of a person
+animal_compania: raza => animal.tipo@raza
+pecuario: raza => animal.tipo@raza
+
+# The register of diseases watched by law calls each one an event
+morbilidad: nombre evento => enfermedad.nombre@evento sivigila
+morbilidad: nombre del evento => enfermedad.nombre@evento sivigila
+morbilidad: evento => enfermedad.nombre@evento sivigila
+
+# "ESE" says whether a provider is a public hospital
+prestador_salud: ese => prestador_salud.marca@empresa social del estado
+medicamento: procedimiento => procedimiento.nombre
+atencion_salud: procedimiento => procedimiento.nombre
+medicamento: expediente => medicamento.codigo@expediente
+
+# In Colombia the model of a car is its year
+vehiculo: modelo => vehiculo.anio@modelo
+vehiculo: modelo del automotor => vehiculo.anio@modelo
+accidente: modelo vehiculo => vehiculo.anio@modelo
+
+# "The facts" are what the table is about
+accidente: fecha hecho => accidente.fecha
+accidente: fecha del hecho => accidente.fecha
+emergencia: fecha hecho => emergencia.fecha
+comparendo: fecha hechos => infraccion.fecha
+
+# The plate of a desk is its number in the inventory, and an office of transit sells plates
+equipo: numero de placa => equipo.codigo@placa de inventario
+activo_informacion: placa => equipo.codigo@placa de inventario
+tramite: placa => tramite.valor@placa
+
+# What a car is, what moves it and how many it carries
+vehiculo: linea => vehiculo.categoria@linea
+vehiculo: combustible => vehiculo.tipo@combustible
+vehiculo: tipo combustible => vehiculo.tipo@combustible
+vehiculo: tipo de combustible => vehiculo.tipo@combustible
+vehiculo: combustible vehiculos => vehiculo.tipo@combustible
+vehiculo: pasajeros => vehiculo.capacidad@pasajeros
+vehiculo: capacidad de pasajeros => vehiculo.capacidad@pasajeros

@@ -27,7 +27,7 @@ area_protegida | Área protegida o ecosistema | place | area protegida, parque n
 cuadrante | Cuadrante | place | cuadrante, cai |
 
 # People
-persona | Persona | person | persona, individuo, ciudadano, habitante, residente, natural |
+persona | Persona | person | persona, individuo, ciudadano, habitante, residente |
 estudiante | Estudiante | person | estudiante, alumno, aspirante, aprendiz, graduado, egresado, admitido, inscrito, desertor, becario, estudiantil |
 docente | Docente | person | docente, profesor, catedratico, instructor, tutor, educador |
 servidor | Servidor público o trabajador | person | funcionario, empleado, servidor, servidor publico, trabajador, personal, jefe, empleado publico, talento humano |
@@ -41,8 +41,8 @@ menor | Niño, niña o adolescente | person | nino, nina, menor, adolescente, in
 adulto_mayor | Persona mayor | person | adulto mayor, persona mayor, tercera edad, anciano |
 propietario | Propietario | person | propietario, dueno, titular, poseedor, tenedor, arrendatario, socio, accionista |
 solicitante | Solicitante | person | solicitante, peticionario, denunciante, demandante, quejoso, reclamante |
-representante | Representante o directivo | person | representante legal, representante, gerente, rector, presidente, director, administrador, alcalde, gobernador, secretario, vicepresidente, tesorero, lider, suplente, revisor fiscal, candidato, concejal, delegado |
-responsable | Responsable | person | responsable, encargado, contacto, custodio, supervisor, interventor, coordinador, enlace responsable, ordenador, profesional cargo, asesor |
+representante | Representante o directivo | person | representante legal, representante, gerente, rector, presidente, director, administrador, alcalde, gobernador, secretario, vicepresidente, tesorero, lider, suplente, revisor fiscal, candidato, concejal, delegado, consejero, edil, edilesa, dignatario, diputado, senador, congresista |
+responsable | Responsable | person | responsable, encargado, contacto, custodio, supervisor, interventor, coordinador, enlace responsable, ordenador, profesional cargo, asesor, magistrado |
 conductor | Conductor | person | conductor, chofer, motociclista, ciclista, peaton |
 productor | Productor | person | productor, agricultor, campesino, ganadero, pescador, minero, artesano, artista, deportista, emprendedor, inventor, artesana, investigador, vendedor |
 pueblo | Pueblo o comunidad | group | pueblo indigena, comunidad, pueblo, comunidad etnica, etnico |
@@ -69,7 +69,7 @@ sede | Sede | office | sede, sucursal, centro atencion |
 facultad | Facultad | office | facultad, escuela academica, departamento academico |
 prestador_salud | Prestador de salud | office | ips, ese, upgd, prestador salud, hospital, clinica, centro salud, puesto salud, institucion salud, empresa social estado, unidad primaria generadora | prestador_salud
 aseguradora | Aseguradora de salud | company | eps, eapb, aseguradora, administradora, entidad administradora, epsi | eps
-juzgado | Juzgado o tribunal | office | juzgado, tribunal, corte, sala, magistrado, juez, consejo estado |
+juzgado | Juzgado o tribunal | office | juzgado, tribunal, corte constitucional, corte suprema, sala, juez, consejo estado |
 fuerza | Fuerza pública o grupo armado | office | fuerza publica, policia, ejercito, estacion policia, grupo armado, estructura armada, bloque, frente, fuerza, armado |
 biblioteca | Biblioteca o espacio cultural | office | biblioteca, museo, casa cultura, archivo historico cultural, teatro, espacio cultural |
 
@@ -114,7 +114,7 @@ salario | Salario | money | salario, sueldo, honorario, asignacion basica, remun
 moneda | Moneda o tasa de cambio | money | moneda, divisa, trm, tasa cambio, dolar |
 
 # Things and services
-vehiculo | Vehículo | thing | vehiculo, automotor, motocicleta, moto, bus, taxi, camion, placa, buseta, bicicleta, automovil, parque automotor, aeronave, embarcacion, vuelo | placa
+vehiculo | Vehículo | thing | vehiculo, automotor, motocicleta, moto, bus, taxi, camion, buseta, bicicleta, automovil, parque automotor, aeronave, embarcacion, vuelo | placa
 equipo | Equipo o infraestructura | thing | equipo, maquinaria, infraestructura, luminaria, poste, red, dispositivo, camara seguridad, semaforo, señal, senal, subestacion, transformador, antena, computador, computadora, dotacion, mobiliario, hidrante, valvula, medidor, sensor, elemento, bien mueble |
 software | Sistema de información | thing | sistema informacion, software, aplicativo, plataforma, sistema, aplicacion, portal, hardware, licencia software |
 vivienda | Vivienda o edificación | thing | vivienda, edificacion, construccion, casa, apartamento, unidad habitacional, unidad residencial, unidad construccion, habitacion, cuarto, piso, bano, cocina |

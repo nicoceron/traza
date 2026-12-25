@@ -95,13 +95,14 @@ pub struct Phrase {
 pub struct Checked {
     /// Whether each row is a person, when the rules could not tell.
     pub people: Option<bool>,
-    /// What the rules had read wrong, by the name of the column in the source.
-    columns: HashMap<&'static str, Phrase>,
+    /// What the rules had read wrong, by the name of the column in the source. `None` leaves a
+    /// column as it was published, because nobody says what it means.
+    columns: HashMap<&'static str, Option<Phrase>>,
 }
 
 impl Checked {
-    pub fn column(&self, field: &str) -> Option<&Phrase> {
-        self.columns.get(field)
+    pub fn column(&self, field: &str) -> Option<Option<&Phrase>> {
+        self.columns.get(field).map(Option::as_ref)
     }
 }
 
@@ -382,8 +383,9 @@ impl Model {
         let mut checked: HashMap<&'static str, Checked> = HashMap::new();
         let mut last = "";
         for line in lines(COLUMNS) {
-            if let Some((field, _)) = line.split_once("=>") {
-                let rule = phrase(line, &vocabulary, things, says);
+            if let Some((field, meaning)) = line.split_once("=>") {
+                let known = meaning.trim() != "literal";
+                let rule = known.then(|| phrase(line, &vocabulary, things, says));
                 let table = checked.get_mut(last).unwrap_or_else(|| panic!("no table for {line}"));
                 assert!(table.columns.insert(field.trim(), rule).is_none(), "{last} {field} twice");
                 continue;
