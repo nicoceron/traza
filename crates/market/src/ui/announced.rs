@@ -128,6 +128,18 @@ pub fn closing(item: &Announcement) -> Html {
     }
 }
 
+/// `2 procesos abiertos, el primero cierra el 22 ene 2027`
+pub fn open_now<'a>(items: impl Iterator<Item = &'a Announcement>) -> Option<String> {
+    let items: Vec<_> = items.collect();
+    let first = items.first()?;
+    let count = fmt::count(items.len() as u64, "proceso abierto", "procesos abiertos");
+    Some(match (first.closes, items.len()) {
+        (Some(day), 1) => format!("{count}, cierra el {}", time::date(day)),
+        (Some(day), _) => format!("{count}, el primero cierra el {}", time::date(day)),
+        (None, _) => count,
+    })
+}
+
 fn remaining(day: NaiveDate, today: NaiveDate) -> String {
     match (day - today).num_days() {
         ..=0 => "Cierra hoy".into(),

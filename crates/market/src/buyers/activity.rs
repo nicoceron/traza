@@ -4,13 +4,14 @@ use std::collections::BTreeMap;
 
 use traza_kit::Result;
 use traza_net::{
-    Lake, Select,
-    lake::{all, any, eq, null, one_of},
+    Evidence, Lake, Select,
+    lake::{all, any, null, one_of},
 };
 
 use crate::{
-    contracts::{NOT_BOUGHT, company},
-    portal::{self, CONTRACTS, FRESH, REGISTRY},
+    companies::directory,
+    contracts::NOT_BOUGHT,
+    portal::{self, CONTRACTS, FRESH},
     unspsc::Class,
 };
 
@@ -19,37 +20,35 @@ const COMPANIES: u32 = 200;
 
 pub struct Sold {
     pub companies: usize,
-    /// Whether every company with that activity was looked at.
-    pub complete: bool,
-    /// Families with their contracts, most frequent first. The contracts are another table, which
-    /// can fail on its own.
-    pub classes: Result<Vec<(Class, u64)>>,
+    /// The question to the registry. It is not complete when more companies have the activity.
+    pub registry: Evidence,
+    /// The contracts are another table, which can fail on its own.
+    pub bought: Result<Bought>,
+}
+
+pub struct Bought {
+    /// Families with their contracts, most frequent first.
+    pub families: Vec<(Class, u64)>,
+    pub evidence: Option<Evidence>,
 }
 
 /// Looks at the companies that renewed their registration most recently.
 pub async fn sold_by(lake: &Lake, activity: &str) -> Result<Sold> {
-    let select = Select::from(REGISTRY)
-        .columns(["nit", "ultimo_ano_renovado"])
-        .filter(all([
-            eq("cod_ciiu_act_econ_pri", activity),
-            eq("codigo_categoria_matricula", "01"),
-            eq("estado_matricula", "ACTIVA"),
-        ]))
-        .desc("ultimo_ano_renovado")
-        .asc("nit")
-        .limit(COMPANIES)
-        .fresh(FRESH);
-    let rows = portal::read(lake, &select).await?;
+    let found = directory::latest(lake, activity, COMPANIES).await?;
     let mut companies: Vec<String> =
-        rows.rows.iter().filter_map(|row| company(row, "nit")).collect();
+        found.companies.into_iter().map(|company| company.nit).collect();
     companies.sort_unstable();
     companies.dedup();
     let count = companies.len();
-    let classes = if count == 0 { Ok(Vec::new()) } else { classes_of(lake, companies).await };
-    Ok(Sold { companies: count, complete: rows.evidence.complete, classes })
+    let bought = if count == 0 {
+        Ok(Bought { families: Vec::new(), evidence: None })
+    } else {
+        bought_from(lake, companies).await
+    };
+    Ok(Sold { companies: count, registry: found.evidence, bought })
 }
 
-async fn classes_of(lake: &Lake, companies: Vec<String>) -> Result<Vec<(Class, u64)>> {
+async fn bought_from(lake: &Lake, companies: Vec<String>) -> Result<Bought> {
     let bought = any([null("estado_contrato"), !one_of("estado_contrato", NOT_BOUGHT)]);
     let select = Select::from(CONTRACTS)
         .columns(["codigo_de_categoria_principal"])
@@ -60,10 +59,11 @@ async fn classes_of(lake: &Lake, companies: Vec<String>) -> Result<Vec<(Class, u
         .limit(500)
         .fresh(FRESH);
     let rows = portal::read(lake, &select).await?;
-    Ok(families(rows.rows.iter().filter_map(|row| {
+    let families = families(rows.rows.iter().filter_map(|row| {
         let class = Class::parse(row.text("codigo_de_categoria_principal")?)?;
         Some((class, row.integer("filas").unwrap_or(0).max(0) as u64))
-    })))
+    }));
+    Ok(Bought { families, evidence: Some(rows.evidence) })
 }
 
 /// Adds up classes by family, most frequent first.

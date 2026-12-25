@@ -34,7 +34,7 @@ pub fn bids(found: &Bids) -> Html {
         section id="ofertas" {
             h2 { "Procesos en los que se presentó" }
             @if !first.is_empty() {
-                (result(found))
+                p { (result(found, false)) }
                 (offers(first))
             }
             @if !rest.is_empty() {
@@ -53,17 +53,16 @@ pub fn bids(found: &Bids) -> Html {
     }
 }
 
-/// How it did, in one sentence.
-fn result(found: &Bids) -> Html {
+/// How it did, in one sentence that can lead to the offers.
+pub fn result(found: &Bids, linked: bool) -> Html {
     let count = fmt::count(found.bids.len() as u64, "proceso", "procesos");
+    let count = html! { @if linked { a href="#ofertas" { (count) } } @else { (count) } };
     let won = found.count(Outcome::Won) + found.count(Outcome::Together);
     html! {
-        p {
-            @if found.complete { "Se presentó a " (count) } @else { "De los " (count) " más recientes a los que se presentó" }
-            @if won == 0 { @if found.complete { " y no aparece como ganadora." } @else { " no aparece como ganadora de ninguno." } }
-            @else if found.complete { " y ganó " (fmt::int(won)) "." }
-            @else { " ganó " (fmt::int(won)) "." }
-        }
+        @if found.complete { "Se presentó a " (count) } @else { "De los " (count) " más recientes a los que se presentó" }
+        @if won == 0 { @if found.complete { " y no aparece como ganadora." } @else { " no aparece como ganadora de ninguno." } }
+        @else if found.complete { " y ganó " (fmt::int(won)) "." }
+        @else { " ganó " (fmt::int(won)) "." }
     }
 }
 

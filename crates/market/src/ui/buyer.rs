@@ -13,7 +13,7 @@ use traza_web::{
 
 use super::{
     address::{Address, Stage, since, topic},
-    announced::{closing, source_link, starting},
+    announced::{closing, open_now, source_link, starting},
     parts::{EXTRA, MAIN, amount, inside, opening, page_of, seller, step, unread, within},
     save,
 };
@@ -80,7 +80,13 @@ async fn page(
     let name = names.first().map_or("Entidad compradora", String::as_str);
     let rhythm = contracts.rhythm();
     let saves = about && !contracts.contracts.is_empty();
-    let mut page = new(name).lead(lead(contracts, &rhythm, &search));
+    let open = found.processes.as_ref().ok().filter(|_| about);
+    let mut page = new(name).lead(html! {
+        (lead(contracts, &rhythm, &search))
+        @if let Some(open) = open.and_then(|found| open_now(found.items.iter())) {
+            " Tiene " a href="#procesos" { (open) } "."
+        }
+    });
     if saves {
         page = page.actions(ui::main_btn("#guardar", "Guardar como oportunidad"));
     }

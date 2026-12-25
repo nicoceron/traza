@@ -184,14 +184,20 @@ async fn page(
         .crumb("/suppliers", "Proveedores")
         .actions(actions(&nit, &described))
         .origins(origins(caller.get(), evidence));
+    let around = found.around.as_ref().ok();
+    let bids = around.and_then(|around| around.bids.as_ref().ok());
     if let Ok(delivered) = delivered {
-        page = page.lead(lead(delivered, &address));
+        page = page.lead(html! {
+            (lead(delivered, &address))
+            @if let Some(bids) = bids.filter(|found| !found.bids.is_empty()) {
+                " " (related::result(bids, true))
+            }
+        });
     }
     let changes = delivered::changes(&caller.app, &found, &address).await;
     let mut missing = about::unread_directories(&described);
     missing.extend(found.missing());
-    let around = found.around.as_ref().ok();
-    let bids = around.and_then(|around| around.bids.as_ref().ok()).map(related::bids);
+    let bids = bids.map(related::bids);
     let partners = around.and_then(|around| around.partners.as_ref().ok());
     let partners = partners.map(|found| related::partners(&nit, found));
     let page = page.body(html! {
@@ -228,36 +234,37 @@ fn actions(nit: &str, known: &Described) -> Html {
     }
 }
 
-/// What it sold to the State, in one paragraph.
-fn lead(found: &Delivered, address: &Address) -> String {
+/// What it sold to the State, in one paragraph that leads to the proof.
+fn lead(found: &Delivered, address: &Address) -> Html {
     let since = address.since();
-    let total = found.total();
     if let Some(last) = found.contracts.first() {
+        let contracts = fmt::count(found.total().contracts, "contrato", "contratos");
         let buyers = delivered::buyers(found).len() as u64;
         let when = last.signed.map(time::date).unwrap_or_default();
-        return format!(
-            "Firmó {} con {} {since}. El último es del {when}, con {}.",
-            fmt::count(total.contracts, "contrato", "contratos"),
-            fmt::count(buyers, "entidad pública", "entidades públicas"),
-            last.buyer.name
-        );
+        return html! {
+            "Firmó " a href="#contratos" { (contracts) } " con "
+            (fmt::count(buyers, "entidad pública", "entidades públicas")) " " (since)
+            ". El último es del " (when) ", con " (last.buyer.name) "."
+        };
     }
     let doubtful =
         found.doubtful.len() + found.elsewhere.as_ref().map_or(0, |found| found.contracts.len());
     if doubtful > 0 {
-        return format!(
-            "Hay {} que quizá {} y que Traza no le puede atribuir con seguridad.",
-            fmt::count(doubtful as u64, "contrato público", "contratos públicos"),
-            if doubtful == 1 { "es suyo" } else { "son suyos" },
-        );
+        let count = fmt::count(doubtful as u64, "contrato público", "contratos públicos");
+        return html! {
+            "Hay " a href="#por-aclarar" { (count) } " que quizá "
+            @if doubtful == 1 { "es suyo" } @else { "son suyos" }
+            " y que Traza no le puede atribuir con seguridad."
+        };
     }
     if found.procurement.registry.codes > 0 {
-        return format!(
-            "Está registrada como proveedora del Estado y no aparece ningún contrato suyo {since}."
-        );
+        return html! {
+            "Está registrada como proveedora del Estado y no aparece ningún contrato suyo " (since) "."
+        };
     }
-    "No aparece como proveedora del Estado en SECOP II, así que no se le conocen contratos públicos."
-        .into()
+    html! {
+        "No aparece como proveedora del Estado en SECOP II, así que no se le conocen contratos públicos."
+    }
 }
 
 fn figures(found: &Delivered) -> Html {

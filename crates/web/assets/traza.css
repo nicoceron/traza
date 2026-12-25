@@ -328,7 +328,8 @@
   .tabs { display: flex; gap: .25rem 1.75rem; overflow-x: auto; border-bottom: 1px solid var(--edge); scrollbar-width: none; }
   .tabs a { flex: none; padding: .625rem 0 .5625rem; color: var(--ink-2); text-decoration: none; font-weight: 550; border-bottom: 3px solid transparent; }
   .tabs a:hover { color: var(--ink); }
-  .tabs a[aria-current] { color: var(--ink); font-weight: 660; border-bottom-color: var(--boundary); }
+  /* On a phone the row scrolls, and it starts at the tab being read. */
+  .tabs a[aria-current] { color: var(--ink); font-weight: 660; border-bottom-color: var(--boundary); scroll-initial-target: nearest; }
   .tabs .n { font-size: .8125rem; font-variant-numeric: tabular-nums; margin-left: .375rem; color: var(--ink-3); }
 
   .chips { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; }
@@ -426,7 +427,8 @@
 
   .rows { display: grid; gap: .625rem; }
   .rows > li, .rows > a, .rows > div { display: grid; grid-template-columns: minmax(6rem, 15rem) minmax(0, 1fr) minmax(4rem, auto); align-items: center; gap: .25rem 1rem; color: inherit; text-decoration: none; margin: 0; font-size: .9375rem; }
-  .rows a:hover .name { text-decoration: underline; }
+  .rows a .name { color: var(--river); text-decoration: underline 1px; text-underline-offset: .2em; }
+  .rows a:hover .name { text-decoration-thickness: 2px; }
   .rows .track { height: 1rem; }
   .rows .track i { display: block; height: 100%; width: max(2px, calc(var(--v) * 1%)); background: var(--c, var(--s1)); border-radius: 0 4px 4px 0; }
   .rows .num { text-align: right; font-variant-numeric: tabular-nums; }

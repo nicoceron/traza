@@ -5,10 +5,10 @@ use std::collections::BTreeMap;
 use traza_kit::Result;
 use traza_net::{
     Evidence, Lake,
-    lake::{all, eq, one_of},
+    lake::{all, eq},
 };
 
-use super::directory::{Company, Directory, POOL};
+use super::directory::{Company, Directory, POOL, active_in};
 
 pub struct Trade {
     /// In alphabetical order, at most [`POOL`].
@@ -37,12 +37,11 @@ impl Trade {
 /// Active companies whose main activity is one of these CIIU codes, in one chamber of commerce
 /// or in all of them.
 pub async fn trade(lake: &Lake, codes: &[String], chamber: Option<&str>) -> Result<Trade> {
-    let active = || all([one_of("cod_ciiu_act_econ_pri", codes), eq("estado_matricula", "ACTIVA")]);
     let place = chamber.map(|name| eq("camara_comercio", name));
-    let wanted = all(std::iter::once(active()).chain(place));
+    let wanted = all(std::iter::once(active_in(codes)).chain(place));
     let (reading, chambers) = tokio::try_join!(
         Directory::Registry.read(lake, wanted, POOL),
-        Directory::Registry.tally(lake, "camara_comercio", active()),
+        Directory::Registry.tally(lake, "camara_comercio", active_in(codes)),
     )?;
     Ok(Trade {
         companies: reading.companies,

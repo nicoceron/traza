@@ -101,6 +101,12 @@ impl Company {
         Some(matches!(status.as_str(), "activa" | "cuenta activa"))
     }
 
+    /// Whether its name is written in capitals only, which reads worse than the same name in
+    /// another directory.
+    pub fn in_capitals(&self) -> bool {
+        !self.name.chars().any(char::is_lowercase)
+    }
+
     /// Where it is, as far as its directory says. The registry only names the chamber of
     /// commerce that keeps the registration, which serves several towns.
     pub fn place(&self) -> Option<String> {
@@ -248,10 +254,12 @@ impl Directory {
             .columns(self.columns().iter().copied())
             .filter(wanted)
             .filter_if(self.companies())
-            .asc(self.name_column())
-            .asc("nit")
             .limit(limit)
             .fresh(FRESH)
+    }
+
+    fn by_name(self, wanted: Expr, limit: u32) -> Select {
+        self.question(wanted, limit).asc(self.name_column()).asc("nit")
     }
 
     fn reading(self, rows: Rows, revision: String) -> Reading {
@@ -274,7 +282,11 @@ impl Directory {
 
     /// Reads the companies that a condition selects.
     pub async fn read(self, lake: &Lake, wanted: Expr, limit: u32) -> Result<Reading> {
-        let rows = portal::read(lake, &self.question(wanted, limit)).await?;
+        self.answer(lake, self.by_name(wanted, limit)).await
+    }
+
+    async fn answer(self, lake: &Lake, select: Select) -> Result<Reading> {
+        let rows = portal::read(lake, &select).await?;
         let revision = portal::publication(lake, self.table(), 3600).await?.version();
         Ok(self.reading(rows, revision))
     }
@@ -283,7 +295,7 @@ impl Directory {
     /// too large to look through at once answers nothing.
     pub fn stored(self, lake: &Lake, wanted: Expr, limit: u32) -> Result<Vec<Company>> {
         let Some(table) = portal::small(lake, self.table())? else { return Ok(Vec::new()) };
-        let rows = table.select(&self.question(wanted, limit))?;
+        let rows = table.select(&self.by_name(wanted, limit))?;
         Ok(self.reading(rows, portal::described(&table).version()).companies)
     }
 
@@ -337,6 +349,18 @@ impl Directory {
             Self::Largest => Ok(largest(row, blank)),
         }
     }
+}
+
+/// Active companies of the registry with one of these CIIU codes.
+pub fn active_in(codes: &[String]) -> Expr {
+    all([one_of("cod_ciiu_act_econ_pri", codes), eq("estado_matricula", "ACTIVA")])
+}
+
+/// Active companies with an activity, the ones that renewed their registration last first.
+pub async fn latest(lake: &Lake, activity: &str, limit: u32) -> Result<Reading> {
+    let registry = Directory::Registry;
+    let select = registry.question(active_in(&[activity.to_owned()]), limit);
+    registry.answer(lake, select.desc("ultimo_ano_renovado").asc("nit")).await
 }
 
 impl Reading {

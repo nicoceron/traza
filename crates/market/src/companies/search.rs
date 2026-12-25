@@ -236,14 +236,17 @@ impl Answer {
             .flat_map(|read| &read.companies)
             .filter_map(|company| Some(Match { rank: rank(company)?, company: company.clone() }))
             .collect();
-        out.sort_by(|a, b| {
-            let name = |item: &Match| words(&item.company.name).join(" ");
-            a.rank
-                .order
-                .cmp(&b.rank.order)
-                .then_with(|| name(a).cmp(&name(b)))
-                .then_with(|| a.company.directory.cmp(&b.company.directory))
-                .then_with(|| a.company.candidate_id.cmp(&b.company.candidate_id))
+        // Under one number the registry goes first, because it has the name in force.
+        let numbered = matches!(self.asked, Asked::Nit(_));
+        out.sort_by_cached_key(|Match { rank, company }| {
+            (
+                rank.order,
+                numbered.then_some(company.directory),
+                words(&company.name).join(" "),
+                company.in_capitals(),
+                company.directory,
+                company.candidate_id.clone(),
+            )
         });
         let mut seen = HashSet::new();
         out.retain(|item| seen.insert(item.company.candidate_id.clone()));

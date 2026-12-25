@@ -50,9 +50,7 @@ fn companies(caller: &Caller, text: &str, limit: usize) -> Result<Vec<Hit>> {
             Asked::Name(name) => Some((rank(name, &company.name, false)?.order, company)),
         }));
     }
-    // Some directories write every name in capitals, so the spelling of the others goes first.
-    let capitals = |company: &Company| !company.name.chars().any(char::is_lowercase);
-    found.sort_by_key(|(order, company)| (*order, capitals(company)));
+    found.sort_by_key(|(order, company)| (*order, company.in_capitals()));
     for (_, company) in found {
         let hit = hit(company.name.clone(), &company.nit, company.place());
         if hits.len() < limit && !hits.iter().any(|known| known.href == hit.href) {

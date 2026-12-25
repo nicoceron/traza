@@ -36,13 +36,15 @@ const SOON: i32 = 6;
 async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
     caller.require("entity:read")?;
     let search = address.search()?;
-    let activity = activity::help(&caller.app, &address).await;
+    if !address.actividad.trim().is_empty() {
+        return Ok(activity::page(&caller.app, &address, &search).await);
+    }
     if address.q.is_empty() && search.class.is_none() {
-        return Ok(start(&address, &search, html! {}, activity));
+        return Ok(start(&address, &search, html! {}));
     }
     if let Err(error) = search.check() {
         let help = ui::note(Tone::Warn, "Escribe algo más preciso", error.message());
-        return Ok(start(&address, &search, help, activity));
+        return Ok(start(&address, &search, help));
     }
     let board = Board::read(&caller.app, &search, &address).await;
     let body = match address.stage() {
@@ -62,7 +64,7 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
             (body)
         }
         div {
-            (activity)
+            (activity::help(&address))
             (ui::more("Cómo se calcula", method()))
         }
     }))
@@ -104,14 +106,7 @@ impl Board {
     /// The open processes of a buying unit, in a few words.
     fn open(&self, key: &str) -> Option<String> {
         let items = &self.processes.as_ref().ok()?.items;
-        let mine: Vec<_> = items.iter().filter(|item| item.buyer == key).collect();
-        let first = mine.first()?;
-        let count = fmt::count(mine.len() as u64, "proceso abierto", "procesos abiertos");
-        Some(match (first.closes, mine.len()) {
-            (Some(day), 1) => format!("{count}, cierra el {}", time::date(day)),
-            (Some(day), _) => format!("{count}, el primero cierra el {}", time::date(day)),
-            (None, _) => count,
-        })
+        announced::open_now(items.iter().filter(|item| item.buyer == key))
     }
 
     fn origins(&self, lake: &Lake) -> Vec<Origin> {
@@ -127,7 +122,7 @@ impl Board {
     }
 }
 
-fn start(address: &Address, search: &Search, problem: Html, activity: Html) -> Page {
+fn start(address: &Address, search: &Search, problem: Html) -> Page {
     let examples = [
         "Papelería",
         "Elementos de aseo",
@@ -147,7 +142,7 @@ fn start(address: &Address, search: &Search, problem: Html, activity: Html) -> P
             section { h2 { "Prueba con" } (ui::chips("q", None, &examples)) }
             div {
                 (ui::more("Buscar por categoría", ui::chips("familia", None, &segments)))
-                (activity)
+                (activity::help(address))
                 (ui::more("Qué cubre esta búsqueda", html! {
                     p { "Lo que las entidades públicas de Colombia publican en SECOP II. No incluye lo que compran las empresas privadas ni los hogares, porque ninguna fuente pública lo registra." }
                 }))
