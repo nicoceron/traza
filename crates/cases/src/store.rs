@@ -219,10 +219,22 @@ impl Cases {
         found: Vec<Evidence>,
         key: &Key,
     ) -> Result<Revision> {
+        self.create_for(tx, body, found, key, &crate::request_hash("create", body))
+    }
+
+    /// The same for a command that asks for more than the case itself. `request` is the
+    /// [`crate::request_hash`] of the whole command, so its key never answers for another one.
+    pub fn create_for(
+        &self,
+        tx: &Tx,
+        body: &CreateWork,
+        found: Vec<Evidence>,
+        key: &Key,
+        request: &str,
+    ) -> Result<Revision> {
         tx.require("case:create")?;
         tx.require("case:write")?;
-        let request = crate::request_hash("create", body);
-        if let Some(done) = self.operation(tx, key, &request)? {
+        if let Some(done) = self.operation(tx, key, request)? {
             return Ok(done);
         }
         let mut content = body.content.clone();
@@ -282,7 +294,7 @@ impl Cases {
             });
         }
         let draft = Draft::new(body.kind, Text::clip(&*body.title), content, evidence);
-        self.commit(tx, &case, None, draft, key, &request)
+        self.commit(tx, &case, None, draft, key, request)
     }
 
     /// Saves an edit of the whole content.

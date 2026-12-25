@@ -64,39 +64,76 @@ pub struct Manifest {
 
 pub struct LocalTable {
     pub manifest: Manifest,
+    path: PathBuf,
     connection: Mutex<Connection>,
+    /// Connections of finished visits, kept for the next one.
+    spare: Mutex<Vec<Connection>>,
 }
 
 impl LocalTable {
     fn open(path: &Path) -> Result<Self> {
-        let connection = Connection::open_with_flags(
-            path,
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )?;
-        connection.execute_batch("PRAGMA mmap_size = 1073741824; PRAGMA cache_size = -64000;")?;
-        connection.create_scalar_function(
-            "fold",
-            1,
-            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
-            |context| {
-                Ok(context.get::<Option<String>>(0)?.map(|text| traza_kit::text::fold(&text)))
-            },
-        )?;
-        let manifest: String =
-            connection.query_row("SELECT manifest FROM about", [], |row| row.get(0))?;
-        Ok(Self { manifest: serde_json::from_str(&manifest)?, connection: Mutex::new(connection) })
+        let (connection, manifest) = connect(path)?;
+        Ok(Self {
+            manifest,
+            path: path.to_owned(),
+            connection: Mutex::new(connection),
+            spare: Mutex::default(),
+        })
+    }
+
+    /// The file that holds the table.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Visits every matching row in turn, however many there are, without copying them. The
+    /// limit of the question does not apply. It reads on a connection of its own, so a long
+    /// visit never holds back [`LocalTable::select`].
+    pub fn walk(
+        &self,
+        select: &Select,
+        mut visit: impl FnMut(&Visited<'_>) -> Result<()>,
+    ) -> Result<()> {
+        let mut all = select.clone();
+        all.limit = u32::MAX;
+        let (sql, values) = all.sql();
+        let spare = self.spare.lock().pop();
+        let connection = spare.map_or_else(|| self.another(), Ok)?;
+        {
+            let mut statement =
+                connection.prepare_cached(&sql).map_err(|error| self.refused(&error, &sql))?;
+            let mut rows = statement.query(rusqlite::params_from_iter(values))?;
+            while let Some(row) = rows.next()? {
+                visit(&Visited(row))?;
+            }
+        }
+        self.spare.lock().push(connection);
+        Ok(())
+    }
+
+    /// The file may have been replaced since this table was opened. Its old connection still
+    /// reads the old copy, but a new one would read another table.
+    fn another(&self) -> Result<Connection> {
+        let (connection, manifest) = connect(&self.path)?;
+        if manifest.generation == self.manifest.generation {
+            return Ok(connection);
+        }
+        Err(Error::unavailable(
+            "TABLE_REPLACED",
+            "La tabla se actualizó mientras la leíamos. Intenta de nuevo.",
+        ))
+    }
+
+    fn refused(&self, error: &rusqlite::Error, sql: &str) -> Error {
+        tracing::error!(dataset = self.manifest.dataset, %error, sql, "local query refused");
+        Error::unavailable("COLUMN_MISSING", "La tabla descargada no tiene una columna necesaria.")
     }
 
     pub fn select(&self, select: &Select) -> Result<Rows> {
         let (sql, values) = select.sql();
         let connection = self.connection.lock();
-        let mut statement = connection.prepare_cached(&sql).map_err(|error| {
-            tracing::error!(dataset = self.manifest.dataset, %error, sql, "local query refused");
-            Error::unavailable(
-                "COLUMN_MISSING",
-                "La tabla descargada no tiene una columna necesaria.",
-            )
-        })?;
+        let mut statement =
+            connection.prepare_cached(&sql).map_err(|error| self.refused(&error, &sql))?;
         let names: Vec<String> = statement.column_names().map(str::to_owned).collect();
         let rows = statement
             .query_map(rusqlite::params_from_iter(values), |row| {
@@ -123,6 +160,50 @@ impl LocalTable {
             },
             rows,
         })
+    }
+}
+
+fn connect(path: &Path) -> Result<(Connection, Manifest)> {
+    let connection = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    connection.execute_batch("PRAGMA mmap_size = 1073741824; PRAGMA cache_size = -64000;")?;
+    connection.create_scalar_function(
+        "fold",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |context| Ok(context.get::<Option<String>>(0)?.map(|text| traza_kit::text::fold(&text))),
+    )?;
+    let manifest: String =
+        connection.query_row("SELECT manifest FROM about", [], |row| row.get(0))?;
+    Ok((connection, serde_json::from_str(&manifest)?))
+}
+
+/// One row during [`LocalTable::walk`], read in place by the position of each column.
+pub struct Visited<'a>(&'a rusqlite::Row<'a>);
+
+impl Visited<'_> {
+    pub fn text(&self, index: usize) -> Option<&str> {
+        match self.0.get_ref(index).ok()? {
+            ValueRef::Text(text) => std::str::from_utf8(text).ok(),
+            _ => None,
+        }
+    }
+
+    pub fn number(&self, index: usize) -> Option<f64> {
+        match self.0.get_ref(index).ok()? {
+            ValueRef::Integer(number) => Some(number as f64),
+            ValueRef::Real(number) => Some(number),
+            _ => None,
+        }
+    }
+
+    pub fn integer(&self, index: usize) -> Option<i64> {
+        match self.0.get_ref(index).ok()? {
+            ValueRef::Integer(number) => Some(number),
+            _ => None,
+        }
     }
 }
 

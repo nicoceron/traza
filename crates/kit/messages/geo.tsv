@@ -1,0 +1,5 @@
+GEO_BRIEF_DISTINCT_SELECTIONS_REQUIRED	Para comparar elige dos lugares distintos y ponles nombres distintos.
+GEO_BRIEF_FILTERS_INVALID	Revisa los filtros. Uno está vacío o hay demasiados.
+GEO_BRIEF_SELECTION_REQUIRED	Elige al menos un lugar.
+GEO_BRIEF_WORK_SCOPE_MISMATCH	El título y la pregunta del caso deben ser los mismos del análisis.
+GEO_CIRCLE_INVALID	Indica un centro válido y un radio de 10 m a 50 km.

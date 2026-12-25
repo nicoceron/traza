@@ -31,15 +31,18 @@ argon2 = "0.6"
 axum = { version = "0.8", features = ["multipart", "macros"] }
 base64 = "0.23"
 bytes = "1"
+calamine = "0.41"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 clap = { version = "4", features = ["derive", "env"] }
 csv = "1"
 flate2 = "1"
 futures = "0.3"
+h3o = "0.12"
 hex = "0.4"
 hmac = "0.13"
 http = "1"
 http-body-util = "0.1"
+i_overlay = "9.5"
 maud = { version = "0.28", features = ["axum"] }
 parking_lot = "0.13"
 rand = "0.10"

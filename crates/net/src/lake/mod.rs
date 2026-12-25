@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 use traza_kit::{At, Error, Result, sha256};
 use url::Url;
 
-pub use local::{Kind, Loader, LocalTable, Manifest};
+pub use local::{Kind, Loader, LocalTable, Manifest, Visited};
 pub use query::{
     Expr, Select, Term, all, any, between, eq, gt, gte, has, has_any, lt, lte, ne, null, one_of,
     starts,
