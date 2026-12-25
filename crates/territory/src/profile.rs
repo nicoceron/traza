@@ -1,12 +1,12 @@
 //! What DANE publishes about one place, each table with its own scope, period and source.
 
-use chrono::NaiveDate;
-use serde::Serialize;
+use chrono::{NaiveDate, NaiveTime};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, value::RawValue};
-use traza_kit::{At, Error, Result, digest};
+use traza_kit::{At, Error, Result, Str, choice, digest};
 
 use crate::{
-    dane::{self, ColumnNote, Source, Table},
+    dane::{self, ColumnNote, Table},
     places::{self, Place, Unit, Version},
 };
 
@@ -56,17 +56,34 @@ impl Hash {
     }
 }
 
-/// The publication behind a table.
-#[derive(Debug, Serialize)]
+choice! {
+    /// What a proof points to.
+    pub enum ProofKind {
+        Source = "source_revision" => "Publicación de la fuente",
+        Manifest = "source_manifest" => "Lista de archivos de la fuente",
+        Query = "query_execution" => "Consulta",
+        Observation = "metric_observation" => "Cifra",
+        Passage = "document_chunk" => "Parte de un documento",
+        Review = "review_decision" => "Revisión",
+        Report = "report_artifact" => "Informe",
+    }
+}
+
+/// Something that proves a figure or a decision, such as the publication behind a table.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Proof {
-    access_class: &'static str,
-    as_of: At,
-    evidence_id: String,
-    evidence_type: &'static str,
-    label: String,
-    object_id: String,
-    source_revision_id: String,
-    uri: String,
+    pub access_class: Str<1, 80>,
+    #[serde(default)]
+    pub as_of: Option<At>,
+    pub evidence_id: Str<1, 300>,
+    pub evidence_type: ProofKind,
+    pub label: Str<1, 1000>,
+    pub object_id: Str<1, 300>,
+    #[serde(default)]
+    pub source_revision_id: Option<Str<1, 300>>,
+    #[serde(default)]
+    pub uri: Option<Str<1, 2000>>,
 }
 
 /// Everything the release holds about a department or municipality up to a day. A populated
@@ -80,7 +97,7 @@ pub fn profile(place: &Place, as_of: Option<NaiveDate>) -> Profile {
         .collect();
     let mut revisions: Vec<String> = metrics
         .iter()
-        .flat_map(|metric| metric.evidence.iter().map(|proof| proof.source_revision_id.clone()))
+        .flat_map(|metric| metric.evidence.iter().filter_map(Proof::revision))
         .chain([places::REVISION.to_owned()])
         .collect();
     revisions.sort();
@@ -131,7 +148,7 @@ fn metric(table: &'static Table, place: &Place, as_of: Option<NaiveDate>) -> Opt
         columns: table.definition.columns.iter().map(column).collect(),
         rows,
         result_hash: Hash::new(hash),
-        evidence: table.sources().map(|(key, source)| proof(key, source)).collect(),
+        evidence: proofs(table).collect(),
         warnings,
     })
 }
@@ -148,15 +165,33 @@ fn column(note: &ColumnNote) -> Column {
     }
 }
 
-fn proof(key: &str, source: &Source) -> Proof {
-    Proof {
-        access_class: "PUBLIC",
-        as_of: At::new(source.retrieved_on.and_time(chrono::NaiveTime::MIN).and_utc()),
-        evidence_id: format!("evidence-{}-{}", key.replace('_', "-"), &source.body_sha256[..24]),
-        evidence_type: "source_revision",
-        label: source.title.clone(),
-        object_id: source.source_revision_id.clone(),
-        source_revision_id: source.source_revision_id.clone(),
-        uri: source.url.clone(),
+/// The publications behind a table, most important first.
+pub fn proofs(table: &'static Table) -> impl Iterator<Item = Proof> {
+    table.sources().map(|(key, source)| {
+        let id = format!("evidence-{}-{}", key.replace('_', "-"), &source.body_sha256[..24]);
+        Proof {
+            as_of: Some(At::new(source.retrieved_on.and_time(NaiveTime::MIN).and_utc())),
+            ..Proof::published(&id, &source.source_revision_id, &source.title, &source.url)
+        }
+    })
+}
+
+impl Proof {
+    /// A public revision of a source, with the address where it is.
+    pub fn published(id: &str, revision: &str, label: &str, url: &str) -> Self {
+        Self {
+            access_class: Str::clip("PUBLIC"),
+            as_of: None,
+            evidence_id: Str::clip(id),
+            evidence_type: ProofKind::Source,
+            label: Str::clip(label),
+            object_id: Str::clip(revision),
+            source_revision_id: Some(Str::clip(revision)),
+            uri: Some(Str::clip(url)),
+        }
+    }
+
+    pub fn revision(&self) -> Option<String> {
+        self.source_revision_id.as_ref().map(ToString::to_string)
     }
 }

@@ -217,7 +217,7 @@ pub async fn save<S: Save>(
     }
     caller.write(|tx| {
         terms.check_within(tx)?;
-        cases.create_with(tx, &work, &request, vec![ready.evidence], key)
+        cases.create_for(tx, &work, vec![ready.evidence], key, &request)
     })
 }
 

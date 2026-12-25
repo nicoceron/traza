@@ -1,0 +1,353 @@
+{
+  "evidence_classes": [
+    {
+      "evidence_class": "published_procurement",
+      "label": "Compras públicas publicadas",
+      "permitted": "Planes, procesos o contratos registrados en una cohorte declarada de la fuente.",
+      "prohibited": "Todo el gasto del mercado o una oportunidad abierta actual."
+    },
+    {
+      "evidence_class": "published_incidence",
+      "label": "Incidencia publicada por el DANE",
+      "permitted": "Porcentaje de la población publicada que adquiere, accede, usa o participa, según el cuestionario exacto.",
+      "prohibited": "Gasto en pesos cuando la celda no tiene un campo monetario."
+    },
+    {
+      "evidence_class": "published_expenditure",
+      "label": "Gasto publicado (ENPH histórica, EGIT)",
+      "permitted": "Gasto publicado con su denominador original: hogar adquirente (ENPH 2016-2017) o persona que viajó, por día (EGIT).",
+      "prohibited": "Ventas actuales por producto, participación de marca o gasto de todos los hogares."
+    },
+    {
+      "evidence_class": "population_economic_context",
+      "label": "Población, empleo y PIB",
+      "permitted": "Contexto demográfico y económico del territorio o de la actividad.",
+      "prohibited": "Compras de productos, ingreso disponible o intención de compra."
+    },
+    {
+      "evidence_class": "sector_activity",
+      "label": "Actividad sectorial observada",
+      "permitted": "Actividad observada en la fuente o estimación publicada: registros turísticos o producción agrícola.",
+      "prohibited": "Pedidos con nombre o compras por establecimiento."
+    },
+    {
+      "evidence_class": "customer_measurement",
+      "label": "Datos del cliente o medición licenciada",
+      "permitted": "Ventas, volumen o participación reales del alcance adquirido y permitido.",
+      "prohibited": "Cobertura universal de minoristas o canales."
+    },
+    {
+      "evidence_class": "scenario",
+      "label": "Escenario",
+      "permitted": "Consecuencia de entradas y supuestos explícitos.",
+      "prohibited": "Demanda observada o pronóstico validado."
+    }
+  ],
+  "populations": [
+    {
+      "population": "public_entities",
+      "label": "Entidades públicas compradoras",
+      "buyer_channel": "public_institutions"
+    },
+    {
+      "population": "households",
+      "label": "Hogares",
+      "buyer_channel": "households"
+    },
+    {
+      "population": "persons",
+      "label": "Personas (encuestas por persona)",
+      "buyer_channel": "households"
+    },
+    {
+      "population": "registered_companies",
+      "label": "Empresas registradas",
+      "buyer_channel": "private_businesses"
+    },
+    {
+      "population": "micro_businesses",
+      "label": "Micronegocios (24 ciudades)",
+      "buyer_channel": "private_businesses"
+    },
+    {
+      "population": "territory",
+      "label": "Territorio (contexto general)",
+      "buyer_channel": null
+    }
+  ],
+  "channels": [
+    {
+      "buyer_channel": "public_institutions",
+      "verdict": "answerable",
+      "summary": "Compras públicas registradas en SECOP II: planes, procesos o contratos por etapa, frase literal, año y ubicación del registro del comprador.",
+      "reason": "",
+      "cells": [
+        {
+          "buyer_channel": "public_institutions",
+          "evidence_class": "published_procurement",
+          "status": "answerable",
+          "statement": "Una etapa por consulta: planes anuales, procesos publicados o contratos registrados que contienen la frase literal. No es todo el gasto público ni una licitación abierta.",
+          "routes": [
+            "customers_procurement"
+          ],
+          "source_ids": [
+            "socrata:9sue-ezhx",
+            "socrata:p6dx-8zbt",
+            "socrata:jbjy-vk9h"
+          ],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "public_institutions",
+          "evidence_class": "published_incidence",
+          "status": "not_applicable",
+          "statement": "Las encuestas del DANE a hogares y personas no miden adquisiciones de entidades públicas.",
+          "routes": [],
+          "source_ids": [],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "public_institutions",
+          "evidence_class": "published_expenditure",
+          "status": "not_applicable",
+          "statement": "La ENPH y la EGIT miden gasto de hogares y viajeros, no de entidades públicas.",
+          "routes": [],
+          "source_ids": [],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "public_institutions",
+          "evidence_class": "population_economic_context",
+          "status": "context_only",
+          "statement": "Población proyectada y PIB departamental como contexto del territorio; no son presupuesto ni compras de las entidades.",
+          "routes": [
+            "markets_territory_profile"
+          ],
+          "source_ids": [
+            "dane-population-projections",
+            "dane-departmental-gdp"
+          ],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "public_institutions",
+          "evidence_class": "sector_activity",
+          "status": "not_applicable",
+          "statement": "Los registros turísticos y la producción agrícola no identifican compras de entidades públicas.",
+          "routes": [],
+          "source_ids": [],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "public_institutions",
+          "evidence_class": "customer_measurement",
+          "status": "not_connected",
+          "statement": "No hay una integración aceptada de ERP, POS o CRM ni una medición licenciada; tus ventas a entidades no se infieren.",
+          "routes": [],
+          "source_ids": [],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "public_institutions",
+          "evidence_class": "scenario",
+          "status": "scenario_only",
+          "statement": "Solo un escenario rotulado: consecuencia de tus supuestos, no demanda observada ni pronóstico validado.",
+          "routes": [
+            "scenarios"
+          ],
+          "source_ids": [],
+          "survey_families": []
+        }
+      ]
+    },
+    {
+      "buyer_channel": "households",
+      "verdict": "routed_to_published_consumer",
+      "summary": "Estimaciones publicadas por el DANE para hogares y personas, cada una con su pregunta, población, dominio y periodo, en el constructor de informes de consumo.",
+      "reason": "SECOP registra compras de entidades públicas; no mide demanda de hogares y la consulta de compras públicas se rechaza para este canal.",
+      "cells": [
+        {
+          "buyer_channel": "households",
+          "evidence_class": "published_procurement",
+          "status": "prohibited",
+          "statement": "Las compras públicas registradas no son demanda de hogares; la consulta SECOP se rechaza para este canal.",
+          "routes": [],
+          "source_ids": [],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "households",
+          "evidence_class": "published_incidence",
+          "status": "answerable",
+          "statement": "Celdas publicadas de participación cultural (ECC), lectura (ENLEC), turismo interno (EGIT), acceso a internet de hogares (ECV 2025; Multipropósito 2021, Cundinamarca), tenencia de mascotas en Bogotá urbana (Multipropósito 2021) y usos de IA entre usuarios de IA (ENTIC Hogares 2024).",
+          "routes": [
+            "published_consumer_builder"
+          ],
+          "source_ids": [],
+          "survey_families": [
+            "ECC",
+            "ENLEC",
+            "EGIT",
+            "ECV",
+            "Multipurpose",
+            "ENTIC Hogares"
+          ]
+        },
+        {
+          "buyer_channel": "households",
+          "evidence_class": "published_expenditure",
+          "status": "answerable",
+          "statement": "ENPH 2016-2017: gasto mensual promedio por hogar adquirente por división CCIF, histórico y nominal. EGIT 2026-I: gasto per cápita día de quienes viajaron, 24 ciudades. No son ventas actuales.",
+          "routes": [
+            "published_consumer_builder"
+          ],
+          "source_ids": [],
+          "survey_families": [
+            "ENPH",
+            "EGIT"
+          ]
+        },
+        {
+          "buyer_channel": "households",
+          "evidence_class": "population_economic_context",
+          "status": "context_only",
+          "statement": "Población proyectada y PIB departamental, uso del tiempo (ENUT) y déficit habitacional (ECV): contexto, no compras ni ingreso disponible.",
+          "routes": [
+            "markets_territory_profile",
+            "published_consumer_builder"
+          ],
+          "source_ids": [
+            "dane-population-projections",
+            "dane-departmental-gdp"
+          ],
+          "survey_families": [
+            "ENUT",
+            "ECV"
+          ]
+        },
+        {
+          "buyer_channel": "households",
+          "evidence_class": "sector_activity",
+          "status": "not_applicable",
+          "statement": "Los registros turísticos y la producción agrícola describen productores y prestadores, no hogares.",
+          "routes": [],
+          "source_ids": [],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "households",
+          "evidence_class": "customer_measurement",
+          "status": "not_connected",
+          "statement": "No hay una integración aceptada de ERP, POS o CRM ni una medición licenciada; no hay ventas POS ni paneles de consumo.",
+          "routes": [],
+          "source_ids": [],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "households",
+          "evidence_class": "scenario",
+          "status": "scenario_only",
+          "statement": "Solo un escenario rotulado: consecuencia de tus supuestos, no demanda observada ni pronóstico validado.",
+          "routes": [
+            "scenarios"
+          ],
+          "source_ids": [],
+          "survey_families": []
+        }
+      ]
+    },
+    {
+      "buyer_channel": "private_businesses",
+      "verdict": "not_answerable_with_current_sources",
+      "summary": "Solo contexto: grupo de actividad del PIB departamental, paquetes sectoriales revisados (RNT, EVA), micronegocios EMICRON y la búsqueda de una empresa por nombre o NIT.",
+      "reason": "Ninguna fuente conectada observa compras ni intención de compra de empresas privadas: SECOP registra compradores públicos y el directorio identifica empresas, no su demanda.",
+      "cells": [
+        {
+          "buyer_channel": "private_businesses",
+          "evidence_class": "published_procurement",
+          "status": "prohibited",
+          "statement": "SECOP registra compradores públicos; sus registros no se presentan como demanda de empresas privadas y la consulta se rechaza para este canal.",
+          "routes": [],
+          "source_ids": [],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "private_businesses",
+          "evidence_class": "published_incidence",
+          "status": "context_only",
+          "statement": "Solo micronegocios de 24 ciudades: porcentaje con computador, portátil o tableta (EMICRON 2025). No describe empresas formales ni otros productos.",
+          "routes": [
+            "published_consumer_builder"
+          ],
+          "source_ids": [],
+          "survey_families": [
+            "EMICRON"
+          ]
+        },
+        {
+          "buyer_channel": "private_businesses",
+          "evidence_class": "published_expenditure",
+          "status": "not_applicable",
+          "statement": "La ENPH y la EGIT miden gasto de hogares y viajeros, no compras de empresas.",
+          "routes": [],
+          "source_ids": [],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "private_businesses",
+          "evidence_class": "population_economic_context",
+          "status": "context_only",
+          "statement": "Valor agregado del grupo de actividad del PIB departamental que contiene la industria declarada, unidades económicas CENU por departamento y micronegocios EMICRON (24 ciudades); el directorio solo identifica una empresa por nombre o NIT.",
+          "routes": [
+            "markets_territory_profile",
+            "published_consumer_builder",
+            "company_lookup"
+          ],
+          "source_ids": [
+            "dane-population-projections",
+            "dane-departmental-gdp",
+            "dane-cenu-public-rest",
+            "company-directory"
+          ],
+          "survey_families": [
+            "EMICRON"
+          ]
+        },
+        {
+          "buyer_channel": "private_businesses",
+          "evidence_class": "sector_activity",
+          "status": "context_only",
+          "statement": "Solo para industrias con paquete revisado: RNT (divisiones CIIU 55 y 79) y EVA (grupos CIIU 011 y 012). Registros y producción, no compras.",
+          "routes": [
+            "markets_sector_recipes"
+          ],
+          "source_ids": [
+            "socrata:thwd-ivmp",
+            "socrata:uejq-wxrr"
+          ],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "private_businesses",
+          "evidence_class": "customer_measurement",
+          "status": "not_connected",
+          "statement": "No hay una integración aceptada de ERP, POS o CRM ni una medición licenciada; las ventas a empresas no se infieren.",
+          "routes": [],
+          "source_ids": [],
+          "survey_families": []
+        },
+        {
+          "buyer_channel": "private_businesses",
+          "evidence_class": "scenario",
+          "status": "scenario_only",
+          "statement": "Solo un escenario rotulado: consecuencia de tus supuestos, no demanda observada ni pronóstico validado.",
+          "routes": [
+            "scenarios"
+          ],
+          "source_ids": [],
+          "survey_families": []
+        }
+      ]
+    }
+  ]
+}
