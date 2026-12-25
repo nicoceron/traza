@@ -137,12 +137,15 @@ impl ToHtml for Table {
                     @if let Some(caption) = &self.caption { caption { (caption) } }
                     thead { tr {
                         @for column in &self.columns {
-                            th scope="col" class=[Self::class(column)] {
-                                @match (&column.sort, &req) {
-                                    (Some(sort), Some(req)) => {
-                                        a href=(req.with_param("orden", Some(sort))) { (column.label) }
+                            // A column of buttons has no name, and an empty heading confuses.
+                            @if column.label.is_empty() { td {} } @else {
+                                th scope="col" class=[Self::class(column)] {
+                                    @match (&column.sort, &req) {
+                                        (Some(sort), Some(req)) => {
+                                            a href=(req.with_param("orden", Some(sort))) { (column.label) }
+                                        }
+                                        _ => (column.label),
                                     }
-                                    _ => (column.label),
                                 }
                             }
                         }

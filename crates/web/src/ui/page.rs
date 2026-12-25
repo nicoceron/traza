@@ -381,7 +381,7 @@ fn bar(req: Option<&Req>) -> Html {
                 @match viewer {
                     Some(viewer) => {
                         details.menu {
-                            summary aria-label="Tu cuenta" { button type="button" tabindex="-1" style="pointer-events:none" { (initials(&viewer.name)) } }
+                            summary aria-label={ (initials(&viewer.name)) ", tu cuenta" } { (initials(&viewer.name)) }
                             div {
                                 p { strong { (viewer.name) } br; (viewer.workspace) }
                                 a href="/ajustes" { "Ajustes" }
@@ -439,7 +439,9 @@ pub fn fault_page(error: &Error, trace: &str) -> Response {
         }
         Kind::Unauthorized => ("Tu sesión terminó", "Entra de nuevo para continuar."),
         Kind::RateLimited => ("Vas muy rápido", "Espera un momento y vuelve a intentarlo."),
-        Kind::Unavailable => ("La fuente no respondió", "Intenta de nuevo en unos minutos."),
+        Kind::Unavailable => {
+            ("No está disponible en este momento", "Intenta de nuevo en unos minutos.")
+        }
         Kind::Conflict => {
             ("Esto cambió mientras lo veías", "Vuelve atrás y abre la versión actual.")
         }

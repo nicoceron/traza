@@ -13,7 +13,7 @@ use traza_web::{
 
 use super::settings;
 use crate::{
-    billing::{Billing, Standing, Status},
+    billing::{Account, Billing, Standing, Status},
     checkout,
     oidc::Provider,
 };
@@ -55,11 +55,15 @@ async fn show(
     let billing = app.find::<Billing>();
     let alone = caller.as_ref().is_some_and(|caller| caller.viewer.via != Via::Session);
     let Some(billing) = billing.filter(|_| !alone) else { return Ok(included().into_response()) };
+    let account = caller.as_ref().map(checkout::own_account).transpose()?;
+    if matches!(account, Some(None)) {
+        return Ok(covered().into_response());
+    }
     let sells = billing.sells(false).await;
     // Whoever is inside comes for the state of their workspace, and a visitor for the offer.
-    let (page, first, then) = match caller {
-        Some(caller) => {
-            let own = own(&caller, sells, asked.retorno.is_some()).await?;
+    let (page, first, then) = match caller.zip(account.flatten()) {
+        Some((caller, account)) => {
+            let own = own(&caller, &account, sells, asked.retorno.is_some()).await?;
             (settings("Suscripción"), own, offer())
         }
         None => (Page::new("Suscripción", Section::Settings), offer(), visitor(&app, sells)),
@@ -83,9 +87,20 @@ async fn show(
 
 /// Installations that nobody charges for.
 fn included() -> Page {
-    Page::new("Esta instalación no necesita suscripción", Section::Settings)
+    settings("Esta instalación no necesita suscripción")
         .lead("Traza corre en un equipo de ustedes, así que todo está incluido y no hay nada que pagar.")
         .body(html! { div.row { (ui::main_btn("/", "Ir al inicio")) } })
+}
+
+/// Workspaces of the hosted service that its operator pays for.
+fn covered() -> Page {
+    settings("Suscripción").body(state(
+        "Acceso completo",
+        Mark::Full,
+        html! {
+            p { "Quien administra esta instalación se encarga del pago. Aquí no tienes nada que pagar." }
+        },
+    ))
 }
 
 fn offer() -> Html {
@@ -119,17 +134,8 @@ fn visitor(app: &Shared, sells: bool) -> Html {
 }
 
 /// Where the workspace of the caller stands.
-async fn own(caller: &Caller, sells: bool, returning: bool) -> Result<Html> {
-    let Some(account) = checkout::own_account(caller)? else {
-        return Ok(state(
-            "Acceso completo",
-            Mark::Full,
-            html! {
-                p { "Quien administra esta instalación se encarga del pago." }
-            },
-        ));
-    };
-    let manages = checkout::manages(caller, &account);
+async fn own(caller: &Caller, account: &Account, sells: bool, returning: bool) -> Result<Html> {
+    let manages = checkout::manages(caller, account);
     let billing = checkout::configured(caller)?;
     // Whoever is back from paying wants to know now, not what was true a minute ago.
     let standing = match billing.standing(&account.external, returning).await {

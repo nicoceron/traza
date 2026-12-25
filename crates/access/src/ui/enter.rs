@@ -100,12 +100,14 @@ fn front(app: &Shared, motive: Option<Motive>, back: Option<&str>) -> Page {
                         (go(provider, None, back, &format!("Entrar con {}", provider.name())))
                         section {
                             h2 { "Si te invitaron" }
-                            (paste("invitacion", "Enlace de tu invitación", "Ver la invitación", back))
+                            (paste("invitacion", "Enlace de tu invitación", back, html! {
+                                div.row { button.btn type="submit" { "Ver la invitación" } }
+                            }))
                         }
                         @if app.find::<Billing>().is_some() { (sign_up()) }
                     }
                     None => {
-                        (paste("enlace", "Tu enlace", "Continuar", back))
+                        (paste("enlace", "Tu enlace", back, ui::submit("Continuar")))
                         p.muted {
                             "Si no tienes uno, pídelo a quien administra esta instalación. Lo crea en la página Equipo o en el computador donde corre Traza."
                         }
@@ -146,14 +148,18 @@ fn sign_up() -> Html {
 }
 
 /// Reads a link that did not open by itself. It only looks: opening is the next step.
-fn paste(name: &str, label: &str, button: &str, back: Option<&str>) -> Html {
+fn paste(name: &str, label: &str, back: Option<&str>, button: Html) -> Html {
     html! {
         form.fields method="get" action="/entrar" {
             (ui::text(name, label).hint("Pega el enlace completo que recibiste.").max(2000))
             @if let Some(back) = back { (ui::hidden("volver", back)) }
-            div.row { button.btn type="submit" { (button) } }
+            (button)
         }
     }
+}
+
+fn unreadable() -> Error {
+    Error::unauthorized("LINK_UNREADABLE", Motive::Unreadable.label())
 }
 
 /// Asks before using a link up. Chat applications open the links they carry to show a preview,
@@ -164,7 +170,7 @@ fn entry(
     back: Option<&str>,
     inside: Option<&Viewer>,
 ) -> Result<Page> {
-    let token = token.ok_or_else(link::invalid)?;
+    let token = token.ok_or_else(unreadable)?;
     let entry = app.db.read(&Actor::public(&trace()), |tx| link::preview(tx, token))?;
     let other = inside.filter(|viewer| viewer.principal != entry.principal);
     Ok(plain(format!("Entrar como {}", entry.name))
@@ -193,7 +199,7 @@ fn invitation(
     token: Option<&str>,
     back: Option<&str>,
 ) -> Result<Page> {
-    let token = token.ok_or_else(invites::invalid)?;
+    let token = token.ok_or_else(unreadable)?;
     let seen = app.db.read(&Actor::public(&trace()), |tx| invites::preview(tx, token))?;
     let invite = &seen.invite;
     Ok(plain(format!("Te invitaron a {}", seen.workspace))

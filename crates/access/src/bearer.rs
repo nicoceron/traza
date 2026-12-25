@@ -12,11 +12,9 @@ use crate::{accounts, workspace};
 /// take every processor.
 static CHECKS: Semaphore = Semaphore::const_new(16);
 
-/// The key a request carries. Pages ignore it: a key works for the API and nothing else.
+/// The key a request carries. It works for the API and nothing else. A page says so instead of
+/// ignoring it, because on this computer whoever brings no key counts as the owner.
 pub(crate) fn sent(request: &Parts) -> Result<Option<&str>> {
-    if !Req::is_api(request.uri.path()) {
-        return Ok(None);
-    }
     let Some(value) = request.headers.get(header::AUTHORIZATION) else { return Ok(None) };
     let text = value.to_str().unwrap_or_default().trim();
     let (scheme, token) = text.split_once(' ').unwrap_or((text, ""));
@@ -26,6 +24,12 @@ pub(crate) fn sent(request: &Parts) -> Result<Option<&str>> {
     let token = token.trim();
     if token.is_empty() {
         return Err(Error::unauthorized("BEARER_REQUIRED", "La solicitud no trae ninguna clave."));
+    }
+    if !Req::is_api(request.uri.path()) {
+        return Err(Error::forbidden(
+            "BEARER_FOR_API_ONLY",
+            "Una clave sirve en las direcciones que empiezan por /v1/ y no en las páginas.",
+        ));
     }
     Ok(Some(token))
 }

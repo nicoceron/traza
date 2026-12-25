@@ -2,13 +2,17 @@
 
 use serde::Deserialize;
 use traza_kit::{Error, Result, time, unchecked};
-use traza_web::{Caller, Form, Html, Out, Page, Path, Response, Routes, html, redirect_with, ui};
+use traza_web::{
+    Caller, Form, Html, Out, Page, Path, Response, Routes, axum::response::IntoResponse, html,
+    redirect, redirect_with, ui,
+};
 
 use super::{once, settings, team::role_choices};
 use crate::{
     invites::{self, Invite, InviteMember, Invited},
     login,
     members::{Email, Role},
+    oidc::Provider,
     team,
     workspace::{self, Onboard},
 };
@@ -75,10 +79,12 @@ fn terms() -> Vec<ui::Choice> {
     ui::choices([("24", "1 día"), ("72", "3 días"), ("168", "7 días")])
 }
 
-async fn new(caller: Caller) -> Out<Page> {
+async fn new(caller: Caller) -> Out<Response> {
     caller.require("membership:manage")?;
-    let provider = login::provider(&caller)?.name();
-    Ok(settings("Invitar a alguien")
+    // Without a sign-in provider people are added by name.
+    let Some(provider) = caller.find::<Provider>() else { return Ok(redirect("/team/agregar")) };
+    let provider = provider.name();
+    let page = settings("Invitar a alguien")
         .crumb("/team", "Equipo")
         .lead("Recibes un enlace para mandarle. Traza no envía correos.")
         .body(ui::form(
@@ -90,7 +96,8 @@ async fn new(caller: Caller) -> Out<Page> {
                 (ui::select("expires_in_hours", "La invitación dura", terms()).value(72))
                 (ui::submit("Crear la invitación"))
             },
-        )))
+        ));
+    Ok(page.into_response())
 }
 
 async fn create(caller: Caller, Form(_, form): Form<InviteMember>) -> Out<Page> {
@@ -144,7 +151,9 @@ async fn withdraw(caller: Caller, Path(id): Path<String>, _: Form<Nothing>) -> O
 
 async fn prepare(caller: Caller) -> Out<Page> {
     caller.require("organization:create")?;
-    login::provider(&caller)?;
+    if caller.find::<Provider>().is_none() {
+        return Err(Error::missing("NOT_FOUND", "Esta instalación tiene un solo espacio.").into());
+    }
     Ok(settings("Preparar un espacio para otra organización")
         .crumb("/team", "Equipo")
         .lead("Queda separado de este. Desde aquí nadie podrá ver lo que hagan en él.")

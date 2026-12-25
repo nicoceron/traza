@@ -6,7 +6,7 @@ use traza_kit::{At, Str, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes,
     axum::response::IntoResponse,
-    html, redirect_with,
+    html, redirect, redirect_with,
     ui::{self, Tone},
 };
 
@@ -81,10 +81,14 @@ fn payer() -> Html {
 
 fn role_form(mate: &Mate, me: bool, entrance: Entrance) -> Html {
     let current = mate.role.map_or("", Role::as_str);
-    let own = if entrance == Entrance::Computer {
-        "Es tu propio rol. El cambio vale desde ahora."
-    } else {
-        "Si cambias tu propio rol, sales de Traza y vuelves a entrar con el nuevo."
+    let own = match entrance {
+        Entrance::Computer => "Es tu propio rol. El cambio vale desde ahora.",
+        Entrance::Link => {
+            "Si cambias tu propio rol, sales de Traza y necesitas otro enlace para volver."
+        }
+        Entrance::Account => {
+            "Si cambias tu propio rol, sales de Traza y vuelves a entrar con el nuevo."
+        }
     };
     html! {
         section {
@@ -118,7 +122,9 @@ fn link_form(mate: &Mate) -> Html {
         section {
             h2 { "Enlace para entrar" }
             p { "Quien abra el enlace entra como " (mate.name) ". Sirve una sola vez y dura 24 horas. Si había otro sin usar, deja de servir." }
-            (ui::form(&format!("/team/personas/{}/enlace", mate.id), ui::submit("Crear un enlace")))
+            (ui::form(&format!("/team/personas/{}/enlace", mate.id), html! {
+                div.row { button.btn type="submit" { "Crear un enlace" } }
+            }))
         }
     }
 }
@@ -193,21 +199,26 @@ fn sentence(item: &AuditEvent) -> Option<String> {
     })
 }
 
-async fn new(caller: Caller) -> Out<Page> {
+async fn new(caller: Caller) -> Out<Response> {
     caller.require("membership:manage")?;
-    let (lead, button) = if Entrance::of(&caller) == Entrance::Computer {
-        ("Para que cada cosa quede con el nombre de quien la hizo.", "Agregar")
-    } else {
-        ("Al agregarla recibes un enlace para que entre.", "Agregar y crear su enlace")
+    let (lead, button) = match Entrance::of(&caller) {
+        Entrance::Computer => {
+            ("Para que cada cosa quede con el nombre de quien la hizo.", "Agregar")
+        }
+        Entrance::Link => {
+            ("Al agregarla recibes un enlace para que entre.", "Agregar y crear su enlace")
+        }
+        Entrance::Account => return Ok(redirect("/team/invitar")),
     };
-    Ok(settings("Agregar a alguien").crumb("/team", "Equipo").lead(lead).body(ui::form(
+    let page = settings("Agregar a alguien").crumb("/team", "Equipo").lead(lead).body(ui::form(
         "/team/personas",
         html! {
             (ui::text("name", "Nombre").max(120).hint("Como lo reconoce el equipo."))
             (ui::radios("role", "Qué puede hacer", &role_choices(), Role::Viewer.as_str()))
             (ui::submit(button))
         },
-    )))
+    ));
+    Ok(page.into_response())
 }
 
 #[derive(Deserialize)]
@@ -243,15 +254,20 @@ struct Nothing {}
 unchecked!(Add, SetRole, SetAccess, SetName, Nothing);
 
 async fn add(caller: Caller, Form(key, form): Form<Add>) -> Out<Response> {
-    if Entrance::of(&caller) == Entrance::Computer {
-        caller.write(|tx| team::add(tx, &form.name, form.role, &key))?;
-        return Ok(redirect_with("/team", format!("Agregaste a {}", form.name)));
+    match Entrance::of(&caller) {
+        Entrance::Computer => {
+            caller.write(|tx| team::add(tx, &form.name, form.role, &key))?;
+            Ok(redirect_with("/team", format!("Agregaste a {}", form.name)))
+        }
+        Entrance::Link => {
+            let (mate, path) = caller.write(|tx| {
+                let id = team::add(tx, &form.name, form.role, &key)?;
+                team::entry_link(tx, &id)
+            })?;
+            Ok(ready(&caller, &mate, &path).into_response())
+        }
+        Entrance::Account => Err(team::by_invitation().into()),
     }
-    let (mate, path) = caller.write(|tx| {
-        let id = team::add(tx, &form.name, form.role, &key)?;
-        team::entry_link(tx, &id)
-    })?;
-    Ok(ready(&caller, &mate, &path).into_response())
 }
 
 async fn link(caller: Caller, Path(id): Path<String>, _: Form<Nothing>) -> Out<Page> {

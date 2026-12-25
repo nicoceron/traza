@@ -11,7 +11,9 @@
   font-display: swap;
 }
 
-@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
 
 :root {
   color-scheme: light;
@@ -103,8 +105,8 @@
   .bar .brand { display: flex; align-items: center; gap: .625rem; padding-inline: 1.25rem; height: 100%; color: #fff; text-decoration: none; font-size: 1.25rem; font-weight: 700; font-stretch: 125%; letter-spacing: -.02em; }
   .bar .brand svg { width: 1.625rem; height: 1.625rem; }
   .bar .side { display: flex; align-items: center; gap: .25rem; padding-inline: 1rem; }
-  .bar .side > a, .bar .side button { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; padding: 0 .75rem; color: #fff; text-decoration: none; border-radius: 3px; font-size: .9375rem; white-space: nowrap; }
-  .bar .side > a:hover, .bar .side button:hover { background: #ffffff1f; }
+  .bar .side > a, .bar .side :is(summary, button) { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; padding: 0 .75rem; color: #fff; text-decoration: none; border-radius: 3px; font-size: .9375rem; white-space: nowrap; }
+  .bar .side > a:hover, .bar .side :is(summary, button):hover { background: #ffffff1f; }
   .bar :focus-visible { outline-color: #fff; }
 
   .rail { grid-column: 1; position: sticky; top: var(--bar); align-self: start; height: calc(100dvh - var(--bar)); overflow-y: auto; padding: 1.25rem .75rem 2rem; view-transition-name: rail; }
@@ -241,6 +243,7 @@
   .table caption { text-align: left; font-weight: 600; padding-bottom: .5rem; }
   .table th { text-align: left; font-weight: 620; font-size: .875rem; color: var(--ink-2); vertical-align: bottom; border-bottom: 1px solid var(--ink); padding: .5rem .75rem .5rem 0; white-space: nowrap; }
   .table td { vertical-align: top; border-bottom: 1px solid var(--rule); padding: .6875rem .75rem .6875rem 0; }
+  .table thead td { border-bottom-color: var(--ink); }
   .table :is(th, td):last-child { padding-right: 0; }
   .table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .table tbody tr:hover { background: linear-gradient(var(--mist), var(--mist)); }
@@ -484,7 +487,6 @@
   }
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { animation: none !important; transition: none !important; }
-    @view-transition { navigation: none; }
   }
   @media (forced-colors: active) {
     .rows .track i, .meter i, .scale span { forced-color-adjust: none; }

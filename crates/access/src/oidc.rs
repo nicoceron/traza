@@ -133,6 +133,13 @@ fn refused(reason: &'static str) -> Error {
     Error::unauthorized("OIDC_IDENTITY_INVALID", "No se pudo confirmar quién eres.")
 }
 
+fn silent() -> Error {
+    Error::unavailable(
+        "OIDC_UNAVAILABLE",
+        "El proveedor de inicio de sesión no respondió. Intenta en unos minutos.",
+    )
+}
+
 impl Provider {
     pub fn new(cfg: SignIn) -> Result<Self> {
         let address = Url::parse(&cfg.issuer).map_err(Error::internal)?;
@@ -226,6 +233,9 @@ impl Provider {
             .partner
             .send(Method::POST, &endpoints.token, &headers, Content::Form(&form))
             .await?;
+        if answer.status >= 500 {
+            return Err(silent());
+        }
         if answer.status != 200 {
             return Err(refused("code not accepted"));
         }
@@ -312,10 +322,7 @@ impl Provider {
     async fn document<T: serde::de::DeserializeOwned>(&self, place: &Url) -> Result<T> {
         let answer = self.partner.send(Method::GET, place, &[], Content::Empty).await?;
         if answer.status != 200 {
-            return Err(Error::unavailable(
-                "OIDC_UNAVAILABLE",
-                "El proveedor de inicio de sesión no respondió. Intenta en unos minutos.",
-            ));
+            return Err(silent());
         }
         answer.json()
     }

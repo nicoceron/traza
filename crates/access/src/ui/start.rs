@@ -53,7 +53,7 @@ async fn start(State(app): State<Shared>, headers: HeaderMap) -> Out<Response> {
             .lead(format!("La cuenta {} trabaja en varios. Puedes cambiar después desde Equipo.", identity.email))
             .body(html! {
                 (choices(&places, &names))
-                @if opens { (ui::more("Crear un espacio nuevo", naming(name))) }
+                @if opens { div.narrow { (ui::more("Crear un espacio nuevo", naming(name))) } }
             }),
         (true, true) => page("Ponle nombre a tu espacio")
             .lead(format!("Entraste con {}. Desde aquí invitas a tu equipo y guardas el trabajo.", identity.email))

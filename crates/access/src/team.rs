@@ -128,16 +128,17 @@ pub(crate) fn entry_link(tx: &Tx, id: &str) -> Result<(Mate, String)> {
     Ok((mate, path))
 }
 
+pub(crate) fn by_invitation() -> Error {
+    Error::conflict("INVITATION_REQUIRED", "En este espacio la gente entra con una invitación.")
+}
+
 /// Adds someone who has no account with a provider, and returns their identifier. Only the
 /// workspace of the installation has people like that. In any other one a person proves who they
 /// are, and nobody can be added on their behalf.
 pub(crate) fn add(tx: &Tx, name: &Str<1, 120>, role: Role, key: &Key) -> Result<String> {
     tx.require("membership:manage")?;
     if tx.tenant()? != TENANT {
-        return Err(Error::conflict(
-            "INVITATION_REQUIRED",
-            "En este espacio la gente entra con una invitación.",
-        ));
+        return Err(by_invitation());
     }
     tx.once_id(key, "identity.person_add", &json!({"name": name, "role": role}), || {
         free(tx, name, None)?;

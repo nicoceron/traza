@@ -67,6 +67,7 @@ choice! {
         Invite = "invitacion" => "La invitación venció, ya se usó o la retiraron. Pide otra a quien te invitó.",
         OtherEmail = "otro-correo" => "La invitación es para otro correo. Abre de nuevo su enlace y entra con esa cuenta, o pide que inviten a esta.",
         Link = "enlace" => "El enlace venció o ya se usó. Pide otro a quien administra esta instalación.",
+        Unreadable = "ilegible" => "Eso no es un enlace de Traza. Cópialo completo y pégalo otra vez.",
         Away = "proveedor" => "El servicio que confirma quién eres no respondió. Intenta en unos minutos.",
         Failed = "error" => "No se pudo completar la entrada. Intenta de nuevo.",
     }
@@ -82,6 +83,7 @@ impl Motive {
             "INVITATION_INVALID" => Self::Invite,
             "INVITATION_OTHER_EMAIL" => Self::OtherEmail,
             "LINK_INVALID" => Self::Link,
+            "LINK_UNREADABLE" => Self::Unreadable,
             _ if error.kind() == Kind::Unavailable => Self::Away,
             _ => Self::Failed,
         }
