@@ -8,6 +8,8 @@ use traza_db::{Actor, Db, Tx, permissions_for};
 use traza_kit::{Error, Result, canonical};
 use traza_web::{App, Gate, Via, Viewer, cookie};
 
+use crate::{bearer, members, workspace};
+
 /// The workspace of a local installation. Hosted installations use it as the first tenant.
 pub const TENANT: &str = "cpdi-default";
 pub const OWNER: &str = "usr_local";
@@ -19,6 +21,16 @@ pub struct LocalGate;
 
 impl Gate for LocalGate {
     fn identify(&self, app: &App, request: &Parts, trace: &str) -> Result<Option<Viewer>> {
+        // Being on this computer is the only proof there is, so it must not be reachable from
+        // another one. The state of the process is public and does not need anybody.
+        let here = app.cfg.local() && app.cfg.bind.ip().is_loopback();
+        if !here || request.uri.path().starts_with("/health/") {
+            return Ok(None);
+        }
+        // A program keeps to what its key allows, even on this computer.
+        if let Some(token) = bearer::sent(request)? {
+            return bearer::identify(app, token, trace).map(Some);
+        }
         let chosen = cookie(&request.headers, PERSONA).unwrap_or(OWNER);
         let actor = Actor::person(OWNER, Some(TENANT), trace);
         app.db.read(&actor, |tx| viewer(tx, chosen).or_else(|_| viewer(tx, OWNER))).map(Some)
@@ -31,12 +43,15 @@ impl Gate for LocalGate {
 
 fn viewer(tx: &Tx, principal: &str) -> Result<Viewer> {
     let (person, _) = tx.member(principal)?;
+    if person.principal_type != "user" {
+        return Err(members::missing());
+    }
     Ok(Viewer {
         name: tx.name_of(principal)?,
         principal: person.principal_id,
         tenant: person.tenant_id,
         email: None,
-        workspace: "Este computador".into(),
+        workspace: workspace::given(tx, TENANT)?.unwrap_or_else(|| "Este computador".into()),
         roles: person.roles,
         permissions: person.permissions,
         via: Via::Local,

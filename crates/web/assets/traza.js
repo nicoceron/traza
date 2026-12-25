@@ -52,6 +52,7 @@ function problem({ validity: is, type, tagName, min, max }) {
   const limit = (value) => (type === "date" ? day(value) : value);
   if (is.valueMissing && type === "file") return "Elige un archivo.";
   if (is.valueMissing && (type === "radio" || tagName === "SELECT")) return "Elige una opción.";
+  if (is.valueMissing && type === "checkbox") return "Marca esta casilla para continuar.";
   if (is.valueMissing) return "Completa este campo.";
   if (is.typeMismatch && type === "email") return "Escribe el correo completo, como nombre@empresa.com.";
   if (is.typeMismatch) return "Escribe la dirección completa, empezando por https://.";
@@ -317,6 +318,16 @@ addEventListener("scroll", () => tip?.remove(), { capture: true, passive: true }
 
 /* Small behaviours ----------------------------------------------------------- */
 
+// Browsers only offer the clipboard over https and on this same computer.
+async function copyText(text, near) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(text);
+  const box = Object.assign(document.createElement("textarea"), { value: text });
+  near.append(box);
+  box.select();
+  document.execCommand("copy");
+  box.remove();
+}
+
 addEventListener("click", async (event) => {
   const hit = (selector) => event.target.closest?.(selector);
 
@@ -329,7 +340,7 @@ addEventListener("click", async (event) => {
 
   const copy = hit("[data-copy]");
   if (copy) {
-    await navigator.clipboard.writeText(copy.dataset.copy);
+    await copyText(copy.dataset.copy, copy.parentElement);
     const label = copy.textContent;
     copy.textContent = "Copiado";
     setTimeout(() => (copy.textContent = label), 1600);

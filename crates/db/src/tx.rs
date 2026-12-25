@@ -105,11 +105,17 @@ impl<'c> Tx<'c> {
 
     /// The same transaction acting as internal work inside `tenant`.
     pub fn as_system(&self, tenant: &str) -> Result<Tx<'c>> {
-        let actor = Actor {
-            principal: Some(Actor::SYSTEM.into()),
-            tenant: Some(tenant.into()),
-            trace: self.actor.trace.clone(),
-        };
+        self.acting(Actor::SYSTEM, tenant)
+    }
+
+    /// The same transaction acting as someone whose identity was just proven, to record how they
+    /// got in. It fails when that person cannot act in `tenant`.
+    pub fn as_person(&self, principal: &str, tenant: &str) -> Result<Tx<'c>> {
+        self.acting(principal, tenant)
+    }
+
+    fn acting(&self, principal: &str, tenant: &str) -> Result<Tx<'c>> {
+        let actor = Actor::person(principal, Some(tenant), &self.actor.trace);
         let mut tx =
             Tx { conn: self.conn, actor, principal: None, now: self.now, writable: self.writable };
         tx.principal = tx.load_principal()?;

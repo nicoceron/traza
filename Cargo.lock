@@ -2226,9 +2226,17 @@ version = "2.0.0"
 name = "traza-access"
 version = "2.0.0"
 dependencies = [
+ "aws-lc-rs",
+ "base64",
+ "chrono",
+ "hmac",
  "http",
+ "maud",
+ "parking_lot",
  "serde",
  "serde_json",
+ "sha2",
+ "subtle",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -2237,6 +2245,7 @@ dependencies = [
  "traza-net",
  "traza-web",
  "url",
+ "uuid",
 ]
 
 [[package]]

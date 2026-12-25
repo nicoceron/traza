@@ -19,7 +19,7 @@ impl<const MIN: usize, const MAX: usize> Str<MIN, MAX> {
         let value = value.as_ref().trim();
         let length = value.chars().count();
         if length < MIN {
-            return Err("TEXT_REQUIRED");
+            return Err(if length == 0 { "TEXT_REQUIRED" } else { "TEXT_TOO_SHORT" });
         }
         if length > MAX {
             return Err("TEXT_TOO_LONG");
