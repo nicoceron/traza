@@ -64,10 +64,6 @@ pub struct Estimate<'a> {
     #[serde(borrow)]
     pub source_sha256: Words<'a>,
     source_locator: Locator,
-    #[serde(default, alias = "caveats")]
-    pub limitations: Vec<String>,
-    #[serde(default)]
-    pub historical: bool,
 }
 
 /// The part of the country, or the cities, the figure describes. It never has a code, because
@@ -206,11 +202,6 @@ impl Estimate<'_> {
     /// The question of the annex.
     pub fn question(&self) -> &str {
         self.question.as_deref().filter(|_| self.two_part()).unwrap_or(&self.label)
-    }
-
-    /// The answer or activity the figure is about, when it is not the question itself.
-    pub fn answer(&self) -> Option<&str> {
-        Some(&*self.label).filter(|label| *label != self.question())
     }
 
     /// The figure as published.

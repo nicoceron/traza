@@ -241,10 +241,13 @@ impl Req {
         CURRENT.scope(self, work).await
     }
 
-    /// An element identifier that no other field of the page has.
+    /// An element identifier that no other field of the page has, not even after one of its
+    /// regions is replaced with one from a later request.
     pub(crate) fn field_id() -> String {
-        let number = Self::current().map_or(0, |req| req.fields.fetch_add(1, Ordering::Relaxed));
-        format!("f{number}")
+        let Some(req) = Self::current() else { return "f0".into() };
+        let number = req.fields.fetch_add(1, Ordering::Relaxed);
+        let own: String = req.trace.chars().rev().take(6).collect();
+        format!("f{number}-{own}")
     }
 
     pub fn is_api(path: &str) -> bool {

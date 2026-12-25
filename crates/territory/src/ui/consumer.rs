@@ -145,7 +145,7 @@ fn nothing(q: &Wanted) -> Html {
 }
 
 /// Questions of a list. An activity of the time use survey comes with the parts it is made of.
-fn entries(found: &[&'static Question<'static>], mixed: bool) -> Vec<Item> {
+pub fn entries(found: &[&'static Question<'static>], mixed: bool) -> Vec<Item> {
     let mut groups: Vec<Vec<&'static Question<'static>>> = Vec::new();
     for question in found {
         let beside = groups.iter_mut().find(|group| {

@@ -38,25 +38,30 @@ pub fn grouped(recipe: &Recipe) -> &'static str {
     }
 }
 
-/// The name of a group. A crop also says its physical state and cycle, because two states of
-/// the same crop are never added.
-pub fn group(recipe: &Recipe, parts: &[Option<String>]) -> Html {
+/// The name of a group and what sets it apart. A crop also says its physical state and cycle,
+/// because two states of the same crop are never added.
+pub fn named(recipe: &Recipe, parts: &[Option<String>]) -> (String, Vec<String>) {
     let part = |name: &str| {
         let at = recipe.dimensions().position(|known| known == name)?;
-        parts.get(at)?.as_deref()
+        parts.get(at)?.clone()
     };
     let main = match recipe.subject {
         Subject::Crops => part("crop"),
-        _ => parts.first().and_then(|part| part.as_deref()),
+        _ => parts.first().cloned().flatten(),
     };
-    let more: Vec<&str> = match recipe.subject {
+    let more = match recipe.subject {
         Subject::Crops => [part("physical_state"), part("cycle")].into_iter().flatten().collect(),
         Subject::Tourism => part("registration_status").into_iter().collect(),
         Subject::Contracts => Vec::new(),
     };
+    (main.unwrap_or_else(|| "Sin nombre en la fuente".into()), more)
+}
+
+pub fn group(recipe: &Recipe, parts: &[Option<String>]) -> Html {
+    let (main, more) = named(recipe, parts);
     html! {
         div {
-            (main.unwrap_or("Sin nombre en la fuente"))
+            (main)
             @if !more.is_empty() { small { (more.join(", ")) } }
         }
     }
@@ -97,6 +102,9 @@ pub fn draw(brief: &DepartmentBrief) -> Html {
             h3 { (asked.map_or("Cifras", |recipe| counted(recipe.subject))) ", " (brief.request.period) }
             @if let [first, second] = names.as_slice() {
                 p.muted { "La diferencia es la cifra de " (second) " menos la de " (first) "." }
+            }
+            @if !brief.request.group_filter.is_empty() {
+                p.muted { "Solo están los grupos que dicen «" (brief.request.group_filter) "»." }
             }
             (ui::table(columns).rows(lines))
             @if rows.len() > MAX_LINES {

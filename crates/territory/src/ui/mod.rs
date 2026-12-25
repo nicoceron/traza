@@ -1,7 +1,9 @@
 //! Pages about places, the people who live in them and what could be sold there.
 
+mod answerable;
 mod compare;
 mod consumer;
+mod counts;
 mod facts;
 mod figures;
 mod keep;
@@ -9,9 +11,12 @@ mod map;
 mod nation;
 mod pick;
 mod place;
+mod review;
 pub mod saved;
 mod saving;
+mod sectors;
 mod start;
+mod surveys;
 
 use std::collections::BTreeSet;
 
@@ -35,6 +40,10 @@ pub fn routes() -> Routes {
         .merge(saving::routes())
         .merge(keep::routes())
         .merge(consumer::routes())
+        .merge(sectors::routes())
+        .merge(answerable::routes())
+        .merge(surveys::routes())
+        .merge(review::routes())
 }
 
 /// A page below the start of the section.

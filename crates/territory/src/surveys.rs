@@ -238,19 +238,45 @@ fn study(row: &Rec) -> Option<Study> {
 
 /// The initials a study carries in its title: `Gran Encuesta Integrada de Hogares - GEIH - 2026`.
 fn acronym(title: &str) -> Option<String> {
-    let mut parts = title.split(['-', '–', '(', ')']).map(str::trim);
-    let initials = |word: &str| {
+    title.split(['-', '–', '(', ')']).map(str::trim).find(|part| initials(part)).map(str::to_owned)
+}
+
+/// Whether part of a title is only initials, such as `GEIH` or `ENTIC Hogares`.
+fn initials(part: &str) -> bool {
+    let mut words = part.split(' ');
+    let capitals = |word: &str| {
         (2..=12).contains(&word.len()) && word.bytes().all(|byte| byte.is_ascii_uppercase())
     };
-    let named =
-        |part: &&str| part.split(' ').next().is_some_and(initials) && part.split(' ').count() <= 2;
-    parts.find(named).map(str::to_owned)
+    words.next().is_some_and(capitals) && words.count() <= 1
 }
 
 impl Study {
     /// How many published figures are ready to use.
     pub fn figures(&self) -> usize {
         estimates::of_study(&self.study_id).count()
+    }
+
+    /// Its name and its period, from a title such as `Encuesta de Consumo Cultural - ECC - 2020`.
+    pub fn named(&self) -> (String, Option<String>) {
+        let title = self.title.replace('–', "-").replace(" -", "- ");
+        let year =
+            |word: &String| word.len() == 4 && word.bytes().all(|byte| byte.is_ascii_digit());
+        let dated = |part: &str| {
+            let words = words(part);
+            words.len() <= 3 && words.iter().any(year)
+        };
+        let (mut name, mut period): (Vec<String>, Vec<String>) = Default::default();
+        for part in title.split("- ") {
+            let part = part.split_whitespace().collect::<Vec<_>>().join(" ");
+            if name.is_empty() {
+                name.push(part);
+            } else if dated(&part) {
+                period.push(part.to_lowercase().replace('-', " a "));
+            } else if !part.is_empty() && !initials(&part) {
+                name.push(part);
+            }
+        }
+        (name.join(" - "), (!period.is_empty()).then(|| period.join(" a ")))
     }
 
     fn summary(&self, listed_at: Option<At>, variables: usize) -> Summary {
