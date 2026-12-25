@@ -1263,3 +1263,217 @@ nivel_comu_escr => prueba_saber.categoria@desempeno comunicacion escrita
 nivel_ingles => prueba_saber.categoria@desempeno ingles
 nivel_lect_crit => prueba_saber.categoria@desempeno lectura critica
 nivel_razo_cuant => prueba_saber.categoria@desempeno razonamiento cuantitativo
+
+# One area of the plan that orders the basin of the Sogamoso
+xgsu-v9xq: not people
+d_cat_ord => cuenca.categoria@ordenacion
+d_zo_us_ma => zona.tipo@uso y manejo
+d_szo_us_m => zona.tipo@subzona de uso y manejo
+
+# The police counts the people threatened
+meew-mguv: not people
+cantidad => victima.cantidad
+
+# One consultation of one patient. The hospital writes 0 for women and 1 for men
+46tm-da7f: people
+servicio => servicio.tipo
+descripcio_del_servicio => servicio.nombre
+codserv => servicio.codigo@prestado
+no_registro => paciente.codigo@consecutivo
+sexo => paciente.sexo #categoria
+
+# One sanction of one person who held a public post or did public work
+iaeu-rcn6: people
+tipo_identificacion => persona.tipo_documento@codigo
+nombre_tipo_identificacion => persona.tipo_documento
+calidad_persona => persona.tipo@calidad
+sanciones => infraccion.nombre@sancion
+duracion_anos => infraccion.duracion@anos
+duracion_mes => infraccion.duracion@meses
+duracion_dias => infraccion.duracion@dias
+providencia => expediente.categoria@instancia
+autoridad => entidad.nombre@autoridad que sanciona
+entidad_municipio => municipio.nombre@entidad
+entidad_departamento => departamento.nombre@entidad
+
+ntej-qq7v: not people
+
+csb4-y6v2: not people
+cantidad => vehiculo.cantidad@hurtados
+
+# One certificate to bring food or drink into the country or take it out
+qu3n-jbd7: not people
+nombresitiocontrol => lugar.nombre@sitio de control
+estadocis => certificado.estado
+tipo => certificado.tipo
+
+32sa-8pi3: not people
+
+# One analysis that a laboratory is accredited to do, with its method and its range
+2waz-acaa: not people
+nit => empresa.nit !mixed
+nombre_del_laboratorio => empresa.nombre !mixed
+c_digo_de_laboratorio => empresa.codigo@laboratorio
+direcci_n => empresa.direccion !mixed
+tel_fono => empresa.telefono !mixed
+correo => empresa.correo !mixed
+actos_administrativos_que => norma.codigo@alcance de la acreditacion
+acogimiento_a_resoluci_n => licencia.marca@acogimiento a la resolucion 0651 de 2020 #categoria
+actividad => licencia.tipo@actividad acreditada
+matriz => indicador.categoria@matriz ambiental
+componente => indicador.categoria@componente
+grupo => indicador.categoria@grupo
+t_cnica => indicador.tipo@tecnica de medicion
+m_todo => indicador.descripcion@metodo de medicion
+rango_de_trabajo => indicador.descripcion@rango de trabajo
+identificaci_n_de_equipo => equipo.codigo@identificacion
+
+2x55-9wxm: people
+
+# One part of the exam taken by one student
+6kwm-9788: people
+
+kwvf-nwea: not people
+
+# One crime with its victim, placed on the map
+75fz-q98y: people
+orden => victima.codigo@consecutivo
+estado_civil_persona => victima.estado_civil
+conducta => delito.nombre
+descripcion_conducta => delito.nombre@articulo y descripcion
+movil_victima => victima.medio@como se movilizaba
+movil_agresor => agresor.medio@como se movilizaba
+
+# Many variables in one column: the sensor of each row says which one
+57sv-p2fu: not people
+
+ia8x-22em: not people
+valorobservado => agua.resultado@nivel del mar
+
+# One person who must declare their public post to banks
+3qxn-uc22: people
+nombre_pep => servidor.nombre
+enlace_hoja_vida_sigep => servidor.enlace@hoja de vida !personal
+
+uxy3-jchf: not people
+valorobservado => agua.resultado@nivel maximo del mar
+
+# One clinic or hospital, which may belong to a person
+ugc5-acjp: not people
+fecha_radicacion => prestador_salud.fecha@radicacion
+fecha_corte_reps => prestador_salud.fecha@corte
+clase_persona => prestador_salud.tipo@clase de persona
+nits_nit => prestador_salud.nit !mixed
+razon_social => prestador_salud.nombre@razon social !mixed
+nombre_prestador => prestador_salud.nombre !mixed
+direccion => prestador_salud.direccion !mixed
+telefono => prestador_salud.telefono !mixed
+fax => prestador_salud.telefono@fax !mixed
+email => prestador_salud.correo !mixed
+nivel => prestador_salud.categoria@nivel de complejidad
+habilitado => prestador_salud.marca@habilitado
+
+# The indicators of preschool to secondary school, by town, department and secretary of education
+nudc-7mev: not people
+
+ji8i-4anb: not people
+
+sras-4t5p: not people
+
+# One test done to one patient
+9ngu-5gpf: people
+factura_paciente => paciente.codigo@factura !personal
+codigo_servicio => servicio.codigo@prestado
+nombre_proce => procedimiento.nombre
+
+# Teachers of public schools, counted
+pgrh-8um9: not people
+codigo_sed => entidad.nombre@entidad territorial certificada
+estatuto_3a => docente.tipo@estatuto docente
+tipo_vinculacion => docente.tipo@vinculacion
+niv_educ_d => docente.nivel_educativo
+
+7mn7-vzqp: not people
+
+# A person or a company that must give public money back, and the decisions that say so
+jr8e-e8tu: not people
+identificaci_n => empresa.tipo_documento@sancionado
+n_mero_de_identificaci_n => empresa.nit@sancionado !mixed
+raz_n_social_de_la_entidad => empresa.nombre@sancionado !mixed
+tipo_de_sanci_n_multa => infraccion.tipo@sancion
+descripci_n_o_detalle_resumen => infraccion.descripcion@caso !personal
+tema_clasificaci_n_o_motivo => infraccion.causa@tema o motivo
+monto_de_la_multa_o_sanci => infraccion.valor@multa
+n_mero_de_resoluci_n_de_la => norma.codigo@impone la sancion
+fecha_de_resoluci_n_de_la => infraccion.fecha@resolucion que sanciona
+fecha_de_firmeza_de_la_decisi => infraccion.fecha@firmeza de la decision
+informaci_n_de_recursos => expediente.tipo@recurso interpuesto
+n_mero_de_resoluci_n_que => norma.codigo@resuelve el recurso
+fecha_de_resoluci_n_que => expediente.fecha_fin@recurso
+
+# Sibling tables, read with the same names
+
+# One part of the technicians' exam taken by one student
+upcp-qane: people
+
+# One researcher recognised in one call of the ministry of science
+bqtm-4y2h: people
+id_persona_pr => persona.codigo
+edad_anos_pr => persona.edad
+nme_genero_pr => persona.sexo
+txt_grupo_etnico => persona.etnia
+txt_poblacion_disca => persona.discapacidad
+id_victima_conflicto => persona.poblacion_especial@victima del conflicto
+nme_niv_form_pr => persona.nivel_educativo
+id_niv_formacion_pr => persona.nivel_educativo@codigo
+nro_orden_form_pr => persona.nivel_educativo@orden
+nme_clasificacion_pr => persona.categoria@reconocimiento
+id_clas_pr => persona.categoria@reconocimiento codigo
+orden_clas_pr => persona.categoria@reconocimiento orden
+nme_gran_area_pr => investigacion.categoria@gran area
+nme_area_pr => investigacion.categoria@area
+nme_esp_area_pr => investigacion.categoria@especialidad
+id_area_con_pr => investigacion.categoria@area codigo
+inst_filia => entidad.nombre@filiacion
+cod_dane_res_pr => municipio.codigo@residencia
+nme_municipio_res_pr => municipio.nombre@residencia
+nme_departamento_res_pr => departamento.nombre@residencia
+nme_region_res_pr => region.nombre@residencia
+nme_pais_res_pr => pais.nombre@residencia
+cod_dane_nac_pr => municipio.codigo@nacimiento
+nme_municipio_nac_pr => municipio.nombre@nacimiento
+nme_departamento_nac_pr => departamento.nombre@nacimiento
+nme_region_nac_pr => region.nombre@nacimiento
+nme_pais_nac_pr => pais.nombre@nacimiento
+
+# One research group recognised in one call
+hrhc-c4wu: not people
+cod_grupo_gr => investigacion.codigo@grupo
+nme_grupo_gr => investigacion.nombre@grupo
+fcreacion_gr => investigacion.fecha_inicio@creacion del grupo
+edad_anos_gr => investigacion.duracion@anos del grupo
+nme_clasificacion_gr => investigacion.categoria@reconocimiento
+orden_clas_gr => investigacion.categoria@reconocimiento orden
+nme_gran_area_gr => investigacion.categoria@gran area
+nme_area_gr => investigacion.categoria@area
+nme_area_esp_gr => investigacion.categoria@especialidad
+id_area_con_gr => investigacion.categoria@area codigo
+nme_prog_colc1_gr => programa.nombre@nacional de ciencia principal
+nme_prog_colc2_gr => programa.nombre@nacional de ciencia secundario
+inst_aval => entidad.nombre@que avala el grupo
+cod_dane_gr => municipio.codigo
+nme_municipio_gr => municipio.nombre
+nme_departamento_gr => departamento.nombre
+nme_region_gr => region.nombre
+nme_pais_gr => pais.nombre
+
+# One person of the school of public administration in one welfare activity
+59va-da5r: people
+id => persona.codigo@consecutivo
+estamento => persona.tipo@estamento
+programa_de_bienestar => programa_academico.nombre
+metodologia_de_programa_del_estudiante => programa_academico.tipo@metodologia
+rea => servicio.categoria@area de bienestar
+linea_tematica => servicio.categoria@linea tematica
+canal_del_portafolio => servicio.medio@canal
+uso_del_servicio => servicio.cantidad@usos
