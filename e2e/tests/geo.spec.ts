@@ -120,6 +120,7 @@ test("the keyboard alone reads any place", async ({ page }) => {
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Shift+ArrowLeft");
   await map.says(blocks, { place: moved(here.place, -250, -50), radius: 500 });
+  await expect(page.getByRole("status").filter({ hasText: people(inside(blocks, map.circle())) })).toBeAttached();
 
   await tabTo(page, map.rim);
   await page.keyboard.press("ArrowLeft");
@@ -213,6 +214,7 @@ test("a place is found by its name or its coordinates", async ({ page }) => {
   const field = page.getByRole("searchbox", { name: "Ir a un lugar" });
   const clinic = facilities.find(({ name }) => name === "Centro de salud La Mirla")!;
   await field.fill("la mirla");
+  await expect(page.getByRole("status").filter({ hasText: "Aparecen 2 lugares para «la mirla»." })).toBeAttached();
   // A person takes a moment to let go of the button, and the list has to be still there.
   await page.getByRole("link", { name: clinic.name }).click({ delay: 150 });
   await map.says(blocks, { place: [clinic.lon, clinic.lat], radius: 300 }, 1);
@@ -223,7 +225,9 @@ test("a place is found by its name or its coordinates", async ({ page }) => {
   await map.says(blocks, { place: CORNER, radius: 300 }, 1);
 
   await field.fill("zzz");
-  await expect(page.getByText("No hay una zona ni un sitio de Bogotá D.C. que se llame «zzz».")).toBeVisible();
+  const none = "No hay una zona ni un sitio de Bogotá D.C. que se llame «zzz».";
+  await expect(page.locator("#lugares").getByText(none)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: none })).toBeAttached();
 });
 
 test("when the connection fails, the map says what is missing and gets it as soon as it can", async ({ page, context }) => {
@@ -257,7 +261,7 @@ test.describe("on a phone", () => {
     const place = moved(CENTER, 120, -80);
     await page.touchscreen.tap(ruler(place).x, ruler(place).y);
     await map.says(blocks, { place, radius: 300 }, 12);
-    const answer = map.stage.getByRole("status").filter({ hasText: people(inside(blocks, map.circle())) });
+    const answer = map.stage.getByText(people(inside(blocks, map.circle())));
     await expect(answer).toBeInViewport({ ratio: 0.9 });
 
     for (const handle of [map.center, map.rim]) {

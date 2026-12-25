@@ -31,7 +31,7 @@ pub fn region(scene: &Scene, offers: &Offers, may_keep: bool) -> Result<Html> {
         div.geo-result.stack id="lectura" data-reading=[state] {
             section {
                 h2 tabindex="-1" { (title(scene)) }
-                p.big { (finding(scene)) }
+                p.big data-say { (finding(scene)) }
                 @if scene.first.is_some() { p { (positions(scene)) } }
                 (when(scene))
                 (totals(scene, narrow)?)

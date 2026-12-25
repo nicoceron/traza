@@ -213,6 +213,10 @@ async function swap(target, selector, push) {
     if (push) history.pushState({ swap: selector }, "", target);
     document.title = page.title;
     start(fresh);
+    // Whoever does not see the list change hears how it went: a line written for that, the
+    // caption of the table or the title of what was not found.
+    const news = $("[data-say], caption, .empty h2", fresh);
+    if (news) later(speaker, 700, () => announce(news.textContent));
   } catch {
     if (current()) location.assign(target);
   } finally {
@@ -367,6 +371,13 @@ addEventListener("keydown", (event) => {
     $("summary", menu).focus();
   }
 });
+
+const speaker = Object.assign(document.createElement("p"), { className: "sr", role: "status" });
+document.body.append(speaker);
+function announce(text) {
+  speaker.textContent = "";
+  setTimeout(() => (speaker.textContent = text), 50);
+}
 
 function start(root) {
   const all = (selector) => [...(root.matches?.(selector) ? [root] : []), ...$$(selector, root)];

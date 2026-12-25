@@ -60,16 +60,21 @@ pub fn search(scene: &Scene) -> Html {
 fn matches(scene: &Scene, example: &str) -> Html {
     html! {
         @if scene.matches.is_empty() && pair(&scene.view.search).is_some() {
-            p role="status" {
+            p data-say {
                 "Esas coordenadas no están en Colombia. Escribe primero la latitud y después la "
                 "longitud, como " (example) "."
             }
         } @else if scene.matches.is_empty() {
-            p role="status" {
+            p data-say {
                 "No hay una zona ni un sitio de " (scene.view.layer.city.name) " que se llame «"
                 (scene.view.search) "». También puedes pegar unas coordenadas, como " (example) "."
             }
         } @else {
+            p.sr data-say {
+                @if let [_] = scene.matches[..] { "Aparece un lugar" }
+                @else { "Aparecen " (scene.matches.len()) " lugares" }
+                " para «" (scene.view.search) "»."
+            }
             ul aria-label={ "Lugares para «" (scene.view.search) "»" } {
                 @for found in &scene.matches {
                     li {

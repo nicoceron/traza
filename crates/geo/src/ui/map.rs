@@ -69,7 +69,7 @@ pub fn stage(scene: &Scene, offers: &Offers) -> Html {
                 }
             }
             // On a phone the reading is far below, so the answer is also under the drawing.
-            p.geo-said.big #geo-dicho role="status" { (reading::finding(scene)) }
+            p.geo-said.big #geo-dicho { (reading::finding(scene)) }
             (key(scene, relief.map(|(_, _, note)| note)))
         }
     }
