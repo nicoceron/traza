@@ -3,24 +3,32 @@
 //! The case was already opened by whoever asks, in the same transaction, so nothing here checks
 //! the permission again.
 
+use std::collections::HashSet;
+
 use traza_cases::{
     Draft, Hook, citation,
     citation::{Bound, Citation, DocumentText, ExtractionReview, LocatorMethod, Resolved},
-    folder::VISIBLE,
     policy::PolicyCheck,
     work::{Revision, Task, TaskStatus},
 };
 use traza_db::Tx;
-use traza_kit::{At, Error, Result, canonical, digest, text::words};
+use traza_kit::{
+    At, Error, Result, digest,
+    text::{around, words},
+};
 use traza_web::{Caller, Finder, Hit};
 
 use crate::{
     chain,
     document::{self, Document, page_key},
     extraction::{self, Extraction},
+    found::{self, Part, Piece},
     place, proof,
     request::Status,
 };
+
+/// Letters of a document that a search shows.
+const SHOWN: usize = 120;
 
 /// Documents, noted values and requests, as the rest of a case sees them.
 pub struct Hooks;
@@ -197,45 +205,27 @@ fn quotes(tx: &Tx, work: &Revision) -> Result<Vec<(DocumentText, String)>> {
     Ok(found.into_iter().map(|(_, quote)| quote).collect())
 }
 
-/// Finds the documents of the workspace by their name. What the other company has not handed in
-/// yet stays out, because it can still take it back.
-pub(crate) struct ByName;
+/// Finds the documents of the workspace by their name and by what they say, each one once.
+pub(crate) struct Files;
 
-impl Finder for ByName {
+impl Finder for Files {
     fn find(&self, caller: &Caller, query: &str, limit: usize) -> Result<Vec<Hit>> {
-        let words = words(query);
-        if words.is_empty() || !caller.can("case:read") {
-            return Ok(Vec::new());
-        }
-        caller.read(|tx| {
-            tx.all(
-                &format!(
-                    "SELECT c.case_id, c.title, s.document_id, n.text
-                     FROM document_content n
-                     JOIN document_state s ON s.tenant_id = n.tenant_id
-                        AND s.document_id = n.document_id
-                     JOIN cases_case c ON c.case_id = s.case_id AND c.tenant_id = s.tenant_id
-                     WHERE n.tenant_id = ?1 AND n.kind = 'name'
-                       AND s.quarantine NOT IN ('deletion_pending', 'deleted') AND {VISIBLE}
-                       AND (s.request_id IS NULL OR EXISTS (
-                            SELECT 1 FROM kyb_submission k, json_each(k.payload_json, '$.documents') d
-                            WHERE k.tenant_id = s.tenant_id AND k.request_id = s.request_id
-                              AND d.value ->> '$.document_id' = s.document_id))
-                       AND NOT EXISTS (SELECT 1 FROM json_each(?2) w
-                            WHERE instr(fold(n.text), w.value) = 0)
-                     ORDER BY length(n.text), n.text, s.document_id LIMIT ?3"
-                ),
-                (tx.tenant()?, canonical(&words), limit as i64),
-                |row| {
-                    let (case, id): (String, String) = (row.get(0)?, row.get(2)?);
-                    Ok(Hit {
-                        group: "Documentos",
-                        title: row.get(3)?,
-                        detail: row.get(1)?,
-                        href: format!("/cases/{case}/documentos/{id}"),
-                    })
-                },
-            )
-        })
+        let asked = words(query);
+        let mut seen = HashSet::new();
+        let found = caller.read(|tx| found::find(tx, query))?;
+        let best = found.into_iter().filter(|piece| seen.insert(piece.document_id.clone()));
+        let hit = |piece: Piece| Hit {
+            group: "Documentos",
+            detail: match piece.part {
+                Part::Name => piece.case_title.clone(),
+                Part::Page(number) => {
+                    format!("Página {number}: {}", around(&piece.text, &asked, SHOWN))
+                }
+                Part::Value(_) => around(&piece.text, &asked, SHOWN),
+            },
+            href: piece.href(),
+            title: piece.name,
+        };
+        Ok(best.take(limit).map(hit).collect())
     }
 }

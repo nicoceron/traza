@@ -321,6 +321,42 @@ pub fn harmless(cell: &str) -> String {
     cell
 }
 
+/// Whether a word is one of the asked ones, or begins like it.
+fn asked_for(word: &str, asked: &[String]) -> bool {
+    asked.iter().any(|asked| word.starts_with(asked.as_str()))
+}
+
+/// How much a text speaks about some words. It grows with each one and with how often it
+/// appears, less in a longer text.
+pub fn relevance(text: &str, asked: &[String]) -> f64 {
+    /// Words of a page.
+    const USUAL: f64 = 300.0;
+    let said = words(text);
+    let long = 0.3 + 0.9 * said.len() as f64 / USUAL;
+    let word = |asked: &String| {
+        let times = said.iter().filter(|word| word.starts_with(asked.as_str())).count() as f64;
+        times / (times + long)
+    };
+    asked.iter().map(word).sum()
+}
+
+/// The part of a text where some words first appear, in `max` characters.
+pub fn around(text: &str, asked: &[String], max: usize) -> String {
+    let parts: Vec<&str> = text.split_whitespace().collect();
+    let says = |part: &&str| words(part).iter().any(|word| asked_for(word, asked));
+    let mut from = parts.iter().position(says).unwrap_or(0);
+    let mut before = 0;
+    while from > 0 {
+        before += parts[from - 1].chars().count() + 1;
+        if before > max / 3 {
+            break;
+        }
+        from -= 1;
+    }
+    let rest = excerpt(&parts[from..].join(" "), max);
+    if from == 0 { rest } else { format!("…{rest}") }
+}
+
 /// Shortens to `max` characters at a word boundary and adds an ellipsis.
 pub fn excerpt(value: &str, max: usize) -> String {
     let flat = value.split_whitespace().collect::<Vec<_>>().join(" ");

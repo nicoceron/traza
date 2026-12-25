@@ -1,5 +1,6 @@
 CANCELLED_BY_USER	Alguien canceló la investigación antes de llegar a este paso.
 CANCELLED_WHILE_INTERRUPTED	La investigación se canceló con este paso a la mitad.
+DATE_RANGE_INVALID	La fecha final va después de la inicial.
 DEPENDENCY_UNAVAILABLE	Necesitaba otro paso que no dio resultados.
 INVESTIGATION_ATTACH_DUPLICATE	Escogiste dos veces el mismo resultado.
 INVESTIGATION_ATTACH_EMPTY	Escoge al menos un resultado.
@@ -27,6 +28,7 @@ RUN_AUTHORIZER_REVOKED	Quien empezó la investigación ya no tiene acceso.
 RUN_OBSERVATION_BUDGET_EXCEEDED	Esta investigación ya guardó todos los resultados que caben.
 SAMPLE_MIXED	Este paso leyó datos de otra clase que los anteriores. Traza no mezcla datos inventados con reales.
 SAVED_QUERY_UNNAMED	Escribe un nombre para encontrarla después.
+SEARCH_QUERY_EMPTY	Escribe al menos una palabra con letras o números.
 SOURCE_PARTIAL	Alguna fuente no se pudo leer completa.
 SOURCE_READ_FAILED	La fuente no respondió bien.
 SOURCE_STALE	La fuente no respondió y se usó la última copia guardada.

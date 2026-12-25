@@ -23,6 +23,7 @@ traza-db.workspace = true
 traza-kit.workspace = true
 traza-market.workspace = true
 traza-net.workspace = true
+traza-records.workspace = true
 traza-reports.workspace = true
 traza-source.workspace = true
 traza-territory.workspace = true

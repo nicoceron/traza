@@ -143,12 +143,12 @@ test("records go to a case as they were read, and its decision waits again", asy
   await page.getByRole("link", { name: `Quitar ${PLANS}` }).click();
   await approve(page);
   await tab(page, "Registros");
+  await page.getByLabel("Caso", { exact: true }).selectOption({ label: name });
   await press(page, "Llevar al caso");
   await expect(main(page)).toContainText("Escoge al menos un resultado.");
   const boxes = main(page).getByRole("table").first().getByRole("checkbox");
   await boxes.nth(0).check();
   await boxes.nth(1).check();
-  await page.getByLabel("Caso", { exact: true }).selectOption({ label: name });
   await press(page, "Llevar al caso");
   await said(page, "2 registros quedaron en el caso");
   expect(new URL(page.url()).pathname).toBe(`${work}/evidencia`);

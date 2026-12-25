@@ -9,6 +9,7 @@ pub mod declaration;
 pub mod document;
 pub mod extraction;
 pub mod files;
+pub mod found;
 mod hooks;
 pub mod inspect;
 mod intake;
@@ -92,7 +93,7 @@ pub fn install(app: App) -> App {
         reader: Reader::default(),
     };
     app.with(records)
-        .finder(hooks::ByName)
+        .finder(hooks::Files)
         .job("documents", Duration::from_secs(20), work::run)
         .job("documents-recheck", Duration::from_secs(3600), work::recheck)
         .job("kyb-requests", Duration::from_secs(60), request::tidy)

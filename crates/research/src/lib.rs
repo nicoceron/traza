@@ -1,4 +1,4 @@
-//! Investigations, questions in SQL and the assistant.
+//! Investigations, questions in SQL, the search for other programs and the assistant.
 
 use std::time::Duration;
 
@@ -12,6 +12,7 @@ pub mod observe;
 pub mod plan;
 pub mod query;
 pub mod run;
+pub mod search;
 mod step;
 pub mod store;
 pub mod summary;
