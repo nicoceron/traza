@@ -87,6 +87,18 @@ pub trait Hook: Send + Sync {
     fn policy(&self, _: &Tx, _: &PolicyContent) -> Result<()> {
         Ok(())
     }
+    /// More places a policy check can take its evidence from, as value and name.
+    fn sources(&self, _: &Tx) -> Result<Vec<(String, String)>> {
+        Ok(Vec::new())
+    }
+    /// What this slice adds above the checks of a case, such as its own way to run them.
+    fn checks(&self, _: &Tx, _: &ui::Sheet) -> Result<Option<Html>> {
+        Ok(None)
+    }
+    /// The whole NIT of a directory company, to compare it once. It is never kept in a case.
+    fn nit<'a>(&'a self, _: &'a App, _company: &'a Identifier) -> Found<'a, String> {
+        None
+    }
     /// Directory companies as evidence for a new case.
     fn companies<'a>(&'a self, _: &'a App, _: &'a [Identifier]) -> Found<'a, Vec<Evidence>> {
         None
@@ -156,6 +168,28 @@ impl Cases {
     /// The drawing of evidence whose content another slice wrote.
     pub fn show(&self, item: &Evidence) -> Option<Html> {
         self.hooks.iter().find_map(|hook| hook.show(item))
+    }
+
+    /// Every other source a policy check may name, as value and name.
+    pub fn sources(&self, tx: &Tx) -> Result<Vec<(String, String)>> {
+        let mut sources = Vec::new();
+        for hook in &self.hooks {
+            sources.extend(hook.sources(tx)?);
+        }
+        Ok(sources)
+    }
+
+    pub(crate) fn checks(&self, tx: &Tx, sheet: &ui::Sheet) -> Result<Vec<Html>> {
+        let drawn = self.hooks.iter().map(|hook| hook.checks(tx, sheet));
+        drawn.filter_map(Result::transpose).collect()
+    }
+
+    /// The whole NIT of a company, or nothing when no slice can look it up.
+    pub async fn nit(&self, app: &App, company: &Identifier) -> Result<Option<String>> {
+        match self.hooks.iter().find_map(|hook| hook.nit(app, company)) {
+            Some(answer) => answer.await.map(Some),
+            None => Ok(None),
+        }
     }
 
     pub async fn companies(&self, app: &App, ids: &[Identifier]) -> Result<Vec<Evidence>> {

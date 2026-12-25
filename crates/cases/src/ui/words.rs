@@ -139,6 +139,7 @@ pub fn reopened(code: &str) -> &'static str {
         }
         "SOURCE_EVIDENCE_CHANGED" => "Cambió la respuesta de una fuente",
         "DIRECTORY_OBSERVATION_CHANGED" => "Cambió el registro de la empresa en el directorio",
+        "PRIVATE_LIST_EVIDENCE_CHANGED" => "Cambió la comparación con una lista propia",
         "RENEWAL_REVIEW_CHANGED" => "Cambió la revisión de renovación",
         "DECISION_EXPIRED" => "La decisión llegó a su fecha de vencimiento",
         _ => "Cambió algo que la decisión tenía en cuenta",
@@ -155,6 +156,10 @@ pub fn gap(cases: &Cases, work: &Revision, code: &str) -> (String, &'static str)
     if let Some(id) = code.strip_prefix("POLICY_EVIDENCE_REQUIRED:") {
         let name = label(id).unwrap_or_else(|| id.to_owned());
         return (format!("Falta evidencia vigente en {name}"), "verificaciones");
+    }
+    if let Some(id) = code.strip_prefix("PRIVATE_LIST_RECHECK_REQUIRED:") {
+        let name = label(id).unwrap_or_else(|| "tus listas".into());
+        return (format!("Vuelve a comparar con {name}"), "verificaciones");
     }
     if code.starts_with("RELATIONSHIP_REVIEW_REQUIRED:") {
         return ("Falta revisar una relación registrada".into(), "relaciones");

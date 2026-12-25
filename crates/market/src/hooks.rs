@@ -37,6 +37,10 @@ impl Hook for Hooks {
         Some(chosen(app, ids).map_err(explained).boxed())
     }
 
+    fn nit<'a>(&'a self, app: &'a App, company: &'a Identifier) -> Found<'a, String> {
+        Some(known::nit_of(app, company).map_err(explained).boxed())
+    }
+
     fn contract<'a>(
         &'a self,
         app: &'a App,

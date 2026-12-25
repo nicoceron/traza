@@ -122,6 +122,28 @@ impl<'c> Tx<'c> {
         Ok(tx)
     }
 
+    /// The same transaction acting for someone outside the workspace who holds one link and no
+    /// permission at all. `id` names that link in the history.
+    pub fn as_guest(&self, tenant: &str, id: &str) -> Tx<'c> {
+        Tx {
+            conn: self.conn,
+            actor: Actor {
+                principal: Some(id.into()),
+                tenant: Some(tenant.into()),
+                trace: self.actor.trace.clone(),
+            },
+            principal: Some(Principal {
+                principal_id: id.into(),
+                principal_type: "capability".into(),
+                tenant_id: Some(tenant.into()),
+                roles: Vec::new(),
+                permissions: Vec::new(),
+            }),
+            now: self.now,
+            writable: self.writable,
+        }
+    }
+
     /// First row, if any.
     pub fn one<T>(
         &self,

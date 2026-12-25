@@ -32,9 +32,12 @@ aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"]
 axum = { version = "0.8", features = ["multipart", "macros"] }
 base64 = "0.23"
 bytes = "1"
+calamine = { version = "0.41", features = ["chrono"] }
+cfb = "0.17"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 clap = { version = "4", features = ["derive", "env"] }
 csv = "1"
+encoding_rs = "0.8"
 flate2 = "1"
 fs4 = { version = "1", default-features = false }
 futures = "0.3"
@@ -63,6 +66,9 @@ tower = { version = "0.5", features = ["util", "limit"] }
 tower-http = { version = "0.7", features = ["compression-gzip", "compression-br", "catch-panic", "set-header"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+typst = "0.15"
+typst-layout = "0.15"
+typst-pdf = "0.15"
 unicode-normalization = "0.1"
 url = { version = "2", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }

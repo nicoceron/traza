@@ -32,8 +32,11 @@ pub(super) fn routes() -> Routes {
 
 async fn checks(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let cases = caller.get::<Cases>();
-    let (sheet, published) = caller
-        .read(|tx| Ok((Sheet::open(tx, &case, cases)?, cases.policies(tx, true, "", 50)?.items)))?;
+    let (sheet, published, added) = caller.read(|tx| {
+        let sheet = Sheet::open(tx, &case, cases)?;
+        let added = cases.checks(tx, &sheet)?;
+        Ok((sheet, cases.policies(tx, true, "", 50)?.items, added))
+    })?;
     let edits = caller.can("case:write");
     let pinned = policy::pinned(&sheet.work.evidence)?;
     let list = &sheet.work.content.checks;
@@ -53,6 +56,7 @@ async fn checks(caller: Caller, Path(case): Path<String>) -> Out<Page> {
                         "Una coincidencia es un nombre parecido, no una conclusión. "
                         "No encontrar nada solo dice que esa lista no lo trae hoy."
                     }
+                    @for part in &added { (part) }
                     @if list.is_empty() {
                         (ui::empty("Nada por verificar todavía", "Aplica una política o consulta las listas oficiales para empezar.", html! {}))
                     } @else {

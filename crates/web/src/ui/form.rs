@@ -40,6 +40,7 @@ pub struct Field {
     hint: Option<String>,
     placeholder: Option<String>,
     required: bool,
+    min: Option<usize>,
     max: Option<usize>,
     pattern: Option<String>,
     min_value: Option<String>,
@@ -96,6 +97,7 @@ fn field(name: &str, label: &str, kind: Kind) -> Field {
         hint: None,
         placeholder: None,
         required: true,
+        min: None,
         max: None,
         pattern: None,
         min_value: None,
@@ -172,6 +174,12 @@ impl Field {
         self.required = false;
         self
     }
+    /// Shortest accepted text.
+    #[must_use]
+    pub fn min(mut self, min: usize) -> Self {
+        self.min = Some(min);
+        self
+    }
     /// Longest accepted text.
     #[must_use]
     pub fn max(mut self, max: usize) -> Self {
@@ -214,7 +222,7 @@ impl Field {
                     input id=(id) name=(self.name) type=(kind) inputmode=[*mode]
                         value=[Some(&self.value).filter(|value| !value.is_empty())]
                         placeholder=[self.placeholder.as_deref()] required[self.required]
-                        maxlength=[self.max] pattern=[self.pattern.as_deref()]
+                        minlength=[self.min] maxlength=[self.max] pattern=[self.pattern.as_deref()]
                         min=[self.min_value.as_deref()] max=[self.max_value.as_deref()]
                         step=[(*kind == "number").then_some("any")]
                         autocomplete=(self.autocomplete.unwrap_or("off"))
@@ -237,8 +245,8 @@ impl Field {
                 }
                 Kind::Area => {
                     textarea id=(id) name=(self.name) placeholder=[self.placeholder.as_deref()]
-                        required[self.required] maxlength=[self.max] aria-describedby=[hint]
-                        { (self.value) }
+                        required[self.required] minlength=[self.min] maxlength=[self.max]
+                        aria-describedby=[hint] { (self.value) }
                 }
                 Kind::Select(choices) => {
                     @let only = self.required && choices.len() == 1;
