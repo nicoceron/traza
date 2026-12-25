@@ -62,11 +62,12 @@ fn described(company: &Company, method: &str) -> Map<String, Value> {
     fields.into_iter().map(|(name, value)| (name.to_owned(), value)).collect()
 }
 
-/// A company as a case keeps it. The number stays masked, as in every saved record.
+/// A company as a case keeps it, with its whole number so that the case is found by it.
 pub fn evidence(company: &Company) -> Result<Evidence> {
     let mut payload = described(company, "selected_candidate");
     let profile = &company.profile;
     let facts = [
+        ("tax_id", Some(company.nit.clone())),
         ("revision_id", Some(company.revision.clone())),
         ("observed_at", Some(company.observed_at.stamp())),
         ("city", profile.city.clone()),

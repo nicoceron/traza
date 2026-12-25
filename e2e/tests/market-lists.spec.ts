@@ -116,6 +116,7 @@ test("a case keeps what every list said and lets a person review it", async ({ p
 
   await page.goto(`${address}/evidencia`);
   const evidence = page.locator("main");
+  await expect(evidence).toContainText("999.000.101-0");
   await expect(evidence).toContainText("La lista la ubica en Panamá.");
   await expect(evidence).toContainText("Las consultas en vivo están apagadas y no hay una copia guardada. No sabemos si está en ella.");
   await evidence.getByRole("link", { name: "Ver todo lo que se sabe de esta empresa" }).click();

@@ -4,7 +4,7 @@
 use chrono::NaiveDate;
 use serde_json::Value;
 use traza_cases::work::{Evidence, EvidenceKind};
-use traza_kit::{At, fmt, time};
+use traza_kit::{At, fmt, nit, time};
 use traza_web::{
     Html, html,
     ui::{self, Tone},
@@ -40,13 +40,10 @@ fn company(item: &Evidence) -> Html {
     };
     let source = item.payload.get("source_ids").and_then(|ids| ids[0].as_str());
     let source = source.and_then(Directory::parse);
-    let number = text("identifier_masked").map(|masked| {
-        let end = masked.trim_start_matches('*').to_owned();
-        match text("check_digit") {
-            Some(digit) => format!("Terminado en {end}, dígito de verificación {digit}"),
-            None => format!("Terminado en {end}"),
-        }
-    });
+    let ending = || text("identifier_masked").map(|masked| masked.replace('*', ""));
+    let number = text("tax_id")
+        .map(|nit| nit::display(&nit))
+        .or_else(|| ending().map(|end| format!("Terminado en {end}")));
     let activity = text("activity").map(|code| match ciiu::name(&code) {
         Some(name) => format!("{name} ({code})"),
         None => code,

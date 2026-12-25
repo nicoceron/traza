@@ -427,11 +427,11 @@
 
   .rows { display: grid; gap: .625rem; }
   .rows > li, .rows > a, .rows > div { display: grid; grid-template-columns: minmax(6rem, 15rem) minmax(0, 1fr) minmax(4rem, auto); align-items: center; gap: .25rem 1rem; color: inherit; text-decoration: none; margin: 0; font-size: .9375rem; }
-  .rows a .name { color: var(--river); text-decoration: underline 1px; text-underline-offset: .2em; }
-  .rows a:hover .name { text-decoration-thickness: 2px; }
+  .rows a:hover .name { text-decoration: underline; }
   .rows .track { height: 1rem; }
   .rows .track i { display: block; height: 100%; width: max(2px, calc(var(--v) * 1%)); background: var(--c, var(--s1)); border-radius: 0 4px 4px 0; }
   .rows .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .rows a .name { color: var(--river); text-decoration: underline 1px; text-underline-offset: .2em; }
   @media (max-width: 40rem) { .rows > * { grid-template-columns: minmax(0, 1fr) auto !important; } .rows .track { grid-column: 1 / -1; order: 3; } }
   .meter { height: .5rem; background: var(--mist-2); border-radius: 4px; overflow: hidden; }
   .meter i { display: block; height: 100%; width: calc(var(--v) * 1%); background: var(--c, var(--s1)); }

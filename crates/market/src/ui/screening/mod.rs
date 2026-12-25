@@ -46,8 +46,10 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
     caller.require("entity:read")?;
     let company = [address.empresa, address.candidate, address.entity];
     let Some(id) = company.into_iter().flatten().find(|id| !id.is_empty()) else {
-        let name = address.q.unwrap_or_default();
-        return Ok(start(&caller, &name, "", html! {})?);
+        let text = address.q.unwrap_or_default();
+        let named = text.chars().any(char::is_alphabetic);
+        let (name, number) = if named { (&*text, "") } else { ("", &*text) };
+        return Ok(start(&caller, name, number, html! {})?);
     };
     let nit = known::nit_of(&caller.app, &id).await?;
     let known = describe(&caller.app, &nit).await?;

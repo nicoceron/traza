@@ -22,12 +22,13 @@ use super::{known, published};
 use crate::portal::renamed;
 
 /// Fields that describe the reading and not the company.
-const READING: [&str; 7] = [
+const READING: [&str; 8] = [
     "revision_id",
     "observed_at",
     "source_years",
     "source_revision_ids",
     "evidence_page_sha256",
+    "evidence_truncated",
     "observation_count",
     "match_method",
 ];
@@ -117,9 +118,12 @@ fn capture(
 }
 
 /// Whether the directory says something else about the company, whatever edition it says it in.
+/// The previous application kept fewer fields, and one that it never kept is not a change.
 fn differs(old: &Evidence, new: &Evidence) -> bool {
+    let whole = old.payload.contains_key("tax_id");
+    let counts = |name: &str| !READING.contains(&name) && (whole || old.payload.contains_key(name));
     let said = |item: &Evidence| -> Vec<(String, Value)> {
-        let fields = item.payload.iter().filter(|(name, _)| !READING.contains(&name.as_str()));
+        let fields = item.payload.iter().filter(|(name, _)| counts(name));
         fields.map(|(name, value)| (name.clone(), value.clone())).collect()
     };
     said(old) != said(new)

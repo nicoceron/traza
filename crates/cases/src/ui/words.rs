@@ -138,7 +138,7 @@ pub fn reopened(code: &str) -> &'static str {
             "Cambió una revisión escalada"
         }
         "SOURCE_EVIDENCE_CHANGED" => "Cambió la respuesta de una fuente",
-        "DIRECTORY_OBSERVATION_CHANGED" => "Cambió lo que el directorio dice de la empresa",
+        "DIRECTORY_OBSERVATION_CHANGED" => "Cambió el registro de la empresa en el directorio",
         "RENEWAL_REVIEW_CHANGED" => "Cambió la revisión de renovación",
         "DECISION_EXPIRED" => "La decisión llegó a su fecha de vencimiento",
         _ => "Cambió algo que la decisión tenía en cuenta",

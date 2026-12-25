@@ -258,8 +258,7 @@ impl Req {
         )
     }
 
-    /// The current address with one query parameter replaced or removed. A change of filter or
-    /// order starts again at the first page.
+    /// The current address with one query parameter replaced or removed, back on the first page.
     pub fn with_param(&self, name: &str, value: Option<&str>) -> String {
         let mut query = url::form_urlencoded::Serializer::new(String::new());
         for (key, old) in url::form_urlencoded::parse(self.query.as_bytes()) {
