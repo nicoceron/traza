@@ -1,11 +1,38 @@
 //! Places, indicators, surveys, briefs and scenarios.
 
+mod api;
+mod brief;
+mod dane;
+mod data;
+mod estimates;
+mod labels;
+pub mod places;
+pub mod profile;
+mod recipes;
+mod scenario;
+mod surveys;
+
+use traza_cases::Hook;
 use traza_web::{App, Routes};
 
+/// Made-up rows for the tables this slice reads.
+pub const SAMPLES: &[&str] = &[];
+
 pub fn routes() -> Routes {
-    Routes::new()
+    Routes::new().merge(api::routes())
 }
 
 pub fn install(app: App) -> App {
     app
 }
+
+/// An address with its parameters written safely.
+pub(crate) fn address(path: &str, pairs: &[(&str, &str)]) -> String {
+    let query = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(pairs).finish();
+    if query.is_empty() { path.to_owned() } else { format!("{path}?{query}") }
+}
+
+/// What statistics add to a case.
+pub struct Hooks;
+
+impl Hook for Hooks {}

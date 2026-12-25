@@ -2561,6 +2561,7 @@ name = "traza-territory"
 version = "2.0.0"
 dependencies = [
  "chrono",
+ "flate2",
  "futures",
  "http",
  "maud",
@@ -2577,6 +2578,7 @@ dependencies = [
  "traza-source",
  "traza-web",
  "url",
+ "zstd",
 ]
 
 [[package]]
