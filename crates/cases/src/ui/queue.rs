@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use traza_db::Names;
-use traza_kit::{Digest, Error, Identifier, List, Str, fmt, time, unchecked};
+use traza_kit::{At, Digest, Error, Identifier, List, Str, fmt, time, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, options, redirect_with,
+    Caller, Form, Html, Out, Page, Path, Query, Req, Response, Routes, html, options,
+    redirect_with,
     ui::{self, Mark, Section, Tone},
 };
 
@@ -42,6 +43,20 @@ struct Filters {
 }
 unchecked!(Filters);
 
+/// The list a person was looking at, so an action returns to it. Unknown names are dropped.
+fn place(query: &str) -> String {
+    const NAMES: [&str; 7] = ["q", "de", "tipo", "estado", "evidencia", "vistos", "vencidos"];
+    let kept = url::form_urlencoded::parse(query.as_bytes())
+        .filter(|(name, _)| NAMES.contains(&name.as_ref()));
+    let query = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(kept).finish();
+    if query.is_empty() { "/review-queue".into() } else { format!("/review-queue?{query}") }
+}
+
+/// Carries [`place`] through a form.
+fn here() -> Html {
+    ui::hidden("volver", Req::current().map(|req| req.query.clone()).unwrap_or_default())
+}
+
 async fn list(caller: Caller, Query(q): Query<Filters>) -> Out<Page> {
     let defaults = QueueFilters::default();
     let filters = QueueFilters {
@@ -54,6 +69,11 @@ async fn list(caller: Caller, Query(q): Query<Filters>) -> Out<Page> {
         freshness: q.evidencia.unwrap_or(defaults.freshness),
         acknowledged: q.vistos.unwrap_or(defaults.acknowledged),
     };
+    let narrowed = filters.freshness != defaults.freshness
+        || filters.acknowledged != defaults.acknowledged
+        || filters.review_state.is_some()
+        || filters.kind.is_some()
+        || filters.overdue;
     let (page, names, team) = caller.read(|tx| {
         let page = queue::list(tx, &filters, q.cursor.as_deref(), 25)?;
         Ok((page, tx.names()?, tx.people()?))
@@ -62,10 +82,11 @@ async fn list(caller: Caller, Query(q): Query<Filters>) -> Out<Page> {
     let body = html! {
         div id="cola" .stack {
             @if page.items.is_empty() {
-                (ui::empty("No hay nada esperando", "Con estos filtros todo está al día.", ui::btn("/review-queue?de=all&vistos=all", "Ver todo el equipo")))
+                (nothing(&filters))
             } @else {
                 form.stack method="post" action="/review-queue/asignar" {
                     input type="hidden" name="_key" value=(traza_db::Key::random().as_str());
+                    (here())
                     ul.items { @for item in &page.items { (entry(item, &names, edits)) } }
                     @if edits && team.len() > 1 {
                         div.row.end {
@@ -86,15 +107,37 @@ async fn list(caller: Caller, Query(q): Query<Filters>) -> Out<Page> {
                 div.filters {
                     (ui::search("q", "Buscar por título").value(&filters.query))
                     (ui::select("de", "De quién", options!(Assignment)).value(filters.assignment))
-                    (ui::select("evidencia", "Evidencia", options!(Freshness)).value(filters.freshness))
-                    (ui::select("estado", "Decisión", options!(Disposition)).optional().placeholder("Cualquiera").maybe(filters.review_state))
-                    (ui::select("tipo", "Tipo de caso", options!(Kind)).optional().placeholder("Todos").maybe(filters.kind))
-                    (ui::select("vistos", "Vistos", options!(Seen)).value(filters.acknowledged))
-                    (ui::check("vencidos", "Solo con algo vencido", filters.overdue, None))
+                }
+                details.more open[narrowed] {
+                    summary { "Más filtros" }
+                    div.filters {
+                        (ui::select("evidencia", "Evidencia", options!(Freshness)).value(filters.freshness))
+                        (ui::select("estado", "Decisión", options!(Disposition)).optional().placeholder("Cualquiera").maybe(filters.review_state))
+                        (ui::select("tipo", "Tipo de caso", options!(Kind)).optional().placeholder("Todos").maybe(filters.kind))
+                        (ui::select("vistos", "Vistos", options!(Seen)).value(filters.acknowledged))
+                        (ui::check("vencidos", "Solo con algo vencido", filters.overdue, None))
+                    }
                 }
             }))
             (body)
         }))
+}
+
+/// An empty list says what was looked at and when. It never says that everything is fine.
+fn nothing(filters: &QueueFilters) -> Html {
+    let whole = filters.assignment == Assignment::All && filters.acknowledged == Seen::All;
+    let looked = html! {
+        "Traza buscó en «" (filters.assignment.label()) "» el " (time::moment(At::now())) "."
+        @if filters.acknowledged == Seen::Hide { " Lo que marcaste como visto no aparece." }
+    };
+    ui::empty(
+        "Ningún caso en esta lista",
+        looked,
+        html! {
+            @if !whole { (ui::btn("/review-queue?de=all&vistos=all", "Ver todo el equipo")) }
+            (ui::btn("/cases", "Ver todos los casos"))
+        },
+    )
 }
 
 fn entry(item: &QueueItem, names: &Names, edits: bool) -> Html {
@@ -102,7 +145,7 @@ fn entry(item: &QueueItem, names: &Names, edits: bool) -> Html {
     html! {
         li {
             div {
-                div.row {
+                div.option {
                     @if edits {
                         input type="checkbox" name="case" value=(format!("{}|{}|{}", item.case_id, item.revision, item.work_sha256)) aria-label={ "Marcar " (item.title) };
                     }
@@ -111,12 +154,12 @@ fn entry(item: &QueueItem, names: &Names, edits: bool) -> Html {
                 div.meta {
                     (reasons(item))
                     span { (item.kind.label()) }
-                    (words::disposition(item.review_state))
+                    @if !item.decision_expired { (words::disposition(item.review_state)) }
                     span { (names.of(&item.owner)) }
                 }
                 @if !item.tasks.is_empty() {
                     ul { @for task in item.tasks.iter().take(3) {
-                        li { (task.title) ", " (names.of(&task.owner)) @if let Some(day) = task.due_date { ". " (time::due(day, today)) } }
+                        li { (task.title) ", " (names.of(&task.owner)) @if let Some(day) = task.due_date { ", " (time::due(day, today)) } }
                     } }
                 }
             }
@@ -150,6 +193,7 @@ fn dismiss(item: &QueueItem) -> Html {
             &format!("/review-queue/visto/{}", item.case_id),
             html! {
                 p { "Sale de tu lista hasta que algo del caso cambie. No aprueba nada." }
+                (here())
                 (ui::hidden("revision", item.revision))
                 (ui::hidden("work", &item.work_sha256))
                 (ui::hidden("attention", &item.attention_sha256))
@@ -167,6 +211,8 @@ struct SeenForm {
     work: Digest,
     attention: Digest,
     reason: Str<10, 1000>,
+    #[serde(default)]
+    volver: String,
 }
 
 #[derive(Deserialize)]
@@ -175,6 +221,8 @@ struct Marked {
     target: Identifier,
     #[serde(default)]
     case: Vec<String>,
+    #[serde(default)]
+    volver: String,
 }
 
 #[derive(Deserialize)]
@@ -184,6 +232,8 @@ struct Confirmed {
     preview: Digest,
     #[serde(default)]
     case: Vec<String>,
+    #[serde(default)]
+    volver: String,
 }
 unchecked!(SeenForm, Marked, Confirmed);
 
@@ -199,7 +249,7 @@ async fn seen(
         reason: form.reason,
     };
     caller.write(|tx| caller.get::<Cases>().acknowledge(tx, &case, &body, &key))?;
-    Ok(redirect_with("/review-queue", "Marcado como visto"))
+    Ok(redirect_with(place(&form.volver), "Marcado como visto"))
 }
 
 /// The marked cases with the exact version that was on screen, in a stable order.
@@ -234,10 +284,10 @@ async fn preview(caller: Caller, Form(_, form): Form<Marked>) -> Out<Page> {
     })?;
     Ok(Page::new("Pasar casos a otra persona", Section::Review)
         .crumb("/review-queue", "Por revisar")
-        .body(confirm(&preview, &names, &form.case)))
+        .body(confirm(&preview, &names, &form)))
 }
 
-fn confirm(preview: &AssignmentPreview, names: &Names, marked: &[String]) -> Html {
+fn confirm(preview: &AssignmentPreview, names: &Names, form: &Marked) -> Html {
     let target = names.of(&preview.target_owner);
     html! {
         section.narrow.stack {
@@ -249,10 +299,11 @@ fn confirm(preview: &AssignmentPreview, names: &Names, marked: &[String]) -> Htm
             (ui::form("/review-queue/asignar/confirmar", html! {
                 (ui::hidden("target", &preview.target_owner))
                 (ui::hidden("preview", &preview.sha256))
-                @for case in marked { (ui::hidden("case", case)) }
+                (ui::hidden("volver", &form.volver))
+                @for case in &form.case { (ui::hidden("case", case)) }
                 div.row {
                     button.btn.main type="submit" { "Pasar los casos" }
-                    (ui::link_btn("/review-queue", "Volver sin cambiar"))
+                    (ui::link_btn(&place(&form.volver), "Volver sin cambiar"))
                 }
             }))
         }
@@ -267,5 +318,5 @@ async fn assign(caller: Caller, Form(key, form): Form<Confirmed>) -> Out<Respons
     };
     let receipt = caller.write(|tx| caller.get::<Cases>().assign(tx, &body, &key))?;
     let done = fmt::count(receipt.items.len() as i64, "caso asignado", "casos asignados");
-    Ok(redirect_with("/review-queue", done))
+    Ok(redirect_with(place(&form.volver), done))
 }

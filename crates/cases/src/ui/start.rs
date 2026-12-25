@@ -173,17 +173,20 @@ async fn create(caller: Caller, Form(key, form): Form<NewCase>) -> Out<Response>
 #[serde(deny_unknown_fields)]
 struct Begin {
     pregunta: Text,
+    especificacion: Str<1, 5000>,
     lugar: Str<1, 300>,
 }
 unchecked!(Begin);
 
 /// The form that starts the analysis of saved purchases.
-pub(super) fn begin_form(case: &str, place: &str) -> Html {
+pub(super) fn begin_form(case: &str, offer: &str, place: &str) -> Html {
     ui::form(
         &super::href(case, "empezar"),
         html! {
             (ui::text("pregunta", "Qué quieres decidir").max(1000)
                 .placeholder("¿Presentamos oferta a estas entidades?"))
+            (ui::textarea("especificacion", "Qué ofreces").value(offer).max(5000)
+                .hint("Medidas, cantidades o normas. Con esto se compara lo que piden."))
             (ui::text("lugar", "Dónde").value(place).max(300))
             (ui::submit("Empezar el análisis"))
         },
@@ -199,7 +202,7 @@ async fn begin(
     let mut scope = Scope::new(form.pregunta, form.lugar, time::today());
     scope.offering_kind = saved.intent.offering_kind;
     scope.commercial_context = saved.intent.commercial_context.clone();
-    scope.specification = saved.intent.specification.clone();
+    scope.specification = Str::clip(&*form.especificacion);
     let body = CreateWork {
         kind: Kind::Opportunity,
         title: Str::clip(&*saved.intent.title),

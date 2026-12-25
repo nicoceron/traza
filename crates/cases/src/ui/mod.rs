@@ -4,6 +4,7 @@
 //! draw. Forms post to their own tab, change the case through [`Cases::edit`] or a command, and
 //! come back with a short confirmation.
 
+mod changes;
 mod checks;
 mod deal;
 mod decision;

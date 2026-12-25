@@ -436,16 +436,19 @@ async fn change_escalation(
 }
 
 /// Reads the contract again and shows what its dates mean for the plan.
+/// Reads the contract again and remembers exactly what was shown.
 pub(crate) async fn renewal(
     caller: &Caller,
     case: &str,
     request: &RenewalRequest,
-) -> Result<(Preview, crate::renewal::Revalidation)> {
+) -> Result<Preview> {
     let cases = caller.get::<Cases>();
     let (_, identity) = caller.read(|tx| cases.renewal_contract(tx, case, request))?;
     let proof = cases.contract(&caller.app, &identity).await?;
-    let preview = caller.read(|tx| cases.preview_renewal(tx, case, request, proof.clone()))?;
-    Ok((preview, proof))
+    caller.write(|tx| {
+        cases.keep_proof(tx, &proof)?;
+        cases.preview_renewal(tx, case, request, proof)
+    })
 }
 
 async fn preview_renewal(
@@ -453,7 +456,7 @@ async fn preview_renewal(
     Path(case): Path<String>,
     Body(body): Body<RenewalRequest>,
 ) -> Out<Json<Preview>> {
-    Ok(Json(renewal(&caller, &case, &body).await?.0))
+    Ok(Json(renewal(&caller, &case, &body).await?))
 }
 
 async fn save_renewal(
@@ -462,10 +465,10 @@ async fn save_renewal(
     Key(key): Key,
     Body(body): Body<SaveRenewal>,
 ) -> Out<Json<Revision>> {
-    Ok(Json(keep_renewal(&caller, &case, &body, &key).await?))
+    Ok(Json(keep_renewal(&caller, &case, &body, &key)?))
 }
 
-pub(crate) async fn keep_renewal(
+pub(crate) fn keep_renewal(
     caller: &Caller,
     case: &str,
     body: &SaveRenewal,
@@ -473,11 +476,13 @@ pub(crate) async fn keep_renewal(
 ) -> Result<Revision> {
     let cases = caller.get::<Cases>();
     let request = crate::request_hash(&format!("renewal-review:{case}"), body);
-    if let Some(done) = caller.read(|tx| cases.operation(tx, key, &request))? {
-        return Ok(done);
-    }
-    let (_, proof) = renewal(caller, case, &body.request()).await?;
-    caller.write(|tx| cases.save_renewal(tx, case, body, proof, key))
+    caller.write(|tx| {
+        if let Some(done) = cases.operation(tx, key, &request)? {
+            return Ok(done);
+        }
+        let proof = cases.kept_proof(tx, &body.proof_id)?;
+        cases.save_renewal(tx, case, body, proof, key)
+    })
 }
 
 async fn members(caller: Caller) -> Out<Json<Value>> {

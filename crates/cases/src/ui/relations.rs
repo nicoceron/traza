@@ -43,40 +43,73 @@ async fn relations(caller: Caller, Path(case): Path<String>) -> Out<Page> {
             h2 { "Relaciones registradas" }
             p.muted { "Son afirmaciones de tu equipo dentro de este caso. No se publican ni se mezclan con otras empresas." }
             @if list.is_empty() { p { "No hay relaciones registradas." } }
-            @for (item, state) in list.iter().zip(&view.items) { (one(&sheet, item, state, &caller)) }
+            @for (item, state) in list.iter().zip(&view.items) { (one(&sheet, item, state, &quotes, &caller)) }
         }
         @if edits { (recorder(&sheet, &quotes)) }
     }))
+}
+
+/// The name of one side. A relationship that no longer stands keeps the name it had, as long as
+/// the case still holds it.
+fn side(
+    sheet: &Sheet,
+    quotes: &[(DocumentText, String)],
+    label: Option<&String>,
+    endpoint: &Endpoint,
+) -> String {
+    let kept = || match endpoint {
+        Endpoint::Directory { evidence_id, .. } => {
+            sheet.work.evidence(evidence_id)?.text("name").map(str::to_owned)
+        }
+        Endpoint::Document { citation, .. } => {
+            let found = quotes.iter().find(|(text, _)| citation.document() == Some(text));
+            found.map(|(_, value)| value.clone())
+        }
+    };
+    label.cloned().or_else(kept).unwrap_or_else(|| "un dato que ya no está disponible".into())
 }
 
 fn one(
     sheet: &Sheet,
     item: &Relationship,
     state: &RelationshipInterpretation,
+    quotes: &[(DocumentText, String)],
     caller: &Caller,
 ) -> Html {
-    let side =
-        |label: &Option<String>| label.clone().unwrap_or_else(|| "Dato no disponible".into());
+    let source = side(sheet, quotes, state.source_label.as_ref(), &item.terms.source);
+    let target = side(sheet, quotes, state.target_label.as_ref(), &item.terms.target);
+    let writers: Vec<_> = item.material_authors.iter().map(|id| sheet.names.of(id)).collect();
     let path = format!("relaciones/{}", item.assertion_id);
-    let decided = [RelationReview::Accepted, RelationReview::Rejected, RelationReview::Disputed]
-        .map(|review| Choice::new(review.as_str(), review.label()));
+    let author = item.material_authors.iter().any(|id| **id == *caller.viewer.principal);
+    let decided: Vec<_> =
+        [RelationReview::Accepted, RelationReview::Rejected, RelationReview::Disputed]
+            .into_iter()
+            .filter(|review| !author || *review != RelationReview::Accepted)
+            .map(|review| Choice::new(review.as_str(), review.label()))
+            .collect();
     let open = item.review != RelationReview::Withdrawn;
     html! {
-        article {
-            h3 { (side(&state.source_label)) " " (item.terms.relation.label().to_lowercase()) " " (side(&state.target_label)) }
-            div.row { (words::relation(item.review)) @if state.evidence_state != EvidenceState::Current { (ui::line_with(ui::Line::Review, state.evidence_state.label())) } }
+        article.stack.tight {
+            h3 { (source) " " (item.terms.relation.label().to_lowercase()) " " (target) }
+            div.row {
+                (words::relation(item.review))
+                @if open && state.evidence_state != EvidenceState::Current { (ui::line_with(ui::Line::Review, state.evidence_state.label())) }
+            }
             p { (item.rationale) }
             @for quote in &state.quotes { blockquote { "«" (excerpt(quote, 400)) "»" } }
             (ui::facts([
-                ("Registró", html! { (sheet.names.of(&item.updated_by)) }),
+                ("La registró", html! { (writers.join(", ")) }),
                 ("A la fecha", html! { (time::date(item.terms.as_of)) }),
                 ("Desde", html! { @match item.terms.valid_from { Some(day) => (time::date(day)), None => "Sin dato" } }),
                 ("Hasta", html! { @match item.terms.valid_to { Some(day) => (time::date(day)), None => "Sin dato" } }),
             ]))
-            @if !item.review_reason.is_empty() { p.muted { "Revisión: " (item.review_reason) } }
+            @if let (Some(who), Some(when)) = (&item.reviewed_by, item.reviewed_at) {
+                p.muted { (sheet.names.of(who)) @if open { " la revisó" } @else { " la retiró" } " el " (time::moment(when)) ". " (item.review_reason) }
+            }
             @if open && caller.can("case:review") {
                 (ui::more("Revisar esta relación", sheet.form(&path, html! {
                     (ui::hidden("assertion", &item.sha256))
+                    @if author { p.muted { "La escribiste tú, así que aceptarla le toca a otra persona." } }
                     (ui::radios("review", "Tu conclusión", &decided, ""))
                     (ui::textarea("rationale", "Razón").max(2000).hint("Al menos diez caracteres."))
                     (ui::submit("Guardar revisión"))

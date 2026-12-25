@@ -61,14 +61,15 @@ async fn checks(caller: Caller, Path(case): Path<String>) -> Out<Page> {
                 }
             }
             aside.stack {
-                (applied(&sheet, pinned.as_ref(), &published, edits))
+                (applied(&sheet, pinned.as_ref(), &published, &caller))
                 @if edits { (extra(&sheet)) }
             }
         }
     }))
 }
 
-fn applied(sheet: &Sheet, pinned: Option<&Policy>, published: &[Policy], edits: bool) -> Html {
+fn applied(sheet: &Sheet, pinned: Option<&Policy>, published: &[Policy], caller: &Caller) -> Html {
+    let edits = caller.can("case:write");
     let choices: Vec<_> = published
         .iter()
         .map(|policy| {
@@ -88,8 +89,10 @@ fn applied(sheet: &Sheet, pinned: Option<&Policy>, published: &[Policy], edits: 
                 }
                 None => p { "Este caso no tiene una política. Sin ella no se puede aprobar." }
             }
-            @if edits && choices.is_empty() {
+            @if choices.is_empty() && caller.can("policy:manage") {
                 (ui::btn("/policies/nueva", "Crear una política"))
+            } @else if choices.is_empty() {
+                p { "Nadie ha publicado una política. Pídesela a quien administra el espacio." }
             } @else if edits {
                 (ui::more(if pinned.is_some() { "Aplicar otra versión" } else { "Aplicar una política" }, sheet.form("politica", html! {
                     (ui::select("policy", "Política publicada", choices))
@@ -258,6 +261,7 @@ fn escalated(sheet: &Sheet, task: &Task, caller: &Caller) -> Html {
         (asked_of(sheet, task, escalation))
         @if mine && !escalation.material_changed {
             (act("Resolver", EscalationAction::Resolve, "Guardar conclusión", html! {
+                p.muted { "Al responder participas en la preparación del caso, así que la aprobación le toca a otra persona." }
                 (ui::radios("review", "Tu conclusión", &conclusions, ""))
                 (ui::textarea("receipt", "Qué lo demuestra").max(4000))
             }))

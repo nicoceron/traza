@@ -10,6 +10,7 @@ use traza_web::{
 use crate::{
     Cases,
     assessment::Status,
+    policy::Collection,
     relationship::RelationReview,
     work::{
         Disposition, Execution, Identity, Outcome, Provenance, Review, ReviewCheck, Revision,
@@ -146,14 +147,20 @@ pub fn reopened(code: &str) -> &'static str {
 
 /// Something an approval still needs: what to say and the tab where it is solved.
 pub fn gap(cases: &Cases, work: &Revision, code: &str) -> (String, &'static str) {
+    let policy = crate::policy::pinned(&work.evidence).ok().flatten();
+    let rule = |id: &str| policy.as_ref().and_then(|policy| policy.rule(id));
     let label = |id: &str| {
-        let policy = crate::policy::pinned(&work.evidence).ok().flatten();
-        let rule = policy.as_ref().and_then(|policy| policy.rule(id)).map(|r| r.label.to_string());
-        work.content.find_check(id).map(|check| check.label.to_string()).or(rule)
+        let check = work.content.find_check(id).map(|check| check.label.to_string());
+        check.or_else(|| rule(id).map(|rule| rule.label.to_string()))
     };
     if let Some(id) = code.strip_prefix("POLICY_EVIDENCE_REQUIRED:") {
-        let name = label(id).unwrap_or_else(|| id.to_owned());
-        return (format!("Falta evidencia vigente en {name}"), "verificaciones");
+        let name = label(id).unwrap_or_else(|| "una verificación obligatoria".into());
+        // What a person checks rests on a document that someone else accepted.
+        return if rule(id).is_some_and(|rule| rule.collection == Collection::Manual) {
+            (format!("Falta un documento aceptado y vigente para {name}"), "documentos")
+        } else {
+            (format!("Falta evidencia vigente en {name}"), "verificaciones")
+        };
     }
     if code.starts_with("RELATIONSHIP_REVIEW_REQUIRED:") {
         return ("Falta revisar una relación registrada".into(), "relaciones");
@@ -169,7 +176,10 @@ pub fn gap(cases: &Cases, work: &Revision, code: &str) -> (String, &'static str)
         code => match (cases.explain(code), label(code)) {
             (Some(text), _) => (text, "verificaciones"),
             (None, Some(name)) => (format!("Resuelve la verificación {name}"), "verificaciones"),
-            (None, None) => (format!("Falta resolver {code}"), "verificaciones"),
+            (None, None) => {
+                tracing::warn!(code, "gap without words");
+                ("Queda un requisito pendiente en las verificaciones".into(), "verificaciones")
+            }
         },
     }
 }

@@ -87,6 +87,7 @@ fn unstarted(tx: &traza_db::Tx) -> traza_kit::Result<Vec<(String, String, traza_
         &format!(
             "SELECT c.case_id, c.title, c.updated_at FROM cases_case c
              WHERE c.tenant_id = ? AND c.status <> 'closed' AND {VISIBLE}
+               AND EXISTS (SELECT 1 FROM cases_opportunity_evidence e WHERE e.case_id = c.case_id)
                AND NOT EXISTS (SELECT 1 FROM work_revision w WHERE w.case_id = c.case_id)
              ORDER BY c.updated_at DESC LIMIT 10"
         ),

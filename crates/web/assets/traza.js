@@ -138,7 +138,9 @@ addEventListener("submit", (event) => {
     event.preventDefault();
     const query = new URLSearchParams([...new FormData(form)].filter(([, value]) => value !== ""));
     const target = `${form.getAttribute("action") || location.pathname}${query.size ? `?${query}` : ""}`;
-    form.dataset.swap ? swap(target, form.dataset.swap, true) : (busy(true), location.assign(target));
+    if (!form.dataset.swap) return busy(true), location.assign(target);
+    // Leaving a field asks for what is already on screen. Replacing it would undo the next click.
+    if (target !== shown) swap(target, form.dataset.swap, true);
   }
 });
 
@@ -189,8 +191,10 @@ async function autosave(form) {
 /* Replacing one region of the page ---------------------------------------- */
 
 let latest = 0;
+let shown;
 async function swap(target, selector, push) {
   const turn = ++latest;
+  shown = target;
   const region = $(selector);
   region?.setAttribute("data-swapping", "");
   busy(true);
@@ -202,6 +206,7 @@ async function swap(target, selector, push) {
     if (!fresh || !region) return location.assign(target);
     region.replaceWith(document.adoptNode(fresh));
     if (push) history.pushState({ swap: selector }, "", target);
+    here = place();
     document.title = page.title;
     start(fresh);
   } catch {
@@ -210,7 +215,10 @@ async function swap(target, selector, push) {
     if (turn === latest) busy(false);
   }
 }
-addEventListener("popstate", () => location.reload());
+// A link to a part of the same page also lands here, and must not lose a half-written form.
+const place = () => location.pathname + location.search;
+let here = place();
+addEventListener("popstate", () => place() !== here && location.reload());
 addEventListener("click", (event) => {
   const link = event.target.closest("a[data-swap]");
   if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;

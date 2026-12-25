@@ -12,6 +12,7 @@ pub mod citation;
 pub mod escalation;
 pub mod expiry;
 pub mod folder;
+mod install;
 pub mod lifecycle;
 pub mod opportunity;
 pub mod policy;
@@ -39,6 +40,7 @@ use renewal::{ContractIdentity, Revalidation};
 use work::{Content, Evidence, Kind, Revision};
 
 pub use api::routes;
+pub use install::install;
 pub use store::{Readiness, WorkFilter, cases_about, screening_request};
 
 /// What other slices add to a case. Every method has a neutral default.

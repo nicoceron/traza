@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use serde_json::{Map, Value};
-use traza_kit::{fmt, time};
+use traza_kit::{fmt, nit, time};
 use traza_web::{
     Caller, Html, Out, Page, Path, Routes, html,
     ui::{self, Line, Tone, cell},
@@ -13,7 +13,7 @@ use super::Sheet;
 use crate::{
     Cases,
     buyer::{Observation, OpportunityEvidence},
-    policy,
+    policy, screening,
     work::{Evidence, EvidenceKind, Kind},
 };
 
@@ -85,7 +85,21 @@ fn body(cases: &Cases, item: &Evidence) -> Html {
             },
             _ => fields(&item.payload),
         },
+        EvidenceKind::Screening => answer(item),
         _ => fields(&item.payload),
+    }
+}
+
+/// What an official list answered and the names it brought.
+fn answer(item: &Evidence) -> Html {
+    let (_, outcome) = screening::reading(item.list_status().unwrap_or_default());
+    let found = item.payload.get("check").and_then(|check| check["candidates"].as_array());
+    let names: Vec<_> =
+        found.into_iter().flatten().filter_map(|one| one["name"].as_str()).collect();
+    html! {
+        p { (outcome.label()) }
+        @if !names.is_empty() { ul { @for name in names { li { (name) } } } }
+        (complete(&item.payload))
     }
 }
 
@@ -123,18 +137,44 @@ pub(super) fn short(value: &str) -> String {
         .map_or_else(|| value.to_owned(), |day: chrono::NaiveDate| time::date(day))
 }
 
-/// Any other content: the plain values first, the nested ones folded.
+/// Names people know, for the plain values that several sources share.
+const KNOWN: [(&str, &str); 14] = [
+    ("name", "Nombre"),
+    ("title", "Título"),
+    ("tax_id", "NIT"),
+    ("identifier_masked", "NIT publicado"),
+    ("city", "Ciudad"),
+    ("department", "Departamento"),
+    ("address", "Dirección"),
+    ("activity", "Actividad económica"),
+    ("status", "Estado publicado"),
+    ("indicator", "Indicador"),
+    ("value", "Valor"),
+    ("unit", "Unidad"),
+    ("period", "Periodo"),
+    ("published_at", "Publicado"),
+];
+
+/// Any other content: what people recognise first and the complete record folded.
 fn fields(payload: &Map<String, Value>) -> Html {
-    let plain = payload.iter().filter_map(|(name, value)| Some((name.as_str(), scalar(value)?)));
-    let nested = payload.iter().filter(|(_, value)| value.is_object() || value.is_array());
+    let known = KNOWN.iter().filter_map(|(name, label)| {
+        let value = scalar(payload.get(*name)?)?;
+        let value = if *name == "tax_id" { nit::display(&value) } else { value };
+        Some((*label, html! { (value) }))
+    });
     html! {
-        (ui::facts_lines(plain.map(|(name, value)| (name.replace('_', " "), html! { (value) }))))
-        @for (name, value) in nested {
-            (ui::more(&name.replace('_', " "), html! {
-                pre { (serde_json::to_string_pretty(value).unwrap_or_default()) }
-            }))
-        }
+        (ui::facts_lines(known))
+        (complete(payload))
     }
+}
+
+fn complete(payload: &Map<String, Value>) -> Html {
+    ui::more(
+        "Registro completo, tal como se guardó",
+        html! {
+            pre { (serde_json::to_string_pretty(payload).unwrap_or_default()) }
+        },
+    )
 }
 
 fn scalar(value: &Value) -> Option<String> {

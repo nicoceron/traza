@@ -2,19 +2,20 @@
 
 use chrono::NaiveDate;
 use serde::Deserialize;
+use traza_db::Names;
 use traza_kit::{At, Identifier, List, Str, Text, time, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Path, Response, Routes,
+    Caller, Form, Html, Out, Page, Path, Response, Routes,
     axum::response::IntoResponse,
     html, options, redirect,
-    ui::{self, Tone},
+    ui::{self, Section, Tone},
 };
 
-use super::{Sheet, back, href, words};
+use super::{Sheet, back, changes, href, words};
 use crate::{
     Cases, Readiness,
     folder::{self, AddNote, CaseStatus, Folder},
-    work::{Kind, Offering, Revision},
+    work::{Disposition, Kind, Offering, Revision},
 };
 
 pub(super) fn routes() -> Routes {
@@ -28,33 +29,39 @@ pub(super) fn routes() -> Routes {
 
 async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
     let cases = caller.get::<Cases>();
-    let started = caller.read(|tx| {
+    let (started, purchases) = caller.read(|tx| {
         tx.require("case:read")?;
         folder::visible(tx, &case)?;
-        tx.exists(
-            "SELECT 1 FROM work_revision WHERE tenant_id = ? AND case_id = ?",
-            (tx.tenant()?, &case),
-        )
+        let holds = |table: &str| {
+            tx.exists(
+                &format!("SELECT 1 FROM {table} WHERE tenant_id = ? AND case_id = ?"),
+                (tx.tenant()?, &case),
+            )
+        };
+        Ok((holds("work_revision")?, holds("cases_opportunity_evidence")?))
     })?;
     // Saved purchases without analysis open where the analysis starts.
-    if !started {
+    if !started && purchases {
         return Ok(redirect(href(&case, "opportunity")));
+    }
+    if !started {
+        return Ok(plain(&caller, &case)?.into_response());
     }
     let (sheet, ready, folder, steps) = caller.read(|tx| {
         let sheet = Sheet::open(tx, &case, cases)?;
         let ready = cases.readiness(tx, &case)?;
-        let steps = cases.history(tx, &case, None, 5)?.items;
+        let steps = changes::steps(tx, cases, &case, None, 5)?.items;
         Ok((sheet, ready, folder::open(tx, &case)?, steps))
     })?;
     let edits = caller.can("case:write");
     let work = &sheet.work;
     let recent: Vec<_> = steps
         .iter()
-        .map(|item| {
-            let who = sheet.names.of(&item.summary.updated_by);
-            let why = item.reopened_reason.as_deref().map(|code| html! { (words::reopened(code)) });
-            let title = html! { a href=(sheet.href(&format!("historial/{}", item.summary.revision))) { (who) " guardó la versión " (item.summary.revision) } };
-            (item.summary.updated_at, title, why)
+        .map(|step| {
+            let version = sheet.href(&format!("historial/{}", step.revision));
+            let title =
+                html! { a href=(version) { (step.who) " guardó la versión " (step.revision) } };
+            (step.at, title, step.detail())
         })
         .collect();
     let page = sheet.page(html! {
@@ -62,7 +69,7 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
             div.stack {
                 (missing(&sheet, cases, &ready))
                 (scope(&sheet, edits))
-                (notes(&sheet, &folder, edits))
+                (notes(&sheet.names, &folder, &work.content.note, edits))
             }
             aside.stack {
                 section {
@@ -83,11 +90,7 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
                             (sheet.person("owner", "Nueva persona a cargo").value(&work.content.owner))
                             (ui::submit("Cambiar"))
                         })))
-                        (ui::dialog("estado", "Estado de la carpeta", ui::form(&sheet.href("estado"), html! {
-                            (ui::radios("status", "La carpeta queda", &options!(CaseStatus), folder.summary.status.as_str()))
-                            p.muted { "Cerrar la carpeta no cambia la decisión ni borra nada." }
-                            (ui::submit("Guardar"))
-                        })))
+                        (status_dialog(&folder))
                     }
                 }
                 section {
@@ -99,6 +102,53 @@ async fn summary(caller: Caller, Path(case): Path<String>) -> Out<Response> {
         }
     });
     Ok(page.into_response())
+}
+
+fn status_dialog(folder: &Folder) -> Html {
+    let form = html! {
+        (ui::radios("status", "La carpeta queda", &options!(CaseStatus), folder.summary.status.as_str()))
+        p.muted { "Cerrar la carpeta no cambia la decisión ni borra nada." }
+        (ui::submit("Guardar"))
+    };
+    let action = href(&folder.summary.case_id, "estado");
+    ui::dialog("estado", "Estado de la carpeta", ui::form(&action, form))
+}
+
+/// A folder opened without choosing companies or purchases. It holds notes, not a decision.
+fn plain(caller: &Caller, case: &str) -> Out<Page> {
+    let (folder, names) = caller.read(|tx| Ok((folder::open(tx, case)?, tx.names()?)))?;
+    let edits = caller.can("case:write");
+    let summary = &folder.summary;
+    Ok(Page::new(summary.title.as_str(), Section::Cases)
+        .crumb("/cases", "Casos")
+        .lead(folder.description.clone().unwrap_or_default())
+        .body(html! {
+            div.split {
+                div.stack { (notes(&names, &folder, "", edits)) }
+                aside.stack {
+                    section {
+                        h2 { "La carpeta" }
+                        (ui::facts_lines([
+                            ("Estado", html! { (summary.status.label()) }),
+                            ("La abrió", html! { (names.of(&folder.created_by)) }),
+                            ("Desde", html! { (time::date(folder.created_at.local_date())) }),
+                        ]))
+                        @if edits {
+                            (ui::button_dialog("estado", "Cambiar carpeta", "small"))
+                            (status_dialog(&folder))
+                        }
+                    }
+                    @if !folder.subjects.is_empty() {
+                        section { h2 { "De qué trata" } ul { @for subject in &folder.subjects { li { (subject.label) } } } }
+                    }
+                    section {
+                        h2 { "Para decidir" }
+                        p { "Esta carpeta solo guarda notas. Una decisión con evidencia empieza desde una empresa, una compra o un mercado." }
+                        @if caller.can("case:create") { (ui::btn("/cases/nuevo", "Abrir un caso")) }
+                    }
+                }
+            }
+        }))
 }
 
 /// The next thing to do, in plain words.
@@ -139,8 +189,14 @@ fn missing(sheet: &Sheet, cases: &Cases, ready: &Readiness) -> Html {
     html! {
         section {
             h2 { "Lo que sigue" }
-            @if seen.is_empty() {
+            @if seen.is_empty() && decision.disposition == Disposition::Pending {
                 p { "No falta nada para decidir. " a href=(sheet.href("decision")) { "Registrar la decisión" } }
+            } @else if seen.is_empty() {
+                p {
+                    "Decisión: " strong { (decision.disposition.label().to_lowercase()) }
+                    @if let Some(day) = decision.expires_on.filter(|_| decision.disposition.approval()) { ", hasta el " (time::date(day)) }
+                    ". " a href=(sheet.href("decision")) { "Ver la decisión" }
+                }
             } @else {
                 ul.items { @for (text, target) in &seen { li { div { a href=(target) { (text) } } } } }
             }
@@ -216,22 +272,23 @@ fn scope(sheet: &Sheet, edits: bool) -> Html {
     }
 }
 
-fn notes(sheet: &Sheet, folder: &Folder, edits: bool) -> Html {
+/// `first` is the note some old cases kept in their own content.
+fn notes(names: &Names, folder: &Folder, first: &str, edits: bool) -> Html {
     html! {
         section id="notas" {
             h2 { "Notas" }
             @if edits {
-                (ui::form(&sheet.href("notas"), html! {
+                (ui::form(&href(&folder.summary.case_id, "notas"), html! {
                     (ui::textarea("body", "Agregar una nota").max(50_000).placeholder("Lo que averiguaste, con quién hablaste, qué quedó pendiente"))
                     (ui::submit("Guardar nota"))
                 }))
             }
-            @if !sheet.work.content.note.is_empty() { p { (sheet.work.content.note) } }
+            @if !first.is_empty() { p { (first) } }
             @if folder.recent_notes.is_empty() {
                 p.muted { "Nadie ha escrito notas en este caso." }
             } @else {
                 (ui::history(&folder.recent_notes.iter().map(|note| {
-                    (note.created_at, html! { strong { (sheet.names.of(&note.author_id)) } }, Some(html! {
+                    (note.created_at, html! { strong { (names.of(&note.author_id)) } }, Some(html! {
                         @for line in note.body.lines().filter(|line| !line.trim().is_empty()) { p { (line) } }
                     }))
                 }).collect::<Vec<(At, Html, Option<Html>)>>()))
@@ -335,8 +392,12 @@ async fn hand_over(
 async fn status(
     caller: Caller,
     Path(case): Path<String>,
-    Form(_, form): Form<FolderStatus>,
+    Form(key, form): Form<FolderStatus>,
 ) -> Out<Response> {
-    caller.write(|tx| folder::set_status(tx, &case, form.status))?;
+    caller.write(|tx| {
+        tx.once(&key, &format!("case.status:{case}"), &form.status, || {
+            folder::set_status(tx, &case, form.status)
+        })
+    })?;
     Ok(back(&case, "", "Carpeta actualizada"))
 }

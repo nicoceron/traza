@@ -87,7 +87,7 @@ fn waiting(caller: &Caller, case: &str) -> Out<Page> {
             section { h2 { "Compras que elegiste" } (evidence::purchases(saved.chosen())) }
             @if !saved.intent.note.is_empty() { section { h2 { "Nota" } p { (saved.intent.note) } } }
             @if caller.can("case:write") {
-                section { h2 { "Empezar el análisis" } (start::begin_form(case, place.as_deref().unwrap_or("Colombia"))) }
+                section { h2 { "Empezar el análisis" } (start::begin_form(case, &saved.intent.specification, place.as_deref().unwrap_or("Colombia"))) }
             }
         }))
 }
@@ -164,7 +164,9 @@ fn fit(
                     @for quote in &state.quotes { blockquote { "«" (quote) "»" } }
                 }
             }
-            @if let (true, Some((_, saved))) = (edits, saved) {
+            @if edits && sheet.work.content.scope.specification.is_empty() {
+                p { "Para comparar hace falta saber qué ofreces. " a href=(sheet.href("#alcance")) { "Escríbelo en la especificación del alcance" } "." }
+            } @else if let (true, Some((_, saved))) = (edits, saved) {
                 @let rows: Vec<_> = saved.chosen().map(|row| Choice::new(&row.observation_id, format!("{}, {}", row.buyer_name, row.record_id))).collect();
                 (ui::more("Evaluar con una cita", sheet.form("evaluaciones", html! {
                     (ui::select("observation", "Compra", rows))
@@ -276,6 +278,10 @@ async fn qualify(
 ) -> Out<Response> {
     caller.write(|tx| {
         caller.get::<Cases>().edit(tx, &case, form.revision, &key, |_, content| {
+            // The proof of an award is only asked for in the last stages. The others leave it.
+            let before = content.qualification.take().unwrap_or_default();
+            let asked = matches!(before.status, Stage::Pursuing | Stage::Won);
+            let win_receipt = if asked { form.win_receipt } else { before.win_receipt };
             content.qualification = Some(Qualification {
                 status: form.status,
                 fit_reasons: form.fit_reasons,
@@ -284,7 +290,7 @@ async fn qualify(
                 rationale: form.rationale,
                 next_action: form.next_action,
                 due_date: form.due_date,
-                win_receipt: form.win_receipt,
+                win_receipt,
             });
             Ok(())
         })
@@ -370,7 +376,7 @@ async fn preview(caller: Caller, Path(case): Path<String>, Form(_, form): Form<L
         horizon_days: form.horizon_days,
     };
     request.check()?;
-    let (preview, _) = api::renewal(&caller, &case, &request).await?;
+    let preview = api::renewal(&caller, &case, &request).await?;
     Ok(sheet.page(result(&sheet, &form, &preview)))
 }
 
@@ -429,7 +435,7 @@ async fn keep(
             rationale: form.rationale,
         };
         body.check()?;
-        api::keep_renewal(&caller, &case, &body, &key).await?;
+        api::keep_renewal(&caller, &case, &body, &key)?;
     }
     Ok(back(&case, "opportunity#renovacion", "Revisión guardada"))
 }

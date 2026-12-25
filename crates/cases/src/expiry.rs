@@ -5,7 +5,7 @@ use chrono::NaiveDate;
 use serde::Serialize;
 use serde_json::json;
 use traza_db::{Actor, Db, Event, Key, Tx};
-use traza_kit::{Error, Kind, Note, Result, Text, digest};
+use traza_kit::{Error, Kind, Note, Result, Text, digest, time};
 
 use crate::{
     Cases, Draft, folder,
@@ -72,24 +72,24 @@ fn task_id(ticket: &Ticket) -> Result<traza_kit::Identifier> {
 
 fn lapse(work: &Revision, ticket: &Ticket) -> Result<Draft> {
     let old = &work.content.decision;
-    let kind = if old.disposition == Disposition::Approved {
-        "aprobada bajo política"
-    } else {
-        "condicionada"
-    };
+    let conditional = old.disposition == Disposition::Conditional;
     let mut draft = Draft::from(work);
     draft.expiry = true;
     draft.reopened = Some("DECISION_EXPIRED".into());
     draft.content.decision = Decision {
         disposition: Disposition::Expired,
         rationale: Note::clip(format!(
-            "Vencimiento automático: la decisión {kind} de la revisión {} venció el {}. Se requiere una nueva decisión con evidencia vigente.",
-            work.revision, ticket.expires_on
+            "La aprobación{} de la versión {} venció el {}. Hace falta una nueva decisión con evidencia vigente.",
+            if conditional { " con condiciones" } else { "" },
+            work.revision,
+            time::date(ticket.expires_on)
         )),
         ..old.clone()
     };
-    let title =
-        format!("Registrar una nueva decisión: la anterior venció el {}", ticket.expires_on);
+    let title = format!(
+        "Registrar una nueva decisión porque la anterior venció el {}",
+        time::date(ticket.expires_on)
+    );
     let mut task = Task::new(task_id(ticket)?, Text::clip(title), work.content.owner.clone());
     task.due_date = Some(ticket.expires_on);
     draft

@@ -696,6 +696,11 @@ impl Decision {
     pub fn lapsed(&self, today: NaiveDate) -> bool {
         self.disposition.approval() && self.expires_on.is_some_and(|end| end <= today)
     }
+
+    /// An approval that has not reached its end date.
+    pub fn in_force(&self, today: NaiveDate) -> bool {
+        self.disposition.approval() && !self.lapsed(today)
+    }
 }
 
 impl Check for Decision {

@@ -1,5 +1,7 @@
 //! The decision, what it still needs and who may take it.
 
+use std::collections::BTreeSet;
+
 use chrono::NaiveDate;
 use serde::Deserialize;
 use traza_kit::{Error, List, Note, Str, Text, time, unchecked};
@@ -10,7 +12,7 @@ use traza_web::{
 
 use super::{Sheet, back, words};
 use crate::{
-    Cases, Readiness,
+    Cases, Readiness, rules,
     work::{Alternative, Alternatives, Decision, Disposition, Kind},
 };
 
@@ -20,17 +22,96 @@ pub(super) fn routes() -> Routes {
 
 async fn decision(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let cases = caller.get::<Cases>();
-    let (sheet, ready) =
-        caller.read(|tx| Ok((Sheet::open(tx, &case, cases)?, cases.readiness(tx, &case)?)))?;
+    let (sheet, ready, involved) = caller.read(|tx| {
+        let sheet = Sheet::open(tx, &case, cases)?;
+        let mut involved = match rules::preparers(tx, &sheet.work) {
+            // Saving an approval explains this limit and how to get past it.
+            Err(error) if error.is("WORK_REVIEW_HISTORY_LIMIT") => BTreeSet::new(),
+            found => found?,
+        };
+        involved.insert(sheet.work.content.owner.to_string());
+        Ok((sheet, cases.readiness(tx, &case)?, involved))
+    })?;
+    let reach = Reach::of(&caller, &involved);
+    let approved = sheet.work.content.decision.in_force(time::today());
+    let needs = needs(&sheet, cases, &ready, approved);
     Ok(sheet.page(html! {
-        div.split {
+        div.split[!approved || needs.is_some()] {
             div.stack {
                 (current(&sheet))
-                @if caller.can("case:write") { (editor(&sheet)) }
+                @if caller.can("case:write") { (editor(&sheet, reach)) }
             }
-            aside.stack { (needs(&sheet, cases, &ready)) }
+            @if !approved || needs.is_some() {
+                aside.stack {
+                    @if let Some(needs) = needs { (needs) }
+                    @if !approved { (approvers(&sheet, &involved, reach)) }
+                }
+            }
         }
     }))
+}
+
+/// How far this person may go. The rules check it again when the decision is saved.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reach {
+    /// Without the reviewer role a case can only wait or ask for more.
+    Wait,
+    /// Whoever prepared the case may reject it, but not approve it.
+    Reject,
+    Approve,
+}
+
+impl Reach {
+    fn of(caller: &Caller, involved: &BTreeSet<String>) -> Self {
+        match (caller.can("case:review"), involved.contains(&caller.viewer.principal)) {
+            (false, _) => Self::Wait,
+            (true, true) => Self::Reject,
+            (true, false) => Self::Approve,
+        }
+    }
+
+    fn allows(self, decision: Disposition) -> bool {
+        match decision {
+            Disposition::Pending | Disposition::NeedsInformation => true,
+            Disposition::Declined => self != Self::Wait,
+            Disposition::Approved | Disposition::Conditional => self == Self::Approve,
+            Disposition::Expired => false,
+        }
+    }
+}
+
+/// Who can take the decision this person cannot.
+fn approvers(sheet: &Sheet, involved: &BTreeSet<String>, reach: Reach) -> Html {
+    let able: Vec<_> = sheet
+        .people
+        .iter()
+        .filter(|person| person.principal_type != "internal_service")
+        .filter(|person| person.can("case:review") && !involved.contains(&person.principal_id))
+        .map(|person| person.name.as_str())
+        .collect();
+    html! {
+        section {
+            h2 { "Quién puede aprobar" }
+            @if reach == Reach::Approve {
+                p { "Tú puedes aprobarlo, porque no participaste en prepararlo." }
+            } @else if able.is_empty() {
+                p { "Nadie más en el espacio puede aprobarlo. " a href="/team" { "Agrega a alguien con rol de revisión" } "." }
+            } @else {
+                p { "Quien preparó el caso no lo aprueba. Lo puede hacer " (list(&able)) "." }
+                p { a href=(sheet.href("tareas")) { "Pídeselo con una tarea" } }
+            }
+        }
+    }
+}
+
+/// `Ana, Luis o Marta`, and how many more there are.
+fn list(names: &[&str]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => (*one).to_owned(),
+        [first @ .., last] if names.len() <= 5 => format!("{} o {last}", first.join(", ")),
+        _ => format!("{} u otras {} personas", names[..4].join(", "), names.len() - 4),
+    }
 }
 
 fn current(sheet: &Sheet) -> Html {
@@ -39,15 +120,16 @@ fn current(sheet: &Sheet) -> Html {
     if decision.disposition == Disposition::Pending {
         return html! {};
     }
+    let expired = decision.disposition == Disposition::Expired;
     html! {
         section {
             h2 { "Decisión actual" }
             (words::disposition(decision.disposition))
             p { (decision.rationale) }
             (ui::facts([
-                ("Decidió", html! { @match &work.decision_by { Some(id) => (sheet.names.of(id)), None => "Sin registro" } }),
+                (if expired { "La registró" } else { "Decidió" }, html! { @match &work.decision_by { Some(id) => (sheet.names.of(id)), None => "Sin registro" } }),
                 ("Cuándo", html! { @match work.decision_at { Some(at) => (time::moment(at)), None => "Sin fecha" } }),
-                ("Vence", html! { @match decision.expires_on { Some(day) => (time::date(day)), None => "Sin vencimiento" } }),
+                (if expired { "Venció" } else { "Vence" }, html! { @match decision.expires_on { Some(day) => (time::date(day)), None => "Sin vencimiento" } }),
             ]))
             @if !decision.conditions.is_empty() { h3 { "Condiciones" } p { (decision.conditions) } }
             (considered(&decision.alternatives))
@@ -69,63 +151,78 @@ fn considered(alternatives: &Alternatives) -> Html {
     }
 }
 
-fn needs(sheet: &Sheet, cases: &Cases, ready: &Readiness) -> Html {
+fn needs(sheet: &Sheet, cases: &Cases, ready: &Readiness, approved: bool) -> Option<Html> {
     let work = &sheet.work;
-    if work.kind != Kind::Relationship {
-        return html! {
-            section {
-                h2 { "Antes de decidir" }
-                p { "Aprobar pide que otra persona con rol de revisión lea el caso. Quien lo preparó no puede aprobarlo." }
-            }
-        };
-    }
     let mut gaps: Vec<_> =
         ready.approval_gaps.iter().map(|code| words::gap(cases, work, code)).collect();
     gaps.dedup();
-    html! {
+    if work.kind != Kind::Relationship || (approved && gaps.is_empty()) {
+        return None;
+    }
+    Some(html! {
         section {
-            h2 { "Antes de aprobar" }
+            h2 { @if approved { "Lo que ya no está al día" } @else { "Antes de aprobar" } }
             @if gaps.is_empty() {
-                (ui::note(Tone::Good, "Todo lo obligatorio está al día", "Falta que apruebe alguien que no preparó el caso."))
+                (ui::note(Tone::Good, "Todo lo obligatorio está al día", "Falta que alguien tome la decisión."))
             } @else {
                 ul { @for (text, tab) in &gaps { li { a href=(sheet.href(tab)) { (text) } } } }
+            }
+        }
+    })
+}
+
+fn editor(sheet: &Sheet, reach: Reach) -> Html {
+    let current = &sheet.work.content.decision;
+    let title = match current.disposition {
+        Disposition::Pending => "Registrar la decisión",
+        Disposition::Expired => "Registrar una nueva decisión",
+        _ => "Cambiar la decisión",
+    };
+    // Whoever cannot repeat the current decision starts from an empty form.
+    let blank = Decision::default();
+    let form =
+        fields(sheet, if reach.allows(current.disposition) { current } else { &blank }, reach);
+    html! {
+        section {
+            @if current.disposition.approval() || current.disposition == Disposition::Declined {
+                (ui::more(title, form))
+            } @else {
+                h2 { (title) }
+                (form)
             }
         }
     }
 }
 
-fn editor(sheet: &Sheet) -> Html {
-    let decision = &sheet.work.content.decision;
+fn fields(sheet: &Sheet, decision: &Decision, reach: Reach) -> Html {
     let listed = match &decision.alternatives {
         Alternatives::Listed(items) => items.to_vec(),
         Alternatives::Text(_) => Vec::new(),
     };
     let choices: Vec<_> = options!(Disposition)
         .into_iter()
-        .filter(|choice| choice.value != Disposition::Expired.as_str())
+        .filter(|choice| {
+            Disposition::ALL.iter().any(|one| one.as_str() == choice.value && reach.allows(*one))
+        })
         .collect();
-    html! {
-        section {
-            h2 { @if decision.disposition == Disposition::Pending { "Registrar la decisión" } @else { "Cambiar la decisión" } }
-            (sheet.form("decision", html! {
-                (ui::radios("disposition", "La decisión es", &choices, decision.disposition.as_str()))
-                (ui::textarea("rationale", "Por qué").value(&decision.rationale).max(4000).optional()
-                    .hint("Obligatorio cuando la decisión deja de estar pendiente."))
-                (ui::textarea("conditions", "Condiciones").value(&decision.conditions).max(4000).optional()
-                    .hint("Lo que debe cumplirse para mantener la aprobación."))
-                (ui::date("expires_on", "Vence el").maybe(decision.expires_on).optional())
-                fieldset {
-                    legend { "Alternativas que descartaste" }
-                    div.stack.tight id="alternativas" {
-                        template { (row(None)) }
-                        @for item in &listed { (row(Some(item))) }
-                    }
-                    button.btn.small type="button" data-add="#alternativas" { "Agregar alternativa" }
-                }
-                (ui::submit("Guardar decisión"))
-            }))
+    sheet.form("decision", html! {
+        @if reach == Reach::Wait { p.muted { "Con tu rol puedes dejarla pendiente o pedir información." } }
+        (ui::radios("disposition", "La decisión es", &choices, decision.disposition.as_str()))
+        (ui::textarea("rationale", "Por qué").value(&decision.rationale).max(4000).optional()
+            .hint("Obligatorio cuando la decisión deja de estar pendiente."))
+        (ui::textarea("conditions", "Condiciones").value(&decision.conditions).max(4000).optional()
+            .hint("Lo que debe cumplirse para mantener la aprobación."))
+        (ui::date("expires_on", "Vence el").maybe(decision.expires_on).optional())
+        fieldset {
+            legend { "Alternativas que descartaste" }
+            div.stack.tight id="alternativas" {
+                template { (row(None)) }
+                @for item in &listed { (row(Some(item))) }
+            }
+            button.btn.small type="button" data-add="#alternativas" { "Agregar alternativa" }
         }
-    }
+        (ui::submit("Guardar decisión"))
+    })
 }
 
 fn row(item: Option<&Alternative>) -> Html {

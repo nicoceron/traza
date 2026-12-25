@@ -50,10 +50,10 @@ fn status(policy: &Policy) -> Html {
 }
 
 async fn list(caller: Caller, Query(paged): Query<Paged>) -> Out<Page> {
-    let (page, names) = caller.read(|tx| {
-        Ok((caller.get::<Cases>().policies(tx, false, &paged.cursor, 25)?, tx.names()?))
-    })?;
     let manages = caller.can("policy:manage");
+    let (page, names) = caller.read(|tx| {
+        Ok((caller.get::<Cases>().policies(tx, !manages, &paged.cursor, 25)?, tx.names()?))
+    })?;
     Ok(Page::new("Políticas de verificación", Section::Settings)
         .crumb("/ajustes", "Ajustes")
         .lead("Una política dice qué hay que verificar de una empresa y cuánto dura cada evidencia.")
@@ -80,13 +80,15 @@ async fn list(caller: Caller, Query(paged): Query<Paged>) -> Out<Page> {
 
 async fn show(caller: Caller, Path(id): Path<String>, Query(at): Query<AtVersion>) -> Out<Page> {
     let cases = caller.get::<Cases>();
+    // Drafts are only for whoever writes policies. Everyone else sees what is in force.
+    let manages = caller.can("policy:manage");
     let (policy, versions, names) = caller.read(|tx| {
-        let policy = cases.policy(tx, &id, at.version, false)?;
-        let versions = cases.policy_history(tx, &id, false, None, 20)?.items;
+        let policy = cases.policy(tx, &id, at.version, !manages)?;
+        let versions = cases.policy_history(tx, &id, !manages, None, 20)?.items;
         Ok((policy, versions, tx.names()?))
     })?;
     let head = versions.first().is_none_or(|newest| newest.revision == policy.revision);
-    let manages = caller.can("policy:manage") && head;
+    let manages = manages && head;
     let content = &policy.content;
     Ok(Page::new(content.name.as_str(), Section::Settings)
         .crumb("/ajustes", "Ajustes")
