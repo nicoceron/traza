@@ -1,10 +1,10 @@
 //! The JSON contract of documents, forms, requests, the counterparty's side and ownership.
 
-mod documents;
+pub(crate) mod documents;
 mod kyb;
 mod ownership;
-mod portal;
-mod retention;
+pub(crate) mod portal;
+pub(crate) mod retention;
 mod values;
 
 use http::Method;
@@ -15,7 +15,7 @@ use traza_web::Routes;
 const GET: Method = Method::GET;
 const POST: Method = Method::POST;
 
-pub fn routes() -> Routes {
+pub(crate) fn routes() -> Routes {
     Routes::new()
         .merge(documents::routes())
         .merge(values::routes())

@@ -302,9 +302,9 @@ pub fn list(tx: &Tx, of: Of<'_>, after: &str, limit: usize) -> Result<Page<Extra
     viewed(tx, chain::newest(tx, Some(only), after, limit)?)
 }
 
-/// Every value of a case or a document, in reading order.
-fn all(tx: &Tx, of: Of<'_>) -> Result<Vec<ExtractionView>> {
-    let mut found = list(tx, of, "", 2000)?.items;
+/// Every value of a case, in reading order.
+pub(crate) fn of_case(tx: &Tx, case: &str) -> Result<Vec<ExtractionView>> {
+    let mut found = list(tx, Of::Case(case), "", 2000)?.items;
     found.sort_by(|a, b| {
         let place = |view: &ExtractionView| {
             let at = &view.extraction.locator;
@@ -313,14 +313,6 @@ fn all(tx: &Tx, of: Of<'_>) -> Result<Vec<ExtractionView>> {
         place(a).cmp(&place(b))
     });
     Ok(found)
-}
-
-pub(crate) fn of_case(tx: &Tx, case: &str) -> Result<Vec<ExtractionView>> {
-    all(tx, Of::Case(case))
-}
-
-pub(crate) fn of_document(tx: &Tx, document: &str) -> Result<Vec<ExtractionView>> {
-    all(tx, Of::Document(document))
 }
 
 /// The part of `text` between two positions, counted in characters.

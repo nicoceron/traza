@@ -10,7 +10,7 @@ use traza_web::{
     cookie,
 };
 
-use crate::portal::{self, Session};
+use crate::portal::{self, PortalView, Session};
 
 /// The visitor of a request. Whoever is signed in to the workspace on the same browser does not
 /// matter here: a link never gains or loses anything from it.
@@ -28,6 +28,12 @@ impl Visitor {
 
     pub fn previous(&self) -> Option<&str> {
         self.session.as_deref()
+    }
+
+    /// Everything the open session may see.
+    pub fn look(&self) -> Result<PortalView> {
+        let session = self.session()?;
+        self.app.db.read(&self.who, |tx| portal::look(tx, session, self.antivirus()))
     }
 
     pub fn antivirus(&self) -> bool {

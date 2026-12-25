@@ -1,0 +1,270 @@
+//! The door for the other company: opening its link, who asks and why, and the receipt.
+//!
+//! Whoever arrives has no account. Every refusal says the same, so trying links teaches nothing.
+
+use http::StatusCode;
+use serde::Deserialize;
+use traza_db::Tx;
+use traza_kit::{At, Error, time, unchecked};
+use traza_web::{
+    Form, Html, Out, Page, Response, Routes,
+    axum::response::IntoResponse,
+    html, redirect, redirect_with,
+    ui::{self, Section},
+};
+
+use super::{answer::Step, asked::terms, owners, request::answer};
+use crate::{
+    portal::{self, PortalFile, PortalView, Session, Submission},
+    visitor::{Visitor, forget, remember},
+};
+
+pub(super) const DOOR: &str = "/submit";
+
+pub(super) fn routes() -> Routes {
+    Routes::new().page(DOOR, door).form(DOOR, enter).form("/submit/salida", leave)
+}
+
+/// Moments an outsider reads carry their time zone.
+pub(super) fn moment(at: At) -> String {
+    format!("{}, hora de Colombia", time::moment(at))
+}
+
+/// Shows a page to whoever has an open session, and keeps the session alive while it is used.
+pub(super) fn visit(
+    visitor: &Visitor,
+    page: impl FnOnce(&PortalView, &str) -> Response,
+) -> Out<Response> {
+    let app = &visitor.app;
+    let Some(session) = visitor.previous() else { return Ok(closed().into_response()) };
+    let seen = portal::renew(app, &visitor.who, session).and_then(|until| {
+        let look = |tx: &Tx| portal::invitation(tx, session, visitor.antivirus());
+        Ok((until, app.db.read(&visitor.who, look)?))
+    });
+    match seen {
+        Ok((until, (view, sender))) => {
+            let page = page(&view, &sender);
+            Ok(match until {
+                Some(until) => remember(app, page, &Session { token: session.into(), until })?,
+                None => page,
+            })
+        }
+        Err(error) if error.status() == 401 => Ok(forget(app, refused(&error, None))?),
+        Err(error) => Err(error.into()),
+    }
+}
+
+async fn door(visitor: Visitor) -> Out<Response> {
+    visit(&visitor, |view, sender| {
+        let page = match &view.receipt {
+            Some(receipt) => received(view, receipt, sender),
+            None => welcome(view, sender),
+        };
+        page.into_response()
+    })
+}
+
+fn plain(title: &str) -> Page {
+    Page::new(title, Section::None)
+        .plain()
+        .script("submit.js")
+        .description("Responde las preguntas y entrega los documentos que te pidieron.")
+}
+
+/// Hands the link over. The script fills it from the address, and a person can paste it.
+fn key_form(shown: bool) -> Html {
+    html! {
+        form.fields method="post" action=(DOOR) data-native data-enlace hidden[!shown] {
+            (ui::text("link", "Enlace que recibiste").hint("Pégalo completo, tal como te llegó."))
+            (ui::submit("Abrir"))
+        }
+    }
+}
+
+/// Nobody has opened a link in this browser, or its session ended.
+fn closed() -> Page {
+    plain("Abre tu formulario")
+        .lead("Entra con el enlace que te enviaron. Lo que ya habías guardado sigue ahí.")
+        .body(html! {
+            (key_form(true))
+            p.muted { "Esta página solo sirve para responder a una empresa que te pidió información. Si no tienes un enlace, pídeselo a quien te escribió." }
+        })
+}
+
+/// The link does not open. `other` is a different form still open in this browser.
+fn refused(error: &Error, other: Option<&PortalView>) -> Page {
+    plain("No se puede abrir")
+        .status(StatusCode::from_u16(error.status()).unwrap_or(StatusCode::UNAUTHORIZED))
+        .lead(error.message())
+        .body(html! {
+            @if let Some(view) = other {
+                section {
+                    @if view.receipt.is_some() {
+                        p { "En este navegador ya respondiste «" (view.template_name) "»." }
+                        div.row { (ui::main_btn(DOOR, "Ver el comprobante")) }
+                    } @else {
+                        p { "En este navegador tienes abierto «" (view.template_name) "»." }
+                        div.row { (ui::main_btn(DOOR, "Seguir con ese formulario")) }
+                    }
+                }
+            }
+            section {
+                p { "Si ya habías respondido, tu respuesta llegó y no tienes que hacer nada. Si no, pide un enlace nuevo a quien te lo envió." }
+                (ui::more("Tengo otro enlace", key_form(true)))
+            }
+        })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Arrival {
+    link: String,
+}
+unchecked!(Arrival);
+
+/// The secret part of a link, also when someone pastes the whole message around it.
+fn secret(link: &str) -> &str {
+    let text = link.rsplit_once("request=").map_or(link, |(_, secret)| secret).trim();
+    let end = text.find(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, '-' | '_'));
+    &text[..end.unwrap_or(text.len())]
+}
+
+async fn enter(visitor: Visitor, Form(_, form): Form<Arrival>) -> Out<Response> {
+    let (app, who) = (&visitor.app, &visitor.who);
+    let previous = visitor.previous();
+    match portal::exchange(app, who, secret(&form.link), previous) {
+        Ok(session) => Ok(remember(app, redirect(DOOR), &session)?),
+        Err(error) if error.status() < 500 => {
+            let look = |session| {
+                app.db.read(who, |tx| portal::look(tx, session, visitor.antivirus())).ok()
+            };
+            Ok(refused(&error, previous.and_then(look).as_ref()).into_response())
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+async fn leave(visitor: Visitor) -> Out<Response> {
+    if let Some(session) = visitor.previous() {
+        visitor.app.db.write(&visitor.who, |tx| portal::close(tx, session))?;
+    }
+    Ok(forget(&visitor.app, redirect_with(DOOR, "Cerraste el formulario en este navegador"))?)
+}
+
+/// Ends the session on a shared computer.
+pub(super) fn exit(text: &str) -> Html {
+    html! {
+        form method="post" action="/submit/salida" {
+            button.btn.quiet type="submit" { (text) }
+        }
+    }
+}
+
+fn welcome(view: &PortalView, sender: &str) -> Page {
+    let asked = &view.requirements;
+    let steps = Step::of(asked);
+    let started = view.draft_version > 0 || view.documents.iter().any(PortalFile::counts);
+    let first = steps.first().map_or(DOOR, |step| step.path());
+    let body = html! {
+        div.stack.narrow {
+            section {
+                h2 { "Quién pide y para qué" }
+                p style="white-space:pre-line" { (view.purpose) }
+            }
+            section {
+                h2 { "Hasta cuándo" }
+                p { "Puedes responder hasta el " strong { (moment(view.expires_at)) } "." }
+            }
+            section {
+                h2 { "Qué vas a necesitar" }
+                @if !asked.documents.is_empty() {
+                    ul { @for paper in &asked.documents {
+                        li {
+                            strong { (paper.label) } @if !paper.required { " (opcional)" }
+                            @if !paper.description.is_empty() { br; (paper.description) }
+                        }
+                    } }
+                }
+                @if asked.request_ownership { p { "Los nombres de los dueños de la empresa y el porcentaje de cada uno." } }
+                @if !asked.fields.is_empty() {
+                    (ui::more("Ver las preguntas", html! {
+                        ul { @for field in &asked.fields { li { (field.label) @if !field.required { " (opcional)" } } } }
+                    }))
+                }
+            }
+            (terms(&view.purpose_notice, &view.retention_notice))
+            section {
+                div.row { (ui::main_btn(first, if started { "Seguir donde ibas" } else { "Empezar" })) }
+                p.muted { "Lo que escribas se guarda solo. Puedes cerrar la página y volver con el mismo enlace." }
+                p.muted { "Si no esperabas esta solicitud, confirma con " (sender) " por otro medio antes de responder." }
+            }
+            (key_form(false))
+        }
+    };
+    plain(&view.template_name)
+        .lead(html! {
+            "Hola, " (view.recipient_name) ". " (sender) " te pide esta información de " (view.recipient_organization) "."
+        })
+        .body(body)
+}
+
+fn received(view: &PortalView, receipt: &Submission, sender: &str) -> Page {
+    let body = html! {
+        div.stack.narrow {
+            section {
+                (ui::facts([
+                    ("Comprobante", html! { code { (receipt.receipt_id) } }),
+                    ("Enviada", html! { (moment(receipt.submitted_at)) }),
+                    ("Formulario", html! { (view.template_name) }),
+                    ("Empresa", html! { (view.recipient_organization) }),
+                    ("Firmó", html! { (receipt.signer_name) small { (receipt.signer_role) } }),
+                ]))
+                div.row {
+                    button.btn.main type="button" data-print { "Guardar o imprimir" }
+                    (exit("Cerrar en este navegador"))
+                }
+            }
+            (summary(view, receipt))
+            (key_form(false))
+        }
+    };
+    plain("Respuesta enviada")
+        .lead(html! {
+            (sender) " ya puede verla. Guarda este comprobante ahora, porque el enlace no vuelve a abrir."
+        })
+        .body(body)
+}
+
+/// A copy of what was handed in, for whoever sent it.
+fn summary(view: &PortalView, receipt: &Submission) -> Html {
+    let asked = &view.requirements;
+    let rows = asked.fields.iter().map(|field| {
+        let value = receipt.values.get(&field.field_id).map_or("", |value| value.as_str());
+        (field.label.to_string(), answer(field, value))
+    });
+    html! {
+        @if !asked.fields.is_empty() { section { h2 { "Tus respuestas" } (ui::facts_lines(rows)) } }
+        @if let Some(table) = &receipt.ownership {
+            section {
+                h2 { "Los dueños que declaraste" }
+                @if let Some(day) = receipt.ownership_as_of { p.muted { "A la fecha del " (time::date(day)) "." } }
+                (owners::chart(table, &view.recipient_organization))
+            }
+        }
+        @if !receipt.documents.is_empty() {
+            section {
+                h2 { "Tus documentos" }
+                ul { @for file in &receipt.documents {
+                    @let paper = asked.documents.iter().find(|paper| paper.document_key == file.requirement_key);
+                    @let sent = view.documents.iter().find(|sent| sent.document_id == file.document_id);
+                    li {
+                        @if let Some(paper) = paper { strong { (paper.label) } br; }
+                        @if let Some(name) = sent.and_then(|sent| sent.display_name.as_ref()) { (name) ", " }
+                        (traza_kit::fmt::bytes(file.size_bytes))
+                    }
+                } }
+            }
+        }
+        section { h2 { "Lo que firmaste" } blockquote { (view.attestation_text) } }
+    }
+}

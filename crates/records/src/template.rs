@@ -60,7 +60,7 @@ impl Check for Condition {
 
 /// Texts that only differ in capitals, spaces or the way letters are stored are the same.
 /// Accents count, so that different words never match by accident.
-fn same(text: &str) -> String {
+pub(crate) fn same(text: &str) -> String {
     let text: String = text.nfkc().flat_map(char::to_lowercase).collect();
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }

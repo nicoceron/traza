@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 use serde_json::{Value, json};
-use traza_db::Actor;
+use traza_db::{Actor, Tx};
 use traza_kit::unchecked;
 use traza_web::{
     Body, Created, Fault, Json, Key, Out, Path, Response, Routes, Shared, Upload,
@@ -48,20 +48,15 @@ struct Exchange {
 }
 unchecked!(Exchange);
 
-fn look(visitor: &Visitor, session: &str) -> Out<PortalView> {
-    let antivirus = visitor.antivirus();
-    Ok(visitor.app.db.read(&visitor.who, |tx| portal::look(tx, session, antivirus))?)
-}
-
 async fn exchange(visitor: Visitor, Body(body): Body<Exchange>) -> Out<Response> {
-    let app = &visitor.app;
-    let session = portal::exchange(app, &visitor.who, &body.token, visitor.previous())?;
-    let view = look(&visitor, &session.token)?;
-    Ok(remember(app, Json(view), &session)?)
+    let (app, who) = (&visitor.app, &visitor.who);
+    let session = portal::exchange(app, who, &body.token, visitor.previous())?;
+    let look = |tx: &Tx| portal::look(tx, &session.token, visitor.antivirus());
+    Ok(remember(app, Json(app.db.read(who, look)?), &session)?)
 }
 
 async fn current(visitor: Visitor) -> Out<Json<PortalView>> {
-    Ok(Json(look(&visitor, visitor.session()?)?))
+    Ok(Json(visitor.look()?))
 }
 
 async fn draft(
@@ -71,20 +66,20 @@ async fn draft(
 ) -> Out<Json<PortalView>> {
     let session = visitor.session()?;
     visitor.app.db.write(&visitor.who, |tx| portal::save(tx, session, &body, &key))?;
-    Ok(Json(look(&visitor, session)?))
+    Ok(Json(visitor.look()?))
 }
 
 /// Reads the file only after checking the session, so strangers cannot fill the memory.
 async fn upload(visitor: Visitor, Key(key): Key, request: Request) -> Out<Created<PortalView>> {
     let session = visitor.session()?;
-    look(&visitor, session)?;
+    visitor.look()?;
     let upload: Result<Upload, Fault> = Upload::from_request(request, &visitor.app).await;
     let upload = arrived(upload)?;
     let file = Incoming::new(only_file(&upload, &["requirement_key"])?)?;
     let slot = Slug::new(upload.text("requirement_key").unwrap_or_default());
     let slot = slot.map_err(|_| portal::not_requested())?;
     receive(&visitor.app, &visitor.who, session, slot, &file, &key).await?;
-    Ok(Created(look(&visitor, session)?))
+    Ok(Created(visitor.look()?))
 }
 
 /// Keeps a file that came through a link.
@@ -101,9 +96,8 @@ pub(crate) async fn receive(
 }
 
 async fn remove(visitor: Visitor, Path(id): Path<String>, Key(key): Key) -> Out<Json<PortalView>> {
-    let session = visitor.session()?;
-    withdraw(&visitor, session, &id, &key).await?;
-    Ok(Json(look(&visitor, session)?))
+    withdraw(&visitor, visitor.session()?, &id, &key).await?;
+    Ok(Json(visitor.look()?))
 }
 
 /// Takes back a file and tries to erase its bytes before answering.

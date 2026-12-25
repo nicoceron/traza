@@ -51,14 +51,6 @@ impl Media {
         matches!(self, Self::Png | Self::Jpeg)
     }
 
-    /// What one numbered piece of the file is called.
-    pub const fn piece(self) -> &'static str {
-        match self {
-            Self::Pdf | Self::Png | Self::Jpeg => "Página",
-            _ => "Parte",
-        }
-    }
-
     /// The `accept` list of a file field.
     pub fn accept(kinds: &[Self]) -> String {
         let endings = kinds.iter().flat_map(|kind| kind.extensions());

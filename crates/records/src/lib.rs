@@ -23,21 +23,35 @@ pub mod retention;
 mod scan;
 mod slug;
 pub mod template;
+mod ui;
 mod visitor;
 mod work;
 
 use std::time::Duration;
 
 use traza_kit::{Error, Result};
-use traza_web::App;
+use traza_web::{App, Routes};
 
 use files::Store;
 use reader::Reader;
 use scan::Antivirus;
 
-pub use api::routes;
 pub use hooks::Hooks;
 pub use slug::Slug;
+
+/// Text as one part of an address: letters and digits stay, everything else becomes `%XX`.
+pub(crate) fn escaped(text: &str) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            out.push(char::from(byte));
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+    }
+    out
+}
 
 /// The private files of an installation and what reads and checks them.
 pub struct Records {
@@ -55,6 +69,10 @@ impl Records {
         let files = self.files.clone();
         tokio::task::spawn_blocking(move || work(&files)).await.map_err(Error::internal)?
     }
+}
+
+pub fn routes() -> Routes {
+    api::routes().merge(ui::routes())
 }
 
 /// Adds the private files and their repeated work.

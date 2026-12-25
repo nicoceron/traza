@@ -70,7 +70,7 @@ pub(super) fn only_file<'a>(upload: &'a Upload, fields: &[&str]) -> Result<&'a U
 }
 
 /// An upload whose failures carry the codes of this contract.
-pub(super) fn arrived(upload: Result<Upload, Fault>) -> Result<Upload> {
+pub(crate) fn arrived(upload: Result<Upload, Fault>) -> Result<Upload> {
     upload.map_err(
         |Fault(error)| {
             if error.status() == 413 { crate::inspect::too_large() } else { malformed() }
@@ -147,17 +147,23 @@ async fn content(caller: Caller, Path(id): Path<String>) -> Out<Response> {
     Ok(download(&caller, &id).await?)
 }
 
-/// The original file, always as a download. No browser can open it as a page of Traza, whatever
-/// it contains.
+/// The original file, always as a download with the name it came with. No browser can open it as
+/// a page of Traza, whatever it contains.
 pub(crate) async fn download(caller: &Caller, id: &str) -> Result<Response> {
     let records = caller.get::<Records>();
     let antivirus = records.antivirus.is_some();
-    let document = caller.write(|tx| intake::access(tx, id, antivirus))?;
+    let DocumentView { document, display_name, .. } = caller.write(|tx| {
+        let document = intake::access(tx, id, antivirus)?;
+        document::view(tx, document)
+    })?;
     let object = document.object.clone();
     let bytes = records.disk(move |files| files.open(&object)).await;
     let bytes = bytes.map_err(|error| work::damaged(&error))?;
     let ending = document.media_type.extensions()[0];
-    let name = format!("attachment; filename=\"documento-{}.{ending}\"", document.document_id);
+    let mut name = format!("attachment; filename=\"documento-{}.{ending}\"", document.document_id);
+    if let Some(original) = &display_name {
+        name.push_str(&format!("; filename*=UTF-8''{}", crate::escaped(original)));
+    }
     let headers: [(HeaderName, HeaderValue); 7] = [
         (header::CONTENT_TYPE, HeaderValue::from_static(document.media_type.as_str())),
         (header::CONTENT_DISPOSITION, HeaderValue::from_str(&name).map_err(Error::internal)?),

@@ -110,6 +110,71 @@ pub fn documents(tx: &Tx, case: &str, after: &str, limit: usize) -> Result<Page<
     Ok(Page { items: items.collect::<Result<_>>()?, next_cursor })
 }
 
+/// A file a counterparty handed in, as whoever removes files sees it: by what was asked for,
+/// never by its name.
+pub struct Kept {
+    pub document: Document,
+    pub label: String,
+    pub case_title: String,
+    pub lifecycle: Lifecycle,
+    /// What prevents removing it, before looking at its contents.
+    pub blockers: Vec<Blocker>,
+}
+
+/// Most files listed at once. The oldest go first, because their time ends first.
+pub const MAX_LISTED: usize = 500;
+
+/// Files that counterparties handed in, in every case.
+pub fn kept(tx: &Tx) -> Result<Vec<Kept>> {
+    tx.require("case:lifecycle")?;
+    let rows = tx.all(
+        "SELECT s.document_id, c.title FROM document_state s
+         JOIN cases_case c ON c.tenant_id = s.tenant_id AND c.case_id = s.case_id
+         WHERE s.tenant_id = ? AND EXISTS (
+            SELECT 1 FROM kyb_submission k, json_each(k.payload_json, '$.documents') d
+            WHERE k.tenant_id = s.tenant_id AND k.request_id = s.request_id
+              AND d.value ->> '$.document_id' = s.document_id)
+         ORDER BY s.document_id LIMIT ?",
+        (tx.tenant()?, MAX_LISTED as i64),
+        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+    )?;
+    rows.into_iter().map(|(id, case_title)| describe(tx, &id, case_title)).collect()
+}
+
+/// One file that a counterparty handed in.
+pub fn kept_one(tx: &Tx, id: &str) -> Result<Kept> {
+    tx.require("case:lifecycle")?;
+    let title: Option<String> = tx.value(
+        "SELECT c.title FROM document_state s
+         JOIN cases_case c ON c.tenant_id = s.tenant_id AND c.case_id = s.case_id
+         WHERE s.tenant_id = ? AND s.document_id = ? AND s.request_id IS NOT NULL",
+        (tx.tenant()?, id),
+    )?;
+    describe(tx, id, title.ok_or_else(<Document as chain::Chained>::missing)?)
+}
+
+fn describe(tx: &Tx, id: &str, case_title: String) -> Result<Kept> {
+    let document: Document = chain::load(tx, id, None)?;
+    let lifecycle = lifecycle::get(tx, &document.case_id)?;
+    let handed_in = intake::submitted(tx, &document)?;
+    Ok(Kept {
+        blockers: blockers(&lifecycle, tx.now(), document.deletion.is_some(), handed_in),
+        label: label(tx, &document)?,
+        document,
+        case_title,
+        lifecycle,
+    })
+}
+
+/// What the form called this file.
+fn label(tx: &Tx, document: &Document) -> Result<String> {
+    let Some(id) = &document.request_id else { return Ok("Archivo".into()) };
+    let request = request::load(tx, id, None)?;
+    let mut asked = request.requirements.documents.iter();
+    let paper = asked.find(|paper| Some(&paper.document_key) == document.requirement_key.as_ref());
+    Ok(paper.map_or_else(|| "Archivo".into(), |paper| paper.label.to_string()))
+}
+
 /// The receipt of a removal whose answer got lost on the way.
 pub fn operation(tx: &Tx, key: &str, request: &Digest) -> Result<Receipt> {
     tx.require("case:lifecycle")?;

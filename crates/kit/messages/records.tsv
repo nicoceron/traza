@@ -30,6 +30,7 @@ OWNERSHIP_TABLE_EMPTY	Agrega al menos un dueño con su porcentaje.
 OWNERSHIP_TARGET_NOT_ENTITY	Una persona no puede tener dueños. Revisa de qué empresa es esa participación.
 OWNERSHIP_TOTAL_EXCEEDS_100	Las participaciones de una empresa suman más de 100 %.
 PAGE_NUMBER_INVALID	Elige una página del documento.
+REMOVAL_CONFIRMATION_REQUIRED	Marca la casilla para confirmar que quieres eliminarlo.
 TEMPLATE_CHOICES_INVALID	Escribe las opciones de la lista, sin repetir ninguna.
 TEMPLATE_DOCUMENT_DUPLICATE	Hay dos documentos con el mismo nombre interno.
 TEMPLATE_EMPTY	Agrega al menos una pregunta o un documento, o pide los dueños.

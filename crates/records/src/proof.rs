@@ -3,6 +3,7 @@
 //! Someone proposes a file of the case and another person accepts it. The acceptance counts
 //! while the file can still be opened and the policy still asks for the same thing.
 
+use chrono::TimeDelta;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use traza_cases::{
@@ -147,6 +148,11 @@ impl Proof {
     pub(crate) fn current(&self, rule: &PolicyCheck) -> Result<bool> {
         Ok(self.answers(rule, &question(rule)?))
     }
+
+    /// Until when the policy trusts an acceptance.
+    pub(crate) fn lasts_until(&self, rule: &PolicyCheck) -> At {
+        self.updated_at + TimeDelta::hours(rule.freshness_hours)
+    }
 }
 
 fn open(tx: &Tx, case: &str, id: &str, permission: &str) -> Result<Proof> {
@@ -186,9 +192,15 @@ pub fn propose(tx: &Tx, cases: &Cases, case: &str, body: &Propose, key: &Key) ->
         document.released()?;
         let asked_sha256 = question(&rule)?;
         let repeated = of_case(tx, case)?.iter().any(|proof| {
-            proof.answers(&rule, &asked_sha256)
+            let counts = match proof.state {
+                ProofState::Proposed => true,
+                // Once its time is over, someone may confirm the same file again.
+                ProofState::Accepted => proof.lasts_until(&rule) > tx.now(),
+                ProofState::Rejected | ProofState::Withdrawn => false,
+            };
+            counts
+                && proof.answers(&rule, &asked_sha256)
                 && proof.document_id == document.document_id
-                && matches!(proof.state, ProofState::Proposed | ProofState::Accepted)
         });
         if repeated {
             return Err(Error::conflict(

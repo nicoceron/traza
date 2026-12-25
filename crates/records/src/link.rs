@@ -9,6 +9,7 @@ use crate::{
     chain,
     document::{self, Document, Quarantine},
     extraction::{self, Extraction},
+    intake,
 };
 
 choice! {
@@ -115,8 +116,10 @@ pub(crate) fn choices(
         Ok(())
     };
     for view in document::of_case(tx, case)? {
-        if view.document.quarantine == Quarantine::Clean {
-            let document = &view.document;
+        let document = &view.document;
+        // What the other company has not handed in yet is still theirs.
+        let ours = document.request_id.is_none() || intake::submitted(tx, document)?;
+        if ours && document.quarantine == Quarantine::Clean {
             add(
                 LinkKind::Document,
                 &document.document_id,

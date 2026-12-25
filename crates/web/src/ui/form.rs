@@ -125,6 +125,10 @@ pub fn password(name: &str, label: &str) -> Field {
 pub fn number(name: &str, label: &str) -> Field {
     field(name, label, Kind::Input("number", Some("numeric")))
 }
+/// A number people write with a decimal comma, such as a percentage.
+pub fn decimal(name: &str, label: &str) -> Field {
+    field(name, label, Kind::Input("text", Some("decimal")))
+}
 pub fn date(name: &str, label: &str) -> Field {
     field(name, label, Kind::Input("date", None))
 }

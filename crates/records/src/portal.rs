@@ -428,6 +428,13 @@ pub(crate) fn look(tx: &Tx, session: &str, antivirus: bool) -> Result<PortalView
     Visit::enter(tx, session)?.view(antivirus)
 }
 
+/// The same, and the name of the person who asked. It is all an outsider learns of the workspace.
+pub(crate) fn invitation(tx: &Tx, session: &str, antivirus: bool) -> Result<(PortalView, String)> {
+    let visit = Visit::enter(tx, session)?;
+    let sender = visit.tx.name_of(&visit.request.issued_by)?;
+    Ok((visit.view(antivirus)?, sender))
+}
+
 /// Gives more time to a session that is being used. `None` while it still has plenty.
 pub(crate) fn renew(app: &App, who: &Actor, session: &str) -> Result<Option<At>> {
     let ending = |visit: &Visit<'_>| {

@@ -84,10 +84,13 @@ const offline = { safe_message: "No hay conexión con Traza. Tus datos siguen aq
 
 async function send(form, submitter) {
   const button = submitter ?? $("[type=submit], button:not([type=button])", form);
-  const data = new FormData(form, submitter ?? undefined);
-  const files = [...data.values()].some((value) => value instanceof File);
   button?.setAttribute("aria-busy", "true");
   busy(true);
+  // The draft being saved changes the version this form is about to send.
+  clearTimeout(timers.get(form));
+  await drafts.get(form);
+  const data = new FormData(form, submitter ?? undefined);
+  const files = [...data.values()].some((value) => value instanceof File);
   try {
     const reply = await fetch(address(form, submitter), {
       method: "POST",
@@ -159,12 +162,19 @@ addEventListener("change", (event) => {
 });
 
 const timers = new WeakMap();
+const drafts = new WeakMap();
 function later(owner, delay, work) {
   clearTimeout(timers.get(owner));
   timers.set(owner, setTimeout(work, delay));
 }
 
-async function autosave(form) {
+// One draft at a time: each one needs the version that the previous one left.
+function autosave(form) {
+  const turn = Promise.resolve(drafts.get(form)).then(() => keepDraft(form));
+  drafts.set(form, turn);
+}
+
+async function keepDraft(form) {
   const status = $("[data-saved]", form);
   const say = (text) => status && (status.textContent = text);
   say("Guardando…");
