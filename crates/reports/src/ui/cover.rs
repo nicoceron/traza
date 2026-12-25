@@ -98,7 +98,7 @@ fn summary(all: &[Field], kept: &BTreeSet<String>) -> Html {
         .filter(|field| !empty(&field.value))
         .partition(|field| kept.contains(&field.field_id));
     if hidden.is_empty() {
-        return ui::note(
+        return ui::notice(
             Tone::Warn,
             "No cubriste nada",
             "La copia trae todas las partes del informe original.",
@@ -107,12 +107,12 @@ fn summary(all: &[Field], kept: &BTreeSet<String>) -> Html {
     let told: Vec<&Field> =
         hidden.iter().copied().filter(|field| mentioned(field, &shown)).collect();
     html! {
-        (ui::note(Tone::Info, "Esto no sale en la copia", html! {
+        (ui::notice(Tone::Info, "Esto no sale en la copia", html! {
             ul { @for field in &hidden { li { (field.name()) } } }
             p { "La copia dice cuántas partes se cubrieron, pero no cuáles. El texto cubierto no queda en los archivos." }
         }))
         @if !told.is_empty() {
-            (ui::note(Tone::Warn, "Las verificaciones que salen todavía hablan de esto", html! {
+            (ui::notice(Tone::Warn, "Las verificaciones que salen todavía hablan de esto", html! {
                 ul { @for field in &told { li { (field.name()) } } }
                 p { "Dicen qué resultó y con qué soporte. Si la otra persona no debe saberlo, cubre también las verificaciones." }
             }))

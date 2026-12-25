@@ -14,7 +14,7 @@ use super::{Frame, back, import_page::review, today};
 use crate::{
     lists::{
         commands,
-        intake::{ImportCommit, ImportOptions, Plan, suggested},
+        intake::{ImportCommit, ImportOptions, suggested},
         model::{Category, Delimiter, Field, MAX_COLUMNS, Mode, Reason},
         prepare, transfer,
     },
@@ -183,8 +183,12 @@ async fn again(
         caller.read(|tx| Ok((Frame::open(tx, &list)?, transfer::plan(tx, &list, &options)?)))?;
     let seen = form.preview.as_ref() == Some(&plan.preview.preview_sha256);
     let import = form.action == Some(Action::Import);
-    if !import || !seen || !allowed(&form, &plan) {
+    if !import || !seen || !plan.possible() {
         return Ok(review(&frame, &form, &plan, import && !seen).into_response());
+    }
+    if !plan.preview.blockers.is_empty() && !form.skip_invalid_rows {
+        let field = Some("skip_invalid_rows".into());
+        return Err(Error::validation(field, "PRIVATE_LIST_ROWS_WITH_PROBLEMS").into());
     }
     let body = ImportCommit {
         expected_version: form.version,
@@ -210,10 +214,4 @@ async fn again(
             super::entries(done.list.active_entries)
         ),
     ))
-}
-
-/// Whether nothing stops the import but rows the person agreed to leave out.
-fn allowed(form: &Review, plan: &Plan) -> bool {
-    let skipped = |code: &&str| *code == "ERROR_ROWS_PRESENT" && form.skip_invalid_rows;
-    plan.preview.blockers.iter().all(skipped)
 }

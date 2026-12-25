@@ -65,7 +65,7 @@ fn reasons(case: &str, kept: &CaseReports) -> Html {
         } } }
         div.row { (ui::small_btn(&format!("/lifecycle/{case}"), "Ver el acceso y la fecha del caso")) }
     };
-    ui::note(Tone::Info, "Todavía no se pueden borrar", body)
+    ui::notice(Tone::Info, "Todavía no se pueden borrar", body)
 }
 
 fn detail(kept: &Kept, names: &Names) -> String {
@@ -126,7 +126,7 @@ fn command(case: &str, kept: &CaseReports, names: &Names) -> Html {
     let copies = kept.families.iter().any(|family| !family.copies.is_empty());
     html! {
         @if !stuck.is_empty() {
-            (ui::note(Tone::Warn, "Hay informes que no se pueden borrar todavía", html! {
+            (ui::notice(Tone::Warn, "Hay informes que no se pueden borrar todavía", html! {
                 ul { @for (copy, one) in stuck { li { (name(*copy, one.revision)) br; (detail(one, names)) } } }
             }))
         }
@@ -164,7 +164,7 @@ fn unfinished(case: &str, removals: &[Progress]) -> Html {
         .filter_map(|one| one.safe_code.as_deref())
         .collect();
     html! { @if left > 0 {
-        (ui::note(Tone::Review, &format!("Falta borrar {}", fmt::count(left as i64, "archivo", "archivos")), html! {
+        (ui::notice(Tone::Review, &format!("Falta borrar {}", fmt::count(left as i64, "archivo", "archivos")), html! {
             p { "Nadie puede abrir esos informes, pero sus archivos siguen en el disco. Traza lo vuelve a intentar sola." }
             @for text in codes.into_iter().filter_map(explain) { p { (text) } }
             (ui::form(&href(case, "seguir"), html! { div.row { button.btn.small type="submit" { "Intentar ahora" } } }))

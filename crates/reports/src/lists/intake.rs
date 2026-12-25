@@ -193,6 +193,11 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// Whether nothing stands in the way but rows that can be left out.
+    pub fn possible(&self) -> bool {
+        self.preview.blockers.iter().all(|code| *code == "ERROR_ROWS_PRESENT")
+    }
+
     pub fn skipped(&self) -> Vec<SkippedRow> {
         self.rows
             .iter()

@@ -60,6 +60,7 @@ async fn index(caller: Caller, Query(paged): Query<Paged>) -> Out<Page> {
                 new,
             ))
         } @else {
+            h2.sr { (fmt::count(rows.len() as i64, "lista", "listas")) }
             (ui::items(rows.iter().map(|(card, purged)| {
                 let item = Item::new(super::href(&card.list_id, ""), card.metadata.name.to_string())
                     .body(card.metadata.purpose_code.label())

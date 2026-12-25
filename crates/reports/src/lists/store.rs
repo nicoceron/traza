@@ -182,7 +182,10 @@ pub(super) fn stored(row: &Row<'_>) -> traza_kit::rusqlite::Result<Stored> {
 impl Stored {
     pub(super) fn open(self, tx: &Tx, list: &str) -> Result<Entry> {
         if self.payload == PURGED {
-            return Err(purged());
+            return Err(Error::forbidden(
+                "PRIVATE_LIST_CONTENT_PURGED",
+                "Esta entrada se borró de todas las versiones a petición de su titular.",
+            ));
         }
         let tenant = tx.tenant()?;
         let entry: Entry = sealed(&self.payload, &self.sha256)?;

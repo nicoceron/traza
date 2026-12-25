@@ -91,7 +91,7 @@ fn listing(
     let edits = manages && frame.open_to_changes() && older.is_none();
     let body = html! {
         @if let Some(number) = older {
-            (ui::note(Tone::Info, &format!("Estás viendo la versión {number}"), html! {
+            (ui::notice(Tone::Info, &format!("Estás viendo la versión {number}"), html! {
                 "La lista cambió después. " a href=(frame.href("")) { "Ver la versión de hoy" }
             }))
         }

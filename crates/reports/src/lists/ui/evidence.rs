@@ -123,7 +123,7 @@ pub fn panel(tx: &Tx, sheet: &Sheet) -> Result<Option<Html>> {
     Ok(Some(html! {
         section {
             h3 { "Tus listas" }
-            (ui::table(["Lista propia", "Comparación"]).rows(rows))
+            (ui::table(["Lista propia", "Comparación"]).label("Tus listas").rows(rows))
             @if over {
                 p { "Una de las listas ya no se usa. Pide otra en la " a href=(policy) { "política" } " y aplica al caso la versión nueva." }
             }

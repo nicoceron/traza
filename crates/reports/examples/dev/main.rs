@@ -3,6 +3,7 @@
 //! Made-up companies and list answers stand in for the slices that read sources.
 
 mod keeping;
+mod people;
 
 use http::Method;
 use serde::Deserialize;
@@ -13,9 +14,9 @@ use traza_cases::{
     opportunity,
     work::{AtRevision, Evidence, EvidenceKind},
 };
-use traza_kit::{At, Error, Identifier, Result, digest, fmt, unchecked};
+use traza_kit::{At, Error, Identifier, Result, digest, fmt, text::fold, unchecked};
 use traza_web::{
-    App, Caller, Created, Form, Html, Key, Out, Path, Response, html, redirect_with,
+    App, Caller, Created, Form, Html, Json, Key, Out, Path, Query, Response, html, redirect_with,
     ui::{
         self, Column, Line, Mark, Tone,
         chart::{Chart, Series},
@@ -160,6 +161,24 @@ fn company(id: &Identifier) -> Result<Evidence> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Asked {
+    query: String,
+    #[serde(default)]
+    limit: Option<usize>,
+}
+unchecked!(Asked);
+
+/// The search of companies, which belongs to another slice.
+async fn discover(_: Caller, Query(asked): Query<Asked>) -> Out<Json<serde_json::Value>> {
+    let words = fold(&asked.query);
+    let found = COMPANIES.iter().filter(|(name, ..)| fold(name).contains(&words));
+    let found = found.map(|(name, ..)| json!({"candidate_id": candidate(name), "name": name}));
+    let found: Vec<_> = found.take(asked.limit.unwrap_or(5)).collect();
+    Ok(Json(json!({"candidates": found})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Lists {
     revision: i64,
 }
@@ -300,9 +319,12 @@ async fn main() -> Result<()> {
         .form("/cases/{case}/listas", lists)
         .form("/cases/{case}/cifras", numbers)
         .api(Method::POST, "/v1/muestra/compras", "sample.purchases", purchases)
+        .api(Method::GET, "/v1/organizations/discover", "organizations.discover", discover)
         .merge(keeping::routes())
         .merge(traza_reports::routes());
     traza_access::dev::serve(3916, &[], routes, |app| {
+        people::arrive(&app.db).expect("the sample people are valid");
+        let app = app.gate(people::Door);
         traza_reports::install(app.with(Cases::new().hook(Sample).hook(traza_reports::Hooks)))
     })
     .await

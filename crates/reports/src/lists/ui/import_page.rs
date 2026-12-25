@@ -26,12 +26,12 @@ pub fn review(frame: &Frame, form: &Review, plan: &Plan, moved: bool) -> Page {
     let lead = if form.file.is_empty() { rows } else { format!("{}, {rows}", form.file) };
     frame.inner("Revisa antes de importar").crumb(frame.href("importar"), "Importar").lead(lead).body(html! {
         @if moved {
-            (ui::note(Tone::Review, "Esto es lo que se importaría ahora", html! {
+            (ui::notice(Tone::Review, "Esto es lo que se importaría ahora", html! {
                 "Algo cambió después de la última vista previa. Mírala de nuevo y confirma."
             }))
         }
         @if !form.notes.is_empty() {
-            (ui::note(Tone::Info, "Al leer el archivo", html! { ul { @for note in &form.notes { li { (note) } } } }))
+            (ui::notice(Tone::Info, "Al leer el archivo", html! { ul { @for note in &form.notes { li { (note) } } } }))
         }
         form.fields method="post" action=(frame.href("importar/revisar")) {
             input type="hidden" name="_key" value=(traza_db::Key::random().as_str());
@@ -70,7 +70,7 @@ fn columns(form: &Review, plan: &Plan) -> Html {
     html! {
         section {
             h2 { "Qué tiene cada columna" }
-            (ui::table(["Columna", "Ejemplos", "Qué tiene"]).rows(preview.columns.iter().map(|column| vec![
+            (ui::table(["Columna", "Ejemplos", "Qué tiene"]).label("Qué tiene cada columna").rows(preview.columns.iter().map(|column| vec![
                 ui::cell(html! { (column.header) }),
                 ui::cell(html! { @for sample in &column.samples { div.muted { (sample) } } }),
                 ui::cell(html! {
@@ -115,7 +115,7 @@ fn problems(form: &Review, plan: &Plan) -> Html {
             @if form.mode == Mode::Replace {
                 p { "Para reemplazar toda la lista hay que corregirlas en el archivo y volver a subirlo." }
             }
-            (ui::table(["Lo que dice", "Fila", "Problema"]).rows(wrong.iter().take(SHOWN).map(|row| vec![
+            (ui::table(["Lo que dice", "Fila", "Problema"]).label("Filas con problemas").rows(wrong.iter().take(SHOWN).map(|row| vec![
                 ui::cell(written(row)),
                 ui::cell(html! { (row.row) }),
                 ui::cell(html! {
@@ -143,7 +143,7 @@ fn outcome(frame: &Frame, plan: &Plan) -> Html {
         let title = fmt::count(count as i64, one, many);
         ui::more(
             &title,
-            html! { (table) @if count > SHOWN { p.muted { "Se muestran las primeras " (SHOWN) "." } } },
+            html! { (table.label(title.as_str())) @if count > SHOWN { p.muted { "Se muestran las primeras " (SHOWN) "." } } },
         )
     };
     let counts = &plan.preview.counts;
@@ -218,8 +218,7 @@ fn confirm(form: &Review, plan: &Plan) -> Html {
     } else {
         fmt::count(changes, "cambio", "cambios")
     };
-    let only_errors = preview.blockers.iter().all(|code| *code == "ERROR_ROWS_PRESENT");
-    if !only_errors {
+    if !plan.possible() {
         let codes: Vec<_> = preview.blockers.iter().map(ToString::to_string).collect();
         return ui::note(Tone::Warn, "Todavía no se puede importar", says(&codes));
     }
@@ -235,8 +234,14 @@ fn confirm(form: &Review, plan: &Plan) -> Html {
             p { "La lista pasa a la versión " (preview.base_version + 1) " y queda con " (super::entries(preview.resulting_active_entries as i64)) "." }
             (ui::text("reason", "Por qué se importa").value(reason).max(1000).optional())
             @if counts.error > 0 {
-                (ui::check("skip_invalid_rows", &format!("Dejar por fuera {}", fmt::count(counts.error as i64, "fila con problemas", "filas con problemas")), form.skip_invalid_rows,
-                    Some("Puedes corregirlas en el archivo e importarlo otra vez. Lo que ya entró no se repite.")))
+                // Nobody leaves rows out without saying so, and the browser asks for it here.
+                label.option {
+                    input type="checkbox" name="skip_invalid_rows" value="true" required checked[form.skip_invalid_rows];
+                    span {
+                        "Dejar por fuera " (fmt::count(counts.error as i64, "fila con problemas", "filas con problemas"))
+                        span.hint { "Puedes corregirlas en el archivo e importarlo otra vez. Lo que ya entró no se repite." }
+                    }
+                }
             }
             div.row {
                 button.btn.main type="submit" name="action" value=(Action::Import) {

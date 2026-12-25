@@ -45,7 +45,7 @@ struct EraseForm {
 unchecked!(PurgeForm, EraseForm);
 
 fn reasons(labels: &[String]) -> Html {
-    ui::note(
+    ui::notice(
         Tone::Warn,
         "Todavía no se puede borrar",
         html! { ul { @for label in labels { li { (label) } } } },

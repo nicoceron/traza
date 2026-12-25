@@ -123,7 +123,7 @@ fn erasures(frame: &Frame, receipts: &[ErasureReceipt]) -> Html {
     html! {
         section {
             h2 { "Personas y empresas borradas" }
-            (ui::table(["Solicitud", "Cuándo", "Quién la atendió", "Comprobante"]).rows(receipts.iter().map(|receipt| vec![
+            (ui::table(["Solicitud", "Cuándo", "Quién la atendió", "Comprobante"]).label("Personas y empresas borradas").rows(receipts.iter().map(|receipt| vec![
                 ui::cell(html! { (receipt.request_reference) }),
                 ui::cell(html! { (time::moment(receipt.removed_at)) }),
                 ui::cell(html! { (frame.names.of(&receipt.removed_by)) }),

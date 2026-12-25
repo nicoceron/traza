@@ -76,7 +76,7 @@ async fn compare(caller: Caller, Path(case): Path<String>, Query(pair): Query<Pa
         @for part in &found.parts {
             section {
                 h2 { (part.name) }
-                (ui::table(["Qué", "Antes", "Después"]).rows(part.changes.iter().map(row)))
+                (ui::table(["Qué", "Antes", "Después"]).label(&part.name).rows(part.changes.iter().map(row)))
             }
         }
         @if !found.parts.is_empty() && found.same > 0 {

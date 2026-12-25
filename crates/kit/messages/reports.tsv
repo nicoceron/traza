@@ -21,6 +21,7 @@ PRIVATE_LIST_IMPORT_TOO_LARGE	El archivo es demasiado grande. Divídelo en vario
 PRIVATE_LIST_MAPPING_INVALID	Di qué tiene cada columna del archivo. Solo «Otros nombres» y «No importar» pueden repetirse.
 PRIVATE_LIST_METADATA_SCOPE	Los datos de la lista van solo cuando los cambias.
 PRIVATE_LIST_RECHECK_REQUIRED	Una lista propia cambió. Vuelve a comparar.
+PRIVATE_LIST_ROWS_WITH_PROBLEMS	Marca la casilla para dejar por fuera las filas con problemas, o corrígelas en el archivo y súbelo otra vez.
 PRIVATE_LIST_TEXT_UNSAFE	El texto tiene caracteres invisibles. Escríbelo a mano en lugar de pegarlo.
 REPLACE_REQUIRES_VALID_FILE	Para reemplazar toda la lista, ninguna fila puede tener problemas.
 REPORT_ARTIFACT_INTEGRITY	Uno de los archivos no es el mismo que se emitió, así que Traza no lo tocó. Pide a quien administra la instalación que lo revise.

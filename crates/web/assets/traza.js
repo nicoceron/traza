@@ -62,6 +62,7 @@ function problem({ validity: is, type, tagName, min, max, minLength }) {
   const limit = (value) => (type === "date" ? day(value) : value);
   if (is.valueMissing && type === "file") return "Elige un archivo.";
   if (is.valueMissing && (type === "radio" || tagName === "SELECT")) return "Elige una opción.";
+  if (is.valueMissing && type === "checkbox") return "Marca esta casilla para continuar.";
   if (is.valueMissing) return "Completa este campo.";
   if (is.tooShort) return `Escribe al menos ${minLength} letras.`;
   if (is.typeMismatch && type === "email") return "Escribe el correo completo, como nombre@empresa.com.";

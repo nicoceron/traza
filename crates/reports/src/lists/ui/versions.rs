@@ -78,6 +78,7 @@ async fn versions(
                     (ui::empty("Todavía no hay versiones", "La primera se guarda cuando agregas entradas.", html! {}))
                 } @else {
                     p.muted { "Cada cambio de las entradas guarda una versión nueva. Los casos dicen con cuál se compararon." }
+                    h2.sr { (fmt::count(page.items.len() as i64, "versión", "versiones")) }
                     (ui::items(page.items.iter().map(|version| {
                         let title = format!("Versión {}", version.version);
                         let href = if manages { format!("versiones/{}", version.version) } else { String::new() };
@@ -161,7 +162,7 @@ fn imported(receipt: &ImportReceipt) -> Html {
                 ("Filas que no entraron", html! { (fmt::int(receipt.skipped_total)) }),
             ]))
             @if !receipt.skipped.is_empty() {
-                (ui::more("Filas que no entraron y por qué", ui::table(["Fila", "Problema"]).rows(receipt.skipped.iter().map(|skipped| vec![
+                (ui::more("Filas que no entraron y por qué", ui::table(["Fila", "Problema"]).label("Filas que no entraron").rows(receipt.skipped.iter().map(|skipped| vec![
                     ui::cell(html! { (skipped.row) }),
                     ui::cell(html! { @for code in &skipped.codes { div { (explain(code).unwrap_or("No se pudo leer.")) } } }),
                 ]))))

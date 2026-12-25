@@ -161,13 +161,13 @@ fn flags(caller: &Caller, known: &Known, source: &Source) -> Result<Html> {
     };
     Ok(html! {
         @if let Some(receipt) = &copy {
-            (ui::note(Tone::Info, "Copia para alguien de afuera", html! {
+            (ui::notice(Tone::Info, "Copia para alguien de afuera", html! {
                 p { "Salen " (receipt.field_ids.len()) " partes. La hizo " (known.sheet.names.of(&receipt.created_by)) " el " (time::date(receipt.created_at.local_date())) "." }
                 p { a href=(place(case, &receipt.parent.report_id, "")) { "Abrir el informe original" } }
             }))
         }
         @if behind {
-            (ui::note(Tone::Warn, "El caso cambió después de este informe", html! {
+            (ui::notice(Tone::Warn, "El caso cambió después de este informe", html! {
                 p { "Este habla de la versión " (known.report.revision) " y no cambia. El caso va en la versión " (work.revision) "." }
                 @if !changed.is_empty() { p { "Hay cambios en " (listed(&changed)) "." } }
                 p.row {
@@ -177,10 +177,10 @@ fn flags(caller: &Caller, known: &Known, source: &Source) -> Result<Html> {
             }))
         }
         @if lapsed {
-            (ui::note(Tone::Warn, "La aprobación de este informe ya venció", "Quien lo lea debe saberlo. Para volver a aprobar, registra una decisión nueva y emite otro informe."))
+            (ui::notice(Tone::Warn, "La aprobación de este informe ya venció", "Quien lo lea debe saberlo. Para volver a aprobar, registra una decisión nueva y emite otro informe."))
         }
         @if let Some(last) = shared.last() {
-            (ui::note(Tone::Info, "Alguien de afuera lo puede abrir", html! {
+            (ui::notice(Tone::Info, "Alguien de afuera lo puede abrir", html! {
                 p { "Hay " (fmt::count(shared.len() as i64, "enlace abierto", "enlaces abiertos")) ", y el último vence el " (time::moment(last.expires_at)) ". " a href=(place(case, &state.report_id, "compartir")) { "Ver los enlaces" } }
             }))
         }
@@ -239,7 +239,7 @@ fn waiting(caller: &Caller, known: &Known) -> Page {
     }
     let code = state.safe_error_code.as_deref().unwrap_or("CASE_REPORT_EXECUTION_FAILED");
     page.lead("Este informe no salió.").body(html! {
-        (ui::note(Tone::Bad, "Qué pasó", error::explain(code).unwrap_or("Traza no pudo preparar los archivos.")))
+        (ui::notice(Tone::Bad, "Qué pasó", error::explain(code).unwrap_or("Traza no pudo preparar los archivos.")))
         @if caller.can("report:create") {
             p { "El caso y sus datos siguen igual. Puedes emitirlo otra vez." }
             (ui::main_btn(&sheet.href("informes"), "Volver a emitirlo"))

@@ -142,6 +142,7 @@ async fn list(caller: Caller, Query(filters): Query<Filters>) -> Out<Page> {
                     @if page.items.is_empty() {
                         p.muted { @if filters.q.is_empty() { (nothing) } @else { "Ningún caso de este grupo tiene «" (filters.q) "» en el título." } }
                     } @else {
+                        h2.sr { (fmt::count(page.items.len() as i64, "caso", "casos")) }
                         (ui::items(page.items.iter().map(|shelf| entry(shelf, shown))))
                     }
                     (ui::pager(page.next_cursor.as_deref()))

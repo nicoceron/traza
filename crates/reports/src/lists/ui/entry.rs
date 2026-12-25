@@ -194,12 +194,12 @@ async fn show(
     let active = item.status == EntryStatus::Active;
     Ok(frame.inner(title.unwrap_or_else(|| "Entrada".into())).body(html! {
         @if !newest {
-            (ui::note(Tone::Info, "Esta es una versión anterior", html! {
+            (ui::notice(Tone::Info, "Esta es una versión anterior", html! {
                 a href=(frame.href(&format!("entradas/{entry}"))) { "Ver lo que dice hoy" }
             }))
         }
         @if !active {
-            (ui::note(Tone::Info, "Ya no está en la lista", html! {
+            (ui::notice(Tone::Info, "Ya no está en la lista", html! {
                 "Salió en la versión " (item.list_version) ". " @if let Some(reason) = &item.removal_reason { (reason) }
             }))
         }

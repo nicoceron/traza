@@ -107,35 +107,35 @@ impl Frame {
         let card = &self.card;
         let until = time::date(card.metadata.retain_until);
         if self.purged {
-            return ui::note(
+            return ui::notice(
                 Tone::Info,
                 "El contenido se borró",
                 html! { "Quedan sus datos y las versiones, sin entradas. " a href=(self.href("comprobante")) { "Ver el comprobante" } },
             );
         }
         if card.status == ListStatus::Retired {
-            return ui::note(
+            return ui::notice(
                 Tone::Info,
                 "La lista está retirada",
                 html! { "Ya no se compara con ningún caso. Su contenido se puede borrar después del " (until) "." },
             );
         }
         if self.expired() {
-            return ui::note(
+            return ui::notice(
                 Tone::Warn,
                 "Terminó el plazo para conservarla",
                 html! { "Se conservaba hasta el " (until) ". Su contenido ya no se muestra ni se compara. " a href=(self.href("datos")) { "Retírala para poder borrarlo" } "." },
             );
         }
         if !self.owner {
-            return ui::note(
+            return ui::notice(
                 Tone::Warn,
                 "La lista no tiene quien responda por ella",
                 html! { (self.names.of(&card.metadata.owner_id)) " ya no tiene acceso y mientras tanto la lista no se compara. " a href=(self.href("datos")) { "Elige a otra persona" } "." },
             );
         }
         if card.overdue(today()) {
-            return ui::note(
+            return ui::notice(
                 Tone::Warn,
                 "Falta confirmar que está al día",
                 html! { "La revisión era para el " (time::date(card.review_due_on)) ". Mientras tanto, no encontrar a alguien en ella no cuenta como respuesta. " a href=(self.href("datos")) { "Confirmar la revisión" } "." },
