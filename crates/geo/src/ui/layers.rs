@@ -22,6 +22,7 @@ use crate::{
         journal::{Attempt, Reference},
     },
     layers::{self, CITIES, City, Field, LAYERS, Layer, Meaning},
+    manifest::Quality,
     service::{Geo, Standing},
     store::Edition,
 };
@@ -116,36 +117,34 @@ fn detail(caller: &Caller, layer: &'static Layer, offers: &Offers) -> Result<Pag
     let mut editions: Vec<_> = shelved.editions.iter().filter(|e| e.layer.id == layer.id).collect();
     editions.retain(|_| !paused);
     editions.sort_by(|a, b| b.revision().cmp(a.revision()));
-    let page = Page::new(layer.name.as_str(), Section::Map)
+    let ready = match standing {
+        Some(Standing::Ready(edition)) => Some(&edition.manifest),
+        _ => None,
+    };
+    let mut page = Page::new(layer.name.as_str(), Section::Map)
         .crumb(HERE, "Capas del mapa")
         .crumb(format!("{HERE}&city={}", layer.city.id), layer.city.name)
         .lead(layer.description.as_str())
         .style("geo.css");
-    let page = match standing {
-        Some(Standing::Ready(edition)) => {
-            let view = View::open(layer);
-            page.origin(sources::origin(&edition.manifest)).actions(html! {
-                (ui::main_btn(&view.address(), "Abrir en el mapa"))
-                (ui::btn(&view.shown_as(Tab::Table).address(), "Leer sin el mapa"))
-            })
-        }
-        _ => page,
-    };
+    if let Some(manifest) = ready {
+        let view = View::open(layer);
+        page = page.origin(sources::origin(manifest)).actions(html! {
+            (ui::main_btn(&view.address(), "Abrir en el mapa"))
+            (ui::btn(&view.shown_as(Tab::Table).address(), "Leer sin el mapa"))
+        });
+    }
     Ok(page.body(html! {
         p { (state(standing)) }
-        @match standing {
-            Some(Standing::Ready(edition)) => {
-                section {
-                    h2 { "Cómo se leyó y de dónde sale" }
-                    (sources::facts(&edition.manifest, None))
-                }
-            }
-            other => {
-                (why_not(other))
-                section { h2 { "De dónde sale" } (definition(layer)) }
-            }
+        @if let Some(manifest) = ready {
+            section { h2 { "Cómo se leyó y de dónde sale" } (sources::facts(manifest, None)) }
+        } @else {
+            (why_not(standing))
+            section { h2 { "De dónde sale" } (definition(layer)) }
         }
-        section { h2 { "Qué trae cada registro" } (columns(layer)) }
+        section {
+            h2 { "Qué trae cada registro" }
+            (columns(layer, ready.map(|manifest| &manifest.quality)))
+        }
         @if !editions.is_empty() {
             section { h2 { "Ediciones guardadas" } (kept(layer, &editions)) }
         }
@@ -192,7 +191,7 @@ fn definition(layer: &Layer) -> Html {
     ])
 }
 
-fn columns(layer: &Layer) -> Html {
+fn columns(layer: &Layer, quality: Option<&Quality>) -> Html {
     let holds = |field: &Field| match (field.meaning, field.unit) {
         (Meaning::Count, Some("hogares")) => "Cuántos hogares hay".into(),
         (Meaning::Count, Some(unit)) => format!("Cuántas {unit} hay"),
@@ -200,21 +199,29 @@ fn columns(layer: &Layer) -> Html {
         (_, Some(unit)) => format!("{}, en {unit}", field.meaning.label()),
         (meaning, None) => meaning.label().to_owned(),
     };
-    let fields = &layer.fields;
+    let empty = |field: &Field| {
+        let quality = quality?;
+        let gaps = sources::gaps(quality, &field.name);
+        Some(if gaps == [0, 0] { "Ninguno".into() } else { sources::missing(gaps) })
+    };
+    let mut names = vec!["Dato", "Qué contiene", "Nombre en la fuente", "Se ve en el mapa"];
+    names.extend(quality.map(|_| "Valores que faltan"));
+    let row = |field: &Field| {
+        let name = html! {
+            (field.label)
+            @if !field.categories.is_empty() { small { (categories(field)) } }
+        };
+        let mut row = vec![
+            cell(name),
+            cell(holds(field)),
+            cell(html! { code { (field.source) } }),
+            cell(if field.drawn { "Sí" } else { "No" }),
+        ];
+        row.extend(empty(field).map(cell));
+        row
+    };
     html! {
-        (ui::table(["Dato", "Qué contiene", "Nombre en la fuente", "Se ve en el mapa"]).rows(
-            fields.iter().map(|field| vec![
-                cell(html! {
-                    (field.label)
-                    @if !field.categories.is_empty() {
-                        small { (categories(field)) }
-                    }
-                }),
-                cell(holds(field)),
-                cell(html! { code { (field.source) } }),
-                cell(if field.drawn { "Sí" } else { "No" }),
-            ])
-        ))
+        (ui::table(names).rows(layer.fields.iter().map(row)))
         p.muted {
             "Lo que no se ve en el mapa tampoco viaja con el dibujo. Traza solo lo usa para calcular "
             "las cifras de un círculo o de toda la capa."

@@ -59,9 +59,10 @@ pub fn stage(scene: &Scene, offers: &Offers) -> Html {
                     button.btn type="button" data-geo="out" aria-label="Alejar" { (icon("M2 8h12")) }
                 }
             }
+            // On a phone the reading is far below, so the answer is also under the drawing.
+            p.geo-said.big #geo-dicho role="status" { (reading::finding(scene)) }
             (key(scene, relief.map(|(_, _, note)| note)))
         }
-        p.sr #geo-dicho role="status" {}
     }
 }
 

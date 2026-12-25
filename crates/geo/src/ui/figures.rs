@@ -288,7 +288,7 @@ pub fn listing(distribution: &Distribution) -> Html {
     };
     html! {
         div {
-            (ui::table(columns).caption(labels::title(distribution)).rows(distribution.items.iter().map(row)))
+            (ui::table(columns).compact().caption(labels::title(distribution)).rows(distribution.items.iter().map(row)))
             @if let Some(note) = notes(distribution) { p.muted.geo-note { (note) } }
         }
     }
@@ -312,6 +312,7 @@ fn side_by_side(first: &Distribution, second: &Distribution) -> Html {
     };
     html! {
         (ui::table([Column::new(labels::parts(&first.name)), Column::num("A"), Column::num("B")])
+            .compact()
             .caption(labels::title(first))
             .rows(found.into_iter().map(|label| vec![
                 cell(labels::part(&first.name, label)),

@@ -1,7 +1,5 @@
 //! How the figures of an edition were obtained and where they come from.
 
-use std::collections::{BTreeMap, BTreeSet};
-
 use traza_kit::{fmt, time};
 use traza_web::{
     Html, assets, html,
@@ -9,7 +7,7 @@ use traza_web::{
 };
 
 use super::words;
-use crate::manifest::Manifest;
+use crate::manifest::{Manifest, Quality};
 
 /// Reasons for leaving a published record out, with how many there were.
 fn left_out(manifest: &Manifest) -> Vec<String> {
@@ -24,24 +22,42 @@ fn left_out(manifest: &Manifest) -> Vec<String> {
     reasons.map(|(count, why)| format!("{} {why}", fmt::int(count as i64))).collect()
 }
 
-/// How many values of each column are missing or break the rules of the column.
-fn gaps(manifest: &Manifest) -> Vec<String> {
-    let quality = &manifest.quality;
-    let names: BTreeSet<&String> =
-        quality.values_missing.keys().chain(quality.values_out_of_range.keys()).collect();
-    let line = |name: &String| {
-        let field = manifest.fields.iter().find(|field| field.name == *name);
-        let label = field.map_or(name.as_str(), |field| field.label.as_str());
-        let part = |counts: &BTreeMap<String, u64>, why: &str| {
-            let count = counts.get(name).copied().filter(|count| *count > 0)?;
-            Some(format!("{} {why}", fmt::int(count as i64)))
-        };
-        let missing = part(&quality.values_missing, "sin publicar");
-        let refused = part(&quality.values_out_of_range, "fuera de rango");
-        let parts: Vec<String> = missing.into_iter().chain(refused).collect();
-        (!parts.is_empty()).then(|| format!("{label}, {}", parts.join(" y ")))
+/// Values of a column that the source left out, and values that break the rules of the column.
+pub fn gaps(quality: &Quality, field: &str) -> [u64; 2] {
+    [&quality.values_missing, &quality.values_out_of_range]
+        .map(|counts| counts.get(field).copied().unwrap_or_default())
+}
+
+/// `4 sin publicar y 2 fuera de rango`.
+pub fn missing([absent, refused]: [u64; 2]) -> String {
+    let parts = [(absent, "sin publicar"), (refused, "fuera de rango")];
+    let parts = parts.into_iter().filter(|(count, _)| *count > 0);
+    parts
+        .map(|(count, why)| format!("{} {why}", fmt::int(count as i64)))
+        .collect::<Vec<_>>()
+        .join(" y ")
+}
+
+/// Where the source has gaps. Columns that miss the same are told together.
+fn holes(manifest: &Manifest) -> Vec<String> {
+    let mut groups: Vec<([u64; 2], Vec<&str>)> = Vec::new();
+    for field in &manifest.fields {
+        let gaps = gaps(&manifest.quality, &field.name);
+        match groups.iter_mut().find(|(same, _)| *same == gaps) {
+            _ if gaps == [0, 0] => {}
+            Some((_, names)) => names.push(&field.label),
+            None => groups.push((gaps, vec![&field.label])),
+        }
+    }
+    let line = |(gaps, names): ([u64; 2], Vec<&str>)| match &names[..] {
+        [name] => format!("{name}, {}", missing(gaps)),
+        [first, second, ..] if names.len() > 4 => {
+            let many = names.len();
+            format!("{} en cada una de {many} columnas, como {first} y {second}", missing(gaps))
+        }
+        _ => format!("{}, {} en cada una", names.join(", "), missing(gaps)),
     };
-    names.into_iter().filter_map(line).collect()
+    groups.into_iter().map(line).collect()
 }
 
 fn lines(texts: &[String]) -> Html {
@@ -59,7 +75,7 @@ pub fn facts(manifest: &Manifest, method: Option<&str>) -> Html {
         }
     }
     let left_out = left_out(manifest);
-    let gaps = gaps(manifest);
+    let holes = holes(manifest);
     ui::facts_lines([
         ("Cómo se leyó", lines(&notes)),
         (
@@ -86,14 +102,20 @@ pub fn facts(manifest: &Manifest, method: Option<&str>) -> Html {
         (
             "Qué quedó por fuera",
             html! {
-                "Se conservaron " (fmt::int(quality.retained as i64)) " de "
-                (fmt::count(quality.source_rows as i64, "registro", "registros")) "."
-                @if !left_out.is_empty() { " Quedaron por fuera " (left_out.join(", ")) "." }
+                @if left_out.is_empty() {
+                    "Se conservaron todos los registros de la fuente, "
+                    (fmt::int(quality.source_rows as i64)) "."
+                } @else {
+                    "Se conservaron " (fmt::int(quality.retained as i64)) " de "
+                    (fmt::count(quality.source_rows as i64, "registro", "registros")) ". "
+                    (if quality.left_out() == 1 { "Quedó" } else { "Quedaron" }) " por fuera "
+                    (left_out.join(", ")) "."
+                }
                 @if quality.repaired_geometry > 0 {
                     " En " (fmt::count(quality.repaired_geometry as i64, "contorno", "contornos"))
                     " se corrigieron líneas que se cruzaban."
                 }
-                @if !gaps.is_empty() { (lines(&gaps)) }
+                @if !holes.is_empty() { (lines(&holes)) }
             },
         ),
         ("Edición", html! { code { (manifest.revision_id) } }),

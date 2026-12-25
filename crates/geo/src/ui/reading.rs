@@ -205,7 +205,7 @@ fn around(scene: &Scene) -> Html {
         section {
             h2 { @if compared { "En estos mismos lugares" } @else { "En este mismo círculo" } }
             @if compared {
-                (ui::table(["Capa", "A", "B"]).rows(scene.around.iter().map(|other| vec![
+                (ui::table(["Capa", "A", "B"]).compact().rows(scene.around.iter().map(|other| vec![
                     cell(link(other.layer)),
                     cell(other.first.as_deref().unwrap_or("Sin dato")),
                     cell(other.here.as_str()),
