@@ -10,6 +10,7 @@ mod save;
 pub(crate) use body::lead;
 use rust_decimal::{Decimal, prelude::ToPrimitive};
 use serde::Deserialize;
+use traza_access::ui::offer;
 use traza_kit::{Str, fmt, unchecked};
 use traza_market::parts::notice;
 use traza_reports::tabular::Format;
@@ -48,7 +49,7 @@ fn closed(what: &str) -> Html {
         what,
         html! {
             p { "Vas a ver los sectores, de dónde sale cada peso, los proyectos y las empresas contratadas, año por año." }
-            div.row { (ui::small_btn("/planes", "Ver los planes")) }
+            (offer())
         },
     )
 }

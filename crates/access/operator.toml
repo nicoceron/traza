@@ -1,0 +1,14 @@
+# Who answers for the hosted service. The terms, the privacy policy and the security page name them.
+# TRAZA_OPERATOR=<file> replaces this one, for example when a company takes over the service.
+
+name = "Santiago Nicolás Cerón Dimaté"
+address = "Carrera 55A # 188-41, Bogotá D.C., Colombia"
+phone = "+57 313 234 0197"
+support = "nicolasceron.d@gmail.com"
+privacy = "datos@cobrify.co"
+privacy_note = "El responsable comparte el canal de privacidad con Cobrify."
+
+# Each of these is a promise, so the security page only makes the ones that are written here.
+# place = "un servidor alquilado en Alemania"     # completes "Los datos están en …"
+# incident_hours = 72                             # hours to tell customers about an incident
+# agreement = "https://…"                         # data processing agreement, ready to sign

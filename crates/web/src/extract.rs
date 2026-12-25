@@ -12,9 +12,12 @@ use serde::de::DeserializeOwned;
 use traza_db::{Actor, Tx};
 use traza_kit::{Check, Error, Result};
 
-use crate::{App, Fault, Req, Shared, Viewer};
+use crate::{
+    App, Fault, Req, Shared, Via, Viewer,
+    welcome::{Open, visit},
+};
 
-/// A signed-in person or client.
+/// A signed-in person or client, or a visitor on a page that is open to anyone.
 #[derive(Clone)]
 pub struct Caller {
     pub app: Shared,
@@ -33,6 +36,11 @@ impl Caller {
 
     pub fn can(&self, permission: &str) -> bool {
         self.viewer.can(permission)
+    }
+
+    /// Whether nobody has come in, so there is no workspace to read or write.
+    pub fn visits(&self) -> bool {
+        self.viewer.via == Via::Visitor
     }
 
     /// Fails unless the role grants `permission`. Repositories check again on their own.
@@ -55,12 +63,15 @@ impl std::ops::Deref for Caller {
 impl FromRequestParts<Shared> for Caller {
     type Rejection = Fault;
 
-    async fn from_request_parts(_: &mut Parts, app: &Shared) -> std::result::Result<Self, Fault> {
+    async fn from_request_parts(
+        parts: &mut Parts,
+        app: &Shared,
+    ) -> std::result::Result<Self, Fault> {
         let req = Req::current().ok_or_else(|| Error::internal("request context missing"))?;
-        let viewer = req
-            .viewer
-            .clone()
-            .ok_or_else(|| Error::unauthorized("UNAUTHORIZED", "Inicia sesión para continuar."))?;
+        let viewer = match &req.viewer {
+            Some(viewer) => viewer.clone(),
+            None => visit(app, &req, parts.extensions.get::<Open>().is_some())?,
+        };
         Ok(Self { app: app.clone(), actor: req.actor(), viewer })
     }
 }

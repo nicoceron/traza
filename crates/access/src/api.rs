@@ -171,10 +171,10 @@ pub(crate) fn arrive(app: &Shared, arrival: Arrival) -> Response {
     let origin = &app.cfg.origin;
     let mut response = match &arrival {
         Arrival::Inside { back, .. } => redirect(back),
-        Arrival::Opened { trial: true, .. } => {
+        Arrival::Opened { back, trial: true, .. } => {
             let (plan, days) = plans().trial();
             redirect_with(
-                "/",
+                back,
                 format!("Listo. Tienes {days} días del plan {} para probar.", plan.name),
             )
         }

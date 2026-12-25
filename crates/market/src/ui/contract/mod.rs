@@ -6,7 +6,10 @@ mod tables;
 use chrono::NaiveDate;
 use http::StatusCode;
 use rust_decimal::Decimal;
-use traza_access::plan::{self, Product};
+use traza_access::{
+    plan::{self, Product},
+    ui::offer,
+};
 use traza_kit::{
     Result, fmt,
     text::{capital, excerpt},
@@ -15,11 +18,12 @@ use traza_kit::{
 use traza_net::Evidence;
 use traza_web::{
     App, Caller, Html, Out, Page, Path, Routes, Shared, Topic, follow, html,
-    ui::{self, Section, Tone},
+    ui::{self, Tone},
 };
 
 use super::{
     announced::source_link,
+    front,
     parts::{EXTRA, MAIN, notice, outside, seller, sourced, step, unread, unread_all, within},
 };
 use crate::{
@@ -34,7 +38,7 @@ use crate::{
 const TITLE: usize = 140;
 
 pub(super) fn routes() -> Routes {
-    Routes::new().page("/contratos/{id}", page).form("/contratos/{id}/caso", save::keep)
+    Routes::new().open("/contratos/{id}", page).form("/contratos/{id}/caso", save::keep)
 }
 
 /// Address of the page of a contract.
@@ -161,7 +165,7 @@ async fn read(app: &Shared, id: &str) -> Result<Option<One>> {
 async fn page(caller: Caller, Path(typed): Path<String>) -> Out<Page> {
     caller.require("entity:read")?;
     let id = number(&typed);
-    let new = |title: String| Page::new(title, Section::Buyers).crumb("/customers", "Compradores");
+    let new = |title: String| front::page(title);
     let one = match read(&caller.app, &id).await {
         Ok(Some(one)) => one,
         Ok(None) => {
@@ -174,7 +178,7 @@ async fn page(caller: Caller, Path(typed): Path<String>) -> Out<Page> {
         }
     };
     let contract = &one.contract;
-    let place = format!("/customers/{}", step(&key_of(contract)));
+    let place = front::href(&key_of(contract), &contract.buyer.name);
     if contract.supplier.person {
         let page = new("Contrato con una persona".into()).crumb(place, &*contract.buyer.name);
         return Ok(sourced(page, caller.get(), [&one.evidence], closed(&one)));
@@ -212,7 +216,7 @@ fn short(one: &One) -> Html {
         (figures(one, &Parts::default()))
         (notice(Tone::Info, "Lo que pasó después de la firma viene con un plan", html! {
             p { "Pagos con sus fechas, prórrogas, adiciones, suspensiones, garantías y entregas." }
-            div.row { (ui::small_btn("/planes", "Ver los planes")) }
+            (offer())
         }))
         (tables::facts(one))
     }

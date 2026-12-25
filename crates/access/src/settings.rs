@@ -12,7 +12,10 @@ use traza_kit::{
 use traza_net::Partner;
 use url::Url;
 
-use crate::plan::{self, Every, Plan, plans, term::Tier};
+use crate::{
+    operator::Operator,
+    plan::{self, Every, Plan, plans, term::Tier},
+};
 
 /// The service that proves who people are, with OpenID Connect.
 #[derive(Debug, Clone)]
@@ -67,6 +70,8 @@ impl Polar {
 pub struct Settings {
     pub sign_in: Option<SignIn>,
     pub polar: Option<Polar>,
+    /// Whoever answers for the service, when it serves the public.
+    pub operator: Option<Operator>,
 }
 
 impl Settings {
@@ -105,7 +110,11 @@ pub fn settings(origin: &Url, mail: bool) -> Result<Settings> {
             "Los pagos necesitan que la gente inicie sesión. Configura TRAZA_OIDC_ISSUER o TRAZA_SMTP.",
         ));
     }
-    Ok(Settings { sign_in, polar })
+    let operator = match text("TRAZA_OPERATOR") {
+        Some(path) => Some(Operator::from_file(Path::new(&path))?),
+        None => polar.is_some().then(Operator::usual),
+    };
+    Ok(Settings { sign_in, polar, operator })
 }
 
 fn sign_in(origin: &Url) -> Result<Option<SignIn>> {

@@ -124,6 +124,29 @@ test("quien está dentro entra en otro equipo y puede cerrar todo a la vez", asy
   await expect(other.getByText(EXPIRED)).toBeVisible();
 });
 
+test("lo que un equipo guarda para sí mismo no se ofrece a nadie", async ({ visitor }) => {
+  const ana = await visitor();
+  const main = ana.getByRole("main");
+  for (const path of ["/", "/entidades", "/customers/709000201", "/contratos/CO1.PCCNTR.99010009"]) {
+    await ana.goto(path);
+    await expect(ana).toHaveURL(/\/entrar(\?volver=.+)?$/);
+    await expect(ana.getByRole("link", { name: /Probar|Planes/ })).toHaveCount(0);
+  }
+  expect(await (await ana.request.get("/robots.txt")).text()).toBe("User-agent: *\nDisallow: /\n");
+  for (const path of ["/sitemap.xml", "/.well-known/security.txt"]) expect((await ana.request.get(path)).status(), path).toBe(404);
+  // Its pages say who answers here, which is nobody that Traza knows.
+  await ana.goto("/seguridad");
+  await expect(main).toContainText("Avísale a quien administra esta instalación");
+  await look(ana);
+  await ana.goto("/terminos");
+  await expect(heading(ana, "Condiciones de uso")).toBeVisible();
+  await expect(main).not.toContainText("Polar");
+  await look(ana);
+  await ana.goto("/privacidad");
+  await expect(main).toContainText("Lo que guardas aquí se queda en esta instalación");
+  await look(ana);
+});
+
 test("un enlace usado a la vez en dos navegadores abre uno solo", async ({ visitor }) => {
   const link = await printed();
   const pages = [await visitor(), await visitor()];

@@ -1,0 +1,8 @@
+# Invented company that answers for an installation of the tests, with every promise it can make.
+name = "Servicios de Ejemplo SAS"
+address = "Calle 1 # 2-3, Bogotá D.C., Colombia"
+support = "soporte@servicios.example"
+privacy = "datos@servicios.example"
+place = "un servidor alquilado en Fráncfort, Alemania"
+incident_hours = 72
+agreement = "https://servicios.example/acuerdo.pdf"

@@ -5,6 +5,7 @@ pub mod announced;
 mod api;
 mod contract;
 mod discover;
+pub mod named;
 pub mod offers;
 pub mod records;
 pub mod rhythm;

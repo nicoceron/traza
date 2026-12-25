@@ -20,6 +20,7 @@ mod login;
 mod mailed;
 mod members;
 mod oidc;
+mod operator;
 pub mod plan;
 mod session;
 mod settings;
@@ -43,13 +44,18 @@ pub fn sells(app: &App) -> bool {
     app.find::<billing::Billing>().is_some()
 }
 
+/// Mailbox of whoever answers for a service that is open to the public.
+pub fn contact(app: &App) -> Option<&str> {
+    operator::operator(app).map(|operator| operator.support.as_str())
+}
+
 /// Adds the services of this crate. The [`Settings`] of the installation and its mail service,
 /// when it has them, are already registered in `app`.
 ///
 /// # Panics
 /// At startup, when the system cannot open encrypted connections.
 pub fn install(app: App) -> App {
-    let Settings { sign_in, polar } = app.find::<Settings>().cloned().unwrap_or_default();
+    let Settings { sign_in, polar, .. } = app.find::<Settings>().cloned().unwrap_or_default();
     let alone = app.cfg.local() && app.cfg.bind.ip().is_loopback();
     let mut app = app.with(health::Health::default()).with(mailed::Limits::default()).job(
         "sign-ins",

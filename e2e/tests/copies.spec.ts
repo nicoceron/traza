@@ -3,17 +3,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { Portal, type Table } from "../support/portal.js";
+import { COPIES, Portal, type Table } from "../support/portal.js";
 import { folder, open, run, type Program } from "../support/program.js";
 import { button, look } from "./access.steps.js";
 
 const PAYMENTS = "uymx-8p3j";
-const OPEN = {
-  pagos: [PAYMENTS],
-  contratos: ["jbjy-vk9h", "qmzu-gj57", "u8cx-r425", "u99c-7mfm", "gjp9-cutm", "mfmm-jqmq"],
-  compras: ["p6dx-8zbt", "wi7w-2nvm", "b28v-edj8", "9sue-ezhx", "rgxm-mmea", "3hdv-smhz"],
-  gasto: ["it5q-hg94", "4n4q-k399", "4f7r-epif", "uwns-mbwd", "5c7g-ptic"],
-};
 /** The ways in which the State writes the number of a company, all of them invented. */
 const COMPANIES = ["999000101", "9990001028", "999000103-7", "999.000.104", "999.000.105-1"];
 const PEOPLE = ["80123456", "80.123.456", "9990001", "1999000101", "CC 80123456"];
@@ -84,7 +78,7 @@ const pages = (from = 0) =>
   portal.asked.slice(from).filter((url) => url.pathname.startsWith("/resource/") && !url.searchParams.get("$select")?.startsWith("count"));
 
 test("llega solo lo que se pidió, sin ninguna persona", async ({ page }) => {
-  for (const table of await Portal.described(Object.values(OPEN).flat())) portal.publish(table);
+  for (const table of await Portal.described(Object.values(COPIES).flat())) portal.publish(table);
   portal.publish(await payments([...COMPANIES, ...PEOPLE, undefined, "No Definido"]));
   await start();
   await page.goto(`${traza?.origin}/datos`);
@@ -121,7 +115,7 @@ test("llega solo lo que se pidió, sin ninguna persona", async ({ page }) => {
 });
 
 test("todas las tablas de la lista caben como las describe el portal", async ({ page }) => {
-  const tables = await Portal.described(Object.values(OPEN).flat());
+  const tables = await Portal.described(Object.values(COPIES).flat());
   for (const table of tables) portal.publish({ ...table, rows: [{}, {}, {}] });
   await start();
   expect(await ask()).toContain(`Son ${tables.length} tablas`);

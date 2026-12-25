@@ -1,9 +1,10 @@
-//! How the Atlas was made, how sure it is and what it still does not know. Every figure is
-//! counted from the catalogue this program carries.
+//! What Traza can say and what it cannot, how the Atlas was made and how sure it is. Every figure
+//! is counted from the catalogue this program carries.
 
 use std::collections::HashSet;
 
 use traza_kit::{fmt, time};
+use traza_net::{Access, Lake};
 use traza_web::{
     Caller, Html, Out, html,
     ui::{self, Column, Page, Section, cell},
@@ -21,28 +22,50 @@ use crate::{
     terms::Terms,
 };
 
-pub async fn method(_: Caller) -> Out<Page> {
+pub async fn method(caller: Caller) -> Out<Page> {
     let atlas = atlas()?;
     let columns: usize = atlas.readings.iter().map(|reading| reading.columns.len()).sum();
-    Ok(Page::new("Cómo se hizo el Atlas", Section::Atlas)
-        .crumb("/sources", "Atlas de fuentes")
-        .lead(html! {
-            "Traza leyó la descripción de " (fmt::int(atlas.entries.len() as i64))
-            " fuentes públicas y escribió qué significa cada parte. Todavía no ha descargado sus datos."
-        })
+    let copies = caller.get::<Lake>().net().access() == Access::Bulk;
+    let visits = caller.visits();
+    let page = Page::new("Método y límites", Section::Atlas)
+        .lead(format!(
+            "Traza leyó la descripción de {} fuentes públicas y escribió qué significa cada parte. Esto es lo que puede decirte y lo que no.",
+            n(atlas.entries.len())
+        ))
+        .description("De dónde salen los datos de Traza, qué tan seguro es su significado y qué no puede decirte.")
+        .canonical("/metodo")
         .style("atlas.css")
         .body(html! {
             div.stack.sections {
+                (limits())
                 (read(atlas, columns))
                 (sure(atlas, columns))
                 (kept(atlas))
-                (arrives(atlas))
-                (joins(atlas))
+                (arrives(atlas, copies))
+                (joins(atlas, visits))
                 (missing(atlas))
             }
         })
         .origin(tables_origin())
-        .origin(layers_origin()))
+        .origin(layers_origin());
+    Ok(if visits { page } else { page.crumb("/sources", "Atlas de fuentes") })
+}
+
+/// What nobody should expect from Traza.
+fn limits() -> Html {
+    html! {
+        section {
+            h2 { "Límites del servicio" }
+            ul {
+                li { "Traza muestra lo que las entidades registraron. Si un pago no está en SECOP II, aquí tampoco aparece. Una entidad también puede registrarlo tarde o con errores." }
+                li { "Si no encuentra una multa o una coincidencia, eso solo quiere decir que no apareció en las fuentes consultadas ese día. Puede existir en otra parte." }
+                li { "No busca personas, no arma perfiles y no entrega listas de contactos." }
+                li { "No da conceptos jurídicos, calificaciones de crédito ni certificados." }
+                li { "Las ofertas se presentan en SECOP II, no en Traza." }
+                li { "Antes de decidir, comprueba en la fuente original los valores y los plazos." }
+            }
+        }
+    }
 }
 
 fn n(count: usize) -> String {
@@ -149,7 +172,7 @@ fn kept(atlas: &Atlas) -> Html {
     }
 }
 
-fn arrives(atlas: &Atlas) -> Html {
+fn arrives(atlas: &Atlas, copies: bool) -> Html {
     let mut rows = [(0_usize, 0_i64); 4];
     for (plan, table) in atlas.plans.iter().zip(&atlas.tables) {
         let kind = match plan.bring {
@@ -169,8 +192,12 @@ fn arrives(atlas: &Atlas) -> Html {
     ];
     html! {
         section {
-            h2 { "Cómo llegarían las tablas" }
-            p { "Cada tabla tiene escrito qué columnas y filas pueden salir, con cuántas peticiones y cada cuánto. Nadie lo ha ejecutado, y la descarga está cerrada hasta que el dueño de la instalación la abra." }
+            h2 { "Cómo llegan las tablas" }
+            p {
+                "Cada tabla tiene escrito qué columnas y filas pueden salir, con cuántas peticiones y cada cuánto. "
+                @if copies { "Traza guarda copias completas de las principales y las renueva. A las demás les pregunta cuando alguien abre algo." }
+                @else { "La descarga completa está cerrada hasta que el dueño de la instalación la abra." }
+            }
             (ui::table([Column::new("Manera"), Column::num("Tablas"), Column::num("Filas publicadas")])
                 .label("Tablas por manera de traerlas")
                 .rows(names.into_iter().zip(rows).map(|(name, (tables, rows))| vec![
@@ -180,7 +207,7 @@ fn arrives(atlas: &Atlas) -> Html {
     }
 }
 
-fn joins(atlas: &Atlas) -> Html {
+fn joins(atlas: &Atlas, visits: bool) -> Html {
     let mut keys: Vec<_> = HUBS
         .iter()
         .filter(|hub| hub.national)
@@ -192,8 +219,8 @@ fn joins(atlas: &Atlas) -> Html {
         .into_iter()
         .filter(|(_, count)| *count > 0)
         .map(|(hub, count)| {
-            let href = format!("/sources?llave={}", hub.id);
-            (hub.label.to_owned(), Some(href), count as f64 / most * 100.0, n(count))
+            let href = (!visits).then(|| format!("/sources?llave={}", hub.id));
+            (hub.label.to_owned(), href, count as f64 / most * 100.0, n(count))
         })
         .collect();
     html! {
@@ -219,7 +246,7 @@ fn missing(atlas: &Atlas) -> Html {
         section {
             h2 { "Qué falta" }
             ul {
-                li { "Comparar los valores de las tablas con lo que dice su descripción. Eso solo se puede hacer al descargarlas." }
+                li { "Comparar los valores de todas las tablas con lo que dice su descripción. Eso solo se puede hacer al descargarlas." }
                 li { "Preguntar por la licencia de " (n(tables)) " tablas y " (n(maps)) " mapas que no la declaran. Hasta entonces se quedan en la fuente." }
                 li { (n(distant)) " mapas no publican una dirección que funcione fuera de su entidad, y ninguno dice cuántos elementos tiene." }
                 li { (n(empty)) " tablas están publicadas sin filas." }

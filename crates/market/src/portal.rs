@@ -255,7 +255,7 @@ pub fn demonstration(lake: &Lake) -> bool {
 pub fn origin(lake: &Lake, evidence: &Evidence) -> Origin {
     let dataset = &evidence.dataset;
     let origin = Origin::new(name(dataset)).href(page(dataset)).at(evidence.fetched_at);
-    if sample(lake, dataset) { origin.note("Datos de ejemplo, inventados") } else { origin }
+    if sample(lake, dataset) { origin.invented() } else { origin }
 }
 
 /// Whether an error means that this installation does not ask sources, rather than a failure.

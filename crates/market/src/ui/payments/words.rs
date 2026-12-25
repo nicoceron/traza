@@ -1,8 +1,11 @@
 //! What the payments of a body say, in sentences.
 
-use traza_kit::{fmt, time};
+use traza_kit::{fmt, text::capital, time};
 
-use crate::payments::{Invoice, Pace, Span, Wait, wait_of};
+use crate::{
+    buyers::rhythm::Month,
+    payments::{Invoice, Pace, Span, Wait, wait_of},
+};
 
 fn days(days: u32) -> String {
     fmt::count(days, "día", "días")
@@ -43,6 +46,29 @@ pub fn speed(pace: &Pace, span: Span) -> String {
             invoices(paid)
         ),
     }
+}
+
+/// The answer for somebody who asks how long `who` takes, with everything needed to repeat it: how
+/// many invoices, of when and according to whom.
+pub fn answer(pace: &Pace, who: &str) -> Option<String> {
+    let (half, most) = (pace.half()?, pace.most()?);
+    let (from, until) = Span::Last.bounds();
+    let speed = if half == most {
+        format!("tres de cada cuatro facturas en {} o menos", days(most))
+    } else {
+        format!(
+            "la mitad de sus facturas en {} o menos y tres de cada cuatro en {} o menos",
+            days(half),
+            days(most)
+        )
+    };
+    Some(format!(
+        "{} pagó {speed}. Traza contó las {} de empresas que pagó entre {} y {}, con las fechas que la misma entidad registró en SECOP II.",
+        capital(who),
+        invoices(pace.paid()),
+        Month::of(from).long(),
+        Month::of(until.pred_opt().unwrap_or(until)).long(),
+    ))
 }
 
 /// The invoices that nobody knows whether were paid.

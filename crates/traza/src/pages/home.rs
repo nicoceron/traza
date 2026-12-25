@@ -14,11 +14,11 @@ use traza_web::{
     ui::{self, Item, Section},
 };
 
-use super::data::PERMISSION;
+use super::{data::PERMISSION, front};
 use crate::supply::{Supplier, Supply};
 
 pub(super) fn routes() -> Routes {
-    Routes::new().page("/", home)
+    Routes::new().open("/", home)
 }
 
 /// A question people arrive with, where it is answered and what they get.
@@ -85,6 +85,9 @@ impl Mine {
 }
 
 async fn home(caller: Caller) -> Out<Page> {
+    if caller.visits() {
+        return front::page(&caller);
+    }
     let mine = mine(&caller)?;
     let supply = caller.get::<Arc<Supplier>>().now();
     let page = match mine.waiting.cases {

@@ -45,7 +45,7 @@ pub fn table(address: &Address, contracts: &Contracts, after: Option<&After>) ->
     let items = asked(address, contracts, after);
     // When nobody could read what changed, these are all of them.
     let shift = address.cambio.filter(|_| after.is_some());
-    let picks = !address.q.is_empty() || address.familia.is_some();
+    let picks = save::allowed() && (!address.q.is_empty() || address.familia.is_some());
     let (shown, page, pages) = page_of(&items, address.pagina);
     let columns = [
         Column::new("Qué contrató"),

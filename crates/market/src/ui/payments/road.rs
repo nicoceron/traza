@@ -28,6 +28,18 @@ impl Scale {
     fn share(self, days: u32) -> f64 {
         (f64::from(days) / f64::from(self.step * self.lines) * 100.0).min(100.0)
     }
+
+    /// The days of its lines, under them.
+    pub fn foot(self) -> Html {
+        html! {
+            div.foot {
+                @for line in 0..=self.lines {
+                    @let days = line * self.step;
+                    span style=(format!("--x:{:.2}", self.share(days))) { (fmt::int(days)) }
+                }
+            }
+        }
+    }
 }
 
 /// The road alone, for a row that also has its numbers written.
@@ -57,12 +69,7 @@ pub fn road(pace: &Pace) -> Html {
                 span.most style=(format!("--x:{:.2}", scale.share(most))) { b { (days(most)) } "tres de cada cuatro" }
             }
             (strip(pace, scale))
-            div.foot {
-                @for line in 0..=scale.lines {
-                    @let days = line * scale.step;
-                    span style=(format!("--x:{:.2}", scale.share(days))) { (fmt::int(days)) }
-                }
-            }
+            (scale.foot())
             p { "Días desde que recibe la factura" }
         }
     }

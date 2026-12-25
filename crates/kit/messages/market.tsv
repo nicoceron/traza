@@ -1,3 +1,4 @@
+BUYER_NAME_TOO_SHORT	Escribe al menos una palabra del nombre de la entidad, o su NIT.
 BUYER_SELECTION_TOO_LARGE	Elige hasta diez registros.
 CATEGORY_INVALID	Esa categoría no existe. Elige una de la lista.
 COMPANY_PROCUREMENT_YEAR_UNSUPPORTED	Elige un año entre 2022 y 2026.

@@ -3,7 +3,7 @@
 use serde::Serialize;
 use traza_db::{Actor, Tx};
 use traza_kit::{Error, Month, Result, fmt, time};
-use traza_web::{App, Viewer};
+use traza_web::{App, Req, Viewer};
 
 use super::{Measure, Plan, Product, parts::without, plans, term};
 use crate::{billing, local::TENANT};
@@ -18,6 +18,8 @@ pub enum Allowance {
     Plan(&'static Plan),
     /// Its plan ended. Everything saved can still be read.
     Reading,
+    /// Nobody came in, so there is no workspace. The open pages show what is free.
+    Visitor,
 }
 
 impl Allowance {
@@ -27,7 +29,7 @@ impl Allowance {
             Self::Open | Self::Before => None,
             Self::Plan(plan) => Some(plan.most(what)),
             Self::Reading if what == Measure::Watched => Some(plans().free.watched),
-            Self::Reading => Some(0),
+            Self::Reading | Self::Visitor => Some(0),
         }
     }
 
@@ -36,7 +38,7 @@ impl Allowance {
             Self::Open => true,
             Self::Before => plans().before().0.includes(product),
             Self::Plan(plan) => plan.includes(product),
-            Self::Reading => false,
+            Self::Reading | Self::Visitor => false,
         }
     }
 
@@ -54,7 +56,7 @@ impl Allowance {
         match self {
             Self::Open | Self::Before => true,
             Self::Plan(plan) => part(plan),
-            Self::Reading => false,
+            Self::Reading | Self::Visitor => false,
         }
     }
 }
@@ -84,7 +86,19 @@ impl Use {
 
 /// What the workspace of this transaction may use.
 pub fn allowance(tx: &Tx) -> Result<Allowance> {
+    if tx.principal().is_err() {
+        return Ok(Allowance::Visitor);
+    }
     of(tx, tx.tenant()?)
+}
+
+/// How many rows of each public list the person behind this request may see and take with them.
+/// `None` when they may have all of them, which takes a plan.
+pub fn rows() -> Option<usize> {
+    let req = Req::current()?;
+    let free = |tx: &Tx| Ok(matches!(allowance(tx)?, Allowance::Reading | Allowance::Visitor));
+    let free = req.app.db.read(&req.actor(), free).unwrap_or(true);
+    free.then(|| plans().free.rows as usize)
 }
 
 /// The same for any workspace.
@@ -184,7 +198,7 @@ pub fn spend(tx: &Tx, what: Measure, more: i64) -> Result<()> {
 /// Counts the rows of public data in a file. Without a plan the small ones are free.
 pub fn download(tx: &Tx, rows: usize) -> Result<()> {
     let (rows, free) = (rows as i64, plans().free.rows);
-    if !matches!(allowance(tx)?, Allowance::Reading) {
+    if !matches!(allowance(tx)?, Allowance::Reading | Allowance::Visitor) {
         return spend(tx, Measure::Rows, rows);
     }
     if rows <= free {

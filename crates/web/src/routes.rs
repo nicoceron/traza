@@ -1,12 +1,12 @@
 use axum::{
-    Router,
+    Extension, Router,
     handler::Handler,
     routing::{MethodRouter, delete, get, patch, post, put},
 };
 use http::Method;
 use serde::Serialize;
 
-use crate::Shared;
+use crate::{Shared, welcome::Open};
 
 /// One operation of the public API.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
@@ -33,6 +33,13 @@ impl Routes {
     #[must_use]
     pub fn page<H: Handler<T, Shared>, T: 'static>(self, path: &str, handler: H) -> Self {
         self.route(path, get(handler))
+    }
+
+    /// A page that anyone may read, also without an account, where the installation welcomes
+    /// visitors. In the others it is like any [`page`](Self::page).
+    #[must_use]
+    pub fn open<H: Handler<T, Shared>, T: 'static>(self, path: &str, handler: H) -> Self {
+        self.route(path, get(handler).layer(Extension(Open)))
     }
 
     /// The destination of an HTML form. It answers with a redirect.

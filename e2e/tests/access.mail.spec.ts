@@ -25,7 +25,7 @@ test("alguien prueba Traza solo con su correo y vuelve a entrar igual", async ({
   const ana = await visitor();
   const account = email("ana");
   await ana.goto("/planes");
-  await ana.getByRole("link", { name: "Probar 14 días" }).click();
+  await ana.getByRole("main").getByRole("link", { name: "Probar 14 días" }).click();
   await expect(heading(ana, "Prueba Traza 14 días")).toBeVisible();
   await look(ana);
   await ana.getByLabel("Tu correo de trabajo").fill("ana@papeles");

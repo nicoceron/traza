@@ -11,7 +11,7 @@ use url::Url;
 use crate::link;
 
 /// How long a session lasts. Using it does not extend it.
-const HOURS: i64 = 8;
+pub(crate) const HOURS: i64 = 8;
 /// Sessions a person keeps when a new one opens.
 const KEPT: usize = 4;
 

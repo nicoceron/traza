@@ -22,9 +22,9 @@ test("alguien prueba Traza, la paga y cancela sin dejar de consultar", async ({ 
   const ana = await visitor();
   await ana.goto("/suscripcion");
   await expect(heading(ana, "Un precio por empresa")).toBeVisible();
-  await expect(ana.getByText("US$ 99")).toBeVisible();
+  await expect(ana.getByText("US$ 99", { exact: true })).toBeVisible();
   await look(ana);
-  await ana.getByRole("link", { name: "Probar 14 días" }).click();
+  await ana.getByRole("main").getByRole("link", { name: "Probar 14 días" }).click();
   await expect(heading(ana, "Prueba Traza 14 días")).toBeVisible();
   await look(ana);
   await button(ana, "Crear un espacio con Prueba").click();

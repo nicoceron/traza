@@ -44,7 +44,15 @@ pub fn redirect(to: impl AsRef<str>) -> Response {
     (StatusCode::SEE_OTHER, [(header::LOCATION, location)]).into_response()
 }
 
-/// The same, leaving a short confirmation on the next page.
+/// For an address that is no longer the one of its page. Browsers and search engines learn the new
+/// one.
+pub fn moved(to: impl AsRef<str>) -> Response {
+    let mut response = redirect(to);
+    *response.status_mut() = StatusCode::MOVED_PERMANENTLY;
+    response
+}
+
+/// Like [`redirect`], leaving a short confirmation on the next page.
 pub fn redirect_with(to: impl AsRef<str>, message: impl Into<String>) -> Response {
     let mut response = redirect(to);
     if let Ok(value) = HeaderValue::from_str(&Flash(message.into()).header()) {

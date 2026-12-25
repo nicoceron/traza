@@ -12,7 +12,7 @@ use serde::Deserialize;
 use traza_kit::{Error, Result, choice};
 
 pub use compared::{Compared, admit_company, compare, give_back, uncounted};
-pub use meter::{AGAIN, Allowance, Use, admit, allowance, download, room, spend, uses};
+pub use meter::{AGAIN, Allowance, Use, admit, allowance, download, room, rows, spend, uses};
 pub(crate) use meter::{admit_in, amount, count_call, people, thing};
 pub(crate) use parts::programs;
 pub use parts::{notices, opens, product};
@@ -158,6 +158,8 @@ struct Sold {
 pub struct Plans {
     /// Prices in pesos can be shown, because someone can send the invoice.
     pub pesos: bool,
+    /// What a contract outside the plans costs at least. Without it no price is named.
+    pub custom_usd_year: Option<i64>,
     trial: Trial,
     pub free: Free,
     before: Before,

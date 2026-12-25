@@ -11,7 +11,7 @@ use traza_web::{
     ui::{self, Field, Section, Tone},
 };
 
-use super::{is_token, sells};
+use super::{BEGIN, is_token, sells, towards};
 use crate::{
     api::{arrive, trace},
     invites,
@@ -123,13 +123,13 @@ fn sent(app: &Shared, email: &Email, purpose: Purpose<'_>) -> Page {
             "Si {email} tiene acceso a Traza, le llega un enlace en un momento. Sirve una sola vez y vence en {MINUTES} minutos."
         )
     };
-    let door = if purpose.signup { "/entrar?crear=1" } else { "/entrar" };
+    let door = towards(if purpose.signup { BEGIN } else { "/entrar" }, purpose.back);
     Page::new("Revisa tu correo", Section::None).plain().lead(lead).body(html! {
         div.stack.narrow {
             p { "Si no lo ves, mira en el correo no deseado. Puedes abrirlo en este dispositivo o en otro." }
             div.row {
                 (button("Mandar otro enlace", Some(email.as_str()).filter(|_| purpose.invite.is_none()), purpose))
-                @if purpose.invite.is_none() { (ui::link_btn(door, "Escribir otro correo")) }
+                @if purpose.invite.is_none() { (ui::link_btn(&door, "Escribir otro correo")) }
             }
         }
     })

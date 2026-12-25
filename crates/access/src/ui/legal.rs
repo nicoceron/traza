@@ -1,26 +1,33 @@
 //! Terms and privacy. The text is a commitment with whoever uses the hosted service: change it
 //! together with its date, and with [`crate::workspace::TERMS`] when it says something new.
 
-use traza_web::{Html, Page, Routes, html, ui::Section};
+use traza_db::COPY_DAYS;
+use traza_mail::mailer;
+use traza_web::{Html, Page, Routes, Shared, axum::extract::State, html, ui::Section};
 
-use crate::plan::{plans, term::PATIENCE};
-
-const SUPPORT: &str = "nicolasceron.d@gmail.com";
-const PRIVACY: &str = "datos@cobrify.co";
+use crate::{
+    oidc::Provider,
+    operator::{Operator, operator},
+    plan::{plans, term::PATIENCE},
+};
 
 pub(super) fn routes() -> Routes {
     Routes::new().page("/terminos", terms).page("/privacidad", privacy)
 }
 
-fn page(title: &str, lead: &str, body: Html) -> Page {
+fn page(path: &str, title: &str, lead: &str, body: Html) -> Page {
     Page::new(title, Section::None)
-        .plain()
         .lead(lead)
         .description(lead)
-        .body(html! { article.stack.narrow { p { "Versión del 25 de diciembre de 2026" } (body) } })
+        .canonical(path)
+        .body(html! { article.stack.sections.narrow { (body) } })
 }
 
-fn outside(href: &str, text: &str) -> Html {
+fn version() -> Html {
+    html! { p { "Versión del 25 de diciembre de 2026" } }
+}
+
+pub(super) fn outside(href: &str, text: &str) -> Html {
     html! { a href=(href) rel="noopener noreferrer" target="_blank" { (text) } }
 }
 
@@ -28,28 +35,28 @@ fn dataset(id: &str, name: &str) -> Html {
     outside(&format!("https://www.datos.gov.co/d/{id}"), name)
 }
 
-fn support() -> Html {
+fn support(operator: &Operator) -> Html {
     html! {
-        section {
+        section id="contacto" {
             h2 { "Soporte y solicitudes" }
             p {
-                "Traza es un servicio de Santiago Nicolás Cerón Dimaté, Colombia. Escribe a "
-                a href=(format!("mailto:{SUPPORT}")) { (SUPPORT) }
+                "Traza es un servicio de " (operator.name) ". Escribe a "
+                a href=(format!("mailto:{}", operator.support)) { (operator.support) }
                 " desde tu correo registrado. Indica la organización y el motivo. Para pagos, incluye la referencia del recibo de Polar. Evita enviar contraseñas, números de tarjeta o documentos de identidad."
             }
         }
     }
 }
 
-async fn terms() -> Page {
+async fn terms(State(app): State<Shared>) -> Page {
+    let Some(operator) = operator(&app) else { return own_terms() };
     page(
+        "/terminos",
         "Términos y cancelaciones",
         "Condiciones del servicio para organizaciones y equipos.",
         html! {
-            section {
-                h2 { "Uso de la información" }
-                p { "Puedes consultar fuentes públicas y organizar tu seguimiento comercial. El directorio es parcial y los datos pueden cambiar o contener errores. Comprueba en la fuente original la identificación, el estado, los importes y los plazos antes de actuar. Traza no representa al Gobierno ni certifica la idoneidad de un proveedor." }
-            }
+            (version())
+            (using())
             section {
                 h2 { "Tu organización" }
                 p { "Al crear un espacio, confirmas que puedes actuar por tu organización. Administra los permisos de tu equipo, protege tu cuenta y carga solo información que estés autorizado a usar. Respeta las licencias de las fuentes y los derechos de terceros. Se prohíben el acoso, la elaboración de perfiles personales, la reventa de datos personales, el acceso sin autorización y las consultas automatizadas que evadan los límites del servicio." }
@@ -57,9 +64,35 @@ async fn terms() -> Page {
             (payment())
             (leaving())
             (credits())
-            (support())
+            (support(operator))
         },
     )
+}
+
+/// What an installation without customers says: whoever keeps it answers for it.
+fn own_terms() -> Page {
+    page(
+        "/terminos",
+        "Condiciones de uso",
+        "Qué puedes esperar de los datos y quién responde por esta instalación.",
+        html! {
+            (using())
+            section id="contacto" {
+                h2 { "Quién responde" }
+                p { "Esta instalación de Traza la administra quien la puso en este computador o en el servidor de tu organización. Pregúntale a esa persona por los permisos, las copias y lo que está guardado aquí." }
+            }
+            (credits())
+        },
+    )
+}
+
+fn using() -> Html {
+    html! {
+        section {
+            h2 { "Uso de la información" }
+            p { "Puedes consultar fuentes públicas y organizar tu seguimiento comercial. El directorio es parcial y los datos pueden cambiar o contener errores. Comprueba en la fuente original la identificación, el estado, los importes y los plazos antes de actuar. Traza no representa al Gobierno ni certifica la idoneidad de un proveedor." }
+        }
+    }
 }
 
 fn payment() -> Html {
@@ -98,14 +131,14 @@ fn credits() -> Html {
     html! {
         section id="fuentes" {
             h2 { "Fuentes, créditos y licencias" }
-            p { "La suscripción cubre el espacio de trabajo y las herramientas de análisis. Cada publicación conserva sus propias condiciones. Una ficha del catálogo permite localizar una fuente y no acredita permiso para reproducir sus datos." }
+            p { "Cada publicación conserva sus propias condiciones. Una ficha del catálogo permite localizar una fuente y no acredita permiso para reproducir sus datos." }
             p {
                 "Traza selecciona campos, normaliza etiquetas, cruza identificadores y calcula agregados. Los siguientes datos y sus adaptaciones se ofrecen bajo "
                 (outside("https://creativecommons.org/licenses/by-sa/4.0/deed.es", "CC BY-SA 4.0"))
                 ". Puedes reutilizarlos con fines comerciales. Al compartirlos, conserva los créditos y enlaces, indica los cambios y ofrece tus adaptaciones bajo la misma licencia. Esto no incluye notas privadas, software ni derechos sobre datos personales."
             }
             ul {
-                li { "Colombia Compra Eficiente, SECOP II. " (dataset("9sue-ezhx", "Planes de adquisiciones")) ", " (dataset("p6dx-8zbt", "procesos")) ", " (dataset("jbjy-vk9h", "contratos")) " y " (dataset("qmzu-gj57", "proveedores registrados")) "." }
+                li { "Colombia Compra Eficiente, SECOP II. " (dataset("9sue-ezhx", "Planes de adquisiciones")) ", " (dataset("p6dx-8zbt", "procesos")) ", " (dataset("jbjy-vk9h", "contratos")) ", " (dataset("uymx-8p3j", "facturas y pagos")) " y " (dataset("qmzu-gj57", "proveedores registrados")) "." }
                 li { "Superintendencia de Sociedades. " (dataset("6cat-2gcs", "Empresas más grandes del país")) ". El directorio cubre solo esta publicación." }
                 li { "UPRA. " (dataset("uejq-wxrr", "Evaluaciones Agropecuarias Municipales")) "." }
                 li { "MinCIT. " (dataset("thwd-ivmp", "Registro Nacional de Turismo")) "." }
@@ -134,21 +167,27 @@ fn credits() -> Html {
     }
 }
 
-async fn privacy() -> Page {
+async fn privacy(State(app): State<Shared>) -> Page {
+    let Some(operator) = operator(&app) else { return own_privacy(&app) };
+    let subject = format!("mailto:{}?subject=Privacidad%20Traza", operator.privacy);
     page(
+        "/privacidad",
         "Política de privacidad",
         "Cómo tratamos la información de quienes usan Traza y cómo ejercer tus derechos.",
         html! {
+            (version())
             section {
                 h2 { "Responsable y contacto de privacidad" }
                 p {
-                    "Santiago Nicolás Cerón Dimaté, Carrera 55A # 188-41, Bogotá D.C., Colombia, " a href="tel:+573132340197" { "+57 313 234 0197" }
-                    ". El responsable comparte el canal de privacidad con Cobrify. Escribe a "
-                    a href=(format!("mailto:{PRIVACY}?subject=Privacidad%20Traza")) { (PRIVACY) }
-                    " e indica que tu solicitud corresponde a Traza."
+                    (operator.name) ", " (operator.address)
+                    @if let Some(phone) = &operator.phone {
+                        ", " a href=(format!("tel:{}", phone.replace(' ', ""))) { (phone) }
+                    }
+                    ". " @if let Some(note) = &operator.privacy_note { (note) " " }
+                    "Escribe a " a href=(subject) { (operator.privacy) } " e indica que tu solicitud corresponde a Traza."
                 }
             }
-            (purposes())
+            (purposes(operator))
             section {
                 h2 { "Documentos e informes privados" }
                 p { "Si subes un archivo o respondes a una solicitud de una organización, esa organización podrá usar el archivo para revisar el caso. Traza lo mantiene en cuarentena hasta que lo verifique. Procesamos los PDF en nuestro servidor para extraer el texto disponible. El equipo autorizado puede revisar la información y generar informes descargables. No adjuntes contraseñas, datos sensibles ni información de terceros sin autorización." }
@@ -156,16 +195,42 @@ async fn privacy() -> Page {
             }
             (providers())
             (rights())
-            (support())
+            (support(operator))
         },
     )
 }
 
-fn purposes() -> Html {
+/// What leaves an installation that somebody keeps for their own team, and to whom.
+fn own_privacy(app: &Shared) -> Page {
+    let provider = app.find::<Provider>().map(Provider::name);
+    page(
+        "/privacidad",
+        "Privacidad",
+        "Lo que guardas aquí se queda en esta instalación. Quien hizo Traza no lo recibe ni puede verlo.",
+        html! {
+            section {
+                h2 { "Qué sale de esta instalación" }
+                ul {
+                    li { "Con las consultas en vivo encendidas, las palabras y los filtros de cada búsqueda llegan a la fuente oficial que la responde. No llevan tu nombre ni el de tu organización." }
+                    @if let Some(provider) = provider { li { (provider) " confirma quién eres cuando entras con tu cuenta." } }
+                    @if mailer(app).is_some() { li { "El servicio de correo de esta instalación entrega las invitaciones, los enlaces para entrar y los avisos." } }
+                    li { "El asistente funciona solo si alguien lo enciende. Entonces Anthropic recibe cada pregunta y los registros que hacen falta para responderla." }
+                }
+            }
+            section id="contacto" {
+                h2 { "Quién responde por los datos" }
+                p { "Quien administra esta instalación decide qué se guarda, por cuánto tiempo y quién lo ve. Si tus datos están aquí, pídele a esa persona que te los muestre, los corrija o los elimine." }
+                p { "Traza guarda una copia diaria de la base de datos durante " (COPY_DAYS) " días en la misma carpeta." }
+            }
+        },
+    )
+}
+
+fn purposes(operator: &Operator) -> Html {
     html! {
         section {
             h2 { "Datos y finalidades" }
-            p { "Santiago Nicolás Cerón Dimaté es responsable del tratamiento de los datos de tu cuenta. Usamos tu nombre, el correo que confirmas con Google o con un enlace y el identificador de tu cuenta de Google para iniciar sesión, mostrar quién hizo cada cosa, asignar permisos y mandarte los avisos que pidas. Guardamos la organización, las invitaciones, los registros de actividad y el trabajo que tu equipo incorpora para prestar el servicio, investigar incidentes y atender solicitudes." }
+            p { (operator.name) " es responsable del tratamiento de los datos de tu cuenta. Usamos tu nombre, el correo que confirmas con Google o con un enlace y el identificador de tu cuenta de Google para iniciar sesión, mostrar quién hizo cada cosa, asignar permisos y mandarte los avisos que pidas. Guardamos la organización, las invitaciones, los registros de actividad y el trabajo que tu equipo incorpora para prestar el servicio, investigar incidentes y atender solicitudes." }
             p { "Las búsquedas de contratación y empresas pueden enviar filtros a Datos Abiertos Colombia. No incluyas información privada en los filtros públicos. Los registros publicados pueden contener nombres o identificadores. Úsalos únicamente para una finalidad legítima y verifica cualquier coincidencia. Puedes solicitar la revisión de un registro en Traza y la rectificación del original ante la entidad que lo publicó." }
         }
     }
@@ -173,7 +238,7 @@ fn purposes() -> Html {
 
 fn providers() -> Html {
     html! {
-        section {
+        section id="proveedores" {
             h2 { "Acceso y proveedores" }
             p { "Los integrantes autorizados de tu organización pueden consultar el trabajo compartido según su rol. La aplicación procesa los datos en un servidor administrado por Traza. Cloudflare entrega el sitio, conecta las solicitudes al servidor, guarda copias de respaldo y procesa datos técnicos como la dirección IP. También mantenemos una copia de recuperación fuera de Cloudflare. Usamos cookies de sesión necesarias para el acceso. Google confirma quién eres si entras con tu cuenta. Cloudflare entrega los correos que Traza envía, como el enlace para entrar, una invitación o un aviso, y esos correos no llevan imágenes ni otra forma de saber si los abriste. Polar recibe el correo y una referencia de la organización para gestionar la compra y nos comunica su estado. Traza no almacena el número de tu tarjeta." }
             p { "El asistente funciona solo cuando quien administra la instalación lo enciende. Al hacerle una pregunta, Anthropic recibe esa pregunta y los registros que hacen falta para responderla, y puede conservarlos hasta 30 días. Si nadie le pregunta, no recibe nada." }
@@ -197,7 +262,7 @@ fn rights() -> Html {
                 "Atendemos consultas en un máximo de 10 días hábiles y reclamos completos en 15 días hábiles. Si es necesaria una prórroga, te informaremos del motivo y la fecha prevista antes del vencimiento. La extensión máxima es de 5 días hábiles para consultas y 8 para reclamos. Una vez agotado el trámite aplicable puedes acudir a la Superintendencia de Industria y Comercio. Consulta la "
                 (outside("https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981", "Ley 1581 de 2012")) "."
             }
-            p { "Esta versión rige desde el 25 de diciembre de 2026. Las bases de datos se mantienen durante el tiempo necesario para las finalidades indicadas. Las copias de recuperación diarias rotan en siete posiciones. Una interrupción puede retrasar su reemplazo." }
+            p { "Esta versión rige desde el 25 de diciembre de 2026. Las bases de datos se mantienen durante el tiempo necesario para las finalidades indicadas. Las copias de recuperación diarias se conservan " (COPY_DAYS) " días." }
         }
     }
 }

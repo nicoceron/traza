@@ -310,18 +310,9 @@ fn render_fault(response: Response, req: &Req, form: bool) -> Response {
     let mut rendered = if form || Req::is_api(&req.path) {
         (status, axum::Json(error.envelope(&req.trace))).into_response()
     } else if error.kind() == Kind::Unauthorized && req.viewer.is_none() {
-        let back = if !req.method.is_safe() {
-            // The destination of a form is not a page anyone can come back to.
-            "/".to_owned()
-        } else if req.query.is_empty() {
-            req.path.clone()
-        } else {
-            format!("{}?{}", req.path, req.query)
-        };
-        let query = url::form_urlencoded::Serializer::new(String::new())
-            .append_pair("volver", &back)
-            .finish();
-        crate::redirect(format!("/entrar?{query}"))
+        // The destination of a form is not a page anyone can come back to.
+        let back = if req.method.is_safe() { req.here() } else { "/".to_owned() };
+        crate::redirect(ui::link_with("/entrar", "volver", &back))
     } else {
         (status, ui::fault_page(&error, &req.trace)).into_response()
     };

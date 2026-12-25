@@ -140,7 +140,7 @@ fn verdict(screened: &Screened) -> Html {
 fn origin(screened: &Screened) -> Origin {
     let origin = Origin::new("Listas oficiales").at(screened.checked_at);
     if screened.lists.iter().any(|answer| answer.sample) {
-        return origin.note("Datos de ejemplo, inventados");
+        return origin.invented();
     }
     origin
 }

@@ -78,10 +78,7 @@ impl Tab {
 
 /// Parts of one record. The current one is found by address.
 pub fn tabs(label: &str, tabs: &[Tab]) -> Html {
-    let here = Req::current().map(|req| {
-        if req.query.is_empty() { req.path.clone() } else { format!("{}?{}", req.path, req.query) }
-    });
-    let here = here.unwrap_or_default();
+    let here = Req::current().map(|req| req.here()).unwrap_or_default();
     // The longest matching address wins, so `/casos/1` stays quiet on `/casos/1/tareas`.
     let current = tabs
         .iter()

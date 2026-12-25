@@ -3,12 +3,14 @@
 use std::time::Duration;
 
 use rust_decimal::Decimal;
+use traza_access::plan;
 use traza_kit::{Error, Result, fmt, text::together, time};
 use traza_net::{Access, Evidence, Lake, Via};
 use traza_source::capability;
 use traza_web::{
     App, Html, Req, ToHtml, html,
     ui::{self, Page, Tone},
+    viewer,
 };
 
 use crate::{
@@ -21,8 +23,10 @@ use crate::{
 /// Rows of a long table that fit in one page.
 pub const PAGE: usize = 20;
 
-/// The rows of one numbered page, that page and how many there are.
+/// The rows of one numbered page, that page and how many there are. Without a plan, the pages end
+/// where [`plan::rows`] says.
 pub fn page_of<T>(items: &[T], wanted: Option<usize>) -> (&[T], usize, usize) {
+    let items = &items[..plan::rows().unwrap_or(usize::MAX).min(items.len())];
     let pages = items.len().div_ceil(PAGE).max(1);
     let page = wanted.unwrap_or(1).clamp(1, pages);
     let start = (page - 1) * PAGE;
@@ -103,7 +107,11 @@ fn told(missing: &[(&str, &Error)], say: fn(Tone, &str, Html) -> Html) -> Html {
     }
     html! {
         @for error in pauses { (say(Tone::Warn, &pause(error), html! { p { (error.message()) } })) }
-        @if !copies.is_empty() {
+        @if !copies.is_empty() && !decides() {
+            (say(Tone::Info, "Traza no está leyendo esta fuente ahora", html! {
+                p { "Así que no puede responder con datos " (together(&copies, "ni")) ". Vuelve a intentarlo más tarde." }
+            }))
+        } @else if !copies.is_empty() {
             (say(Tone::Info, "Las consultas en vivo están apagadas", html! {
                 p { "Traza no guarda todavía una copia " (together(&copies, "ni")) " en esta instalación, así que no puede responder. Enciende las consultas y repite la búsqueda." }
                 div.row { (ui::small_btn("/datos", "Encender las consultas")) }
@@ -115,6 +123,11 @@ fn told(missing: &[(&str, &Error)], say: fn(Tone, &str, Html) -> Html) -> Html {
             }))
         }
     }
+}
+
+/// Whether the person can choose where the data of this installation comes from.
+fn decides() -> bool {
+    viewer().is_some_and(|viewer| viewer.can("source:operate"))
 }
 
 /// What is closed, for the title over the words that whoever closed it left for everybody.
@@ -186,7 +199,7 @@ fn earlier(lake: &Lake, evidence: &[&Evidence]) -> Html {
         html! {
             @if off {
                 p { "Las consultas en vivo están apagadas. Lo que ves se leyó el " (when) "." }
-                div.row { (ui::small_btn("/datos", "Encender las consultas")) }
+                @if decides() { div.row { (ui::small_btn("/datos", "Encender las consultas")) } }
             } @else {
                 p {
                     @if silent.len() == 1 { "No respondió " } @else { "No respondieron " }

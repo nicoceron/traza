@@ -13,7 +13,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use traza_db::{Db, rusqlite};
+use traza_db::{COPY_DAYS, Db, rusqlite};
 use traza_kit::{At, Error, Result, time};
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
@@ -93,9 +93,6 @@ fn write(folder: &Path, db: &Db, partial: &Path, database: &Path, files: Files) 
     Ok(())
 }
 
-/// How many days a daily copy stays.
-const DAYS: usize = 14;
-
 /// Keeps one copy of each day in the folder, against mistakes and a damaged database. Today's
 /// is written again when something changed, so at most an hour of work is missing from it.
 pub fn daily(folder: &Path, db: &Db) -> Result<()> {
@@ -120,7 +117,7 @@ pub fn daily(folder: &Path, db: &Db) -> Result<()> {
         })
         .collect();
     kept.sort_unstable_by(|a, b| b.cmp(a));
-    for name in kept.iter().skip(DAYS) {
+    for name in kept.iter().skip(COPY_DAYS) {
         std::fs::remove_file(copies.join(name))?;
     }
     Ok(())

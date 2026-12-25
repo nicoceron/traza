@@ -16,6 +16,8 @@ pub struct Unit {
     /// The most used name first.
     pub names: Vec<String>,
     pub place: Option<String>,
+    /// Usual name of its department.
+    pub department: Option<String>,
     pub evidence: Evidence,
 }
 
@@ -37,9 +39,11 @@ pub async fn unit(app: &App, key: &str) -> Result<Option<Unit>> {
             *names.entry(name).or_default() += row.integer("filas").unwrap_or(0).unsigned_abs();
         }
     }
-    let place = rows
-        .first()
-        .and_then(|row| places::located(row.known("ciudad"), row.known("departamento")));
+    let most = rows.first();
+    let department = most.and_then(|row| row.known("departamento"));
+    let place = most.and_then(|row| places::located(row.known("ciudad"), department));
+    let department = department.map(places::usual);
     let names = usual_name(names);
-    Ok((!names.is_empty()).then_some(Unit { names, place, evidence: rows.evidence }))
+    let found = !names.is_empty();
+    Ok(found.then_some(Unit { names, place, department, evidence: rows.evidence }))
 }

@@ -31,7 +31,7 @@ pub fn routes() -> Routes {
         .page("/sources/rastro", trace::trace)
         .page("/sources/clase/{class}", class::class)
         .page("/sources/{id}", open)
-        .page("/metodo", method::method)
+        .open("/metodo", method::method)
 }
 
 async fn open(caller: Caller, Path(id): Path<Identifier>) -> Out<Response> {
@@ -64,7 +64,7 @@ fn catalogue(name: &str, href: &str, seen: &str) -> Origin {
     let origin = Origin::new(name).href(href);
     match Instant::parse(&format!("{seen}T12:00:00-05:00")) {
         Some(at) => origin.note(format!(
-            "Traza leyó este catálogo el {}. No se ha descargado ningún dato",
+            "Traza leyó este catálogo el {}, sin las filas de las tablas",
             traza_kit::time::date(at.local_date())
         )),
         None => origin,

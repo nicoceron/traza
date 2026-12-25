@@ -4,32 +4,40 @@
 mod board;
 mod invoices;
 mod road;
+mod roads;
 mod words;
 
 use serde::Deserialize;
-use traza_access::plan::{self, Product};
+use traza_access::{
+    plan::{self, Product},
+    ui::offer,
+};
 use traza_kit::{fmt, time, unchecked};
 use traza_web::{
     App, Caller, Html, Out, Page, Path, Query, Routes, html,
-    ui::{self, Column, Section, Tone, cell, num},
+    ui::{self, Column, Tone, cell, num},
 };
 
-use super::parts::{EXTRA, MAIN, notice, sourced, step, unread, within};
+use super::{
+    front,
+    parts::{EXTRA, MAIN, notice, sourced, step, unread, within},
+};
 use crate::{
     buyers::unit::unit,
     payments::{self, Invoices, LEAST, Pace, Span, Wait, of_buyer, years},
 };
 
-pub use board::{beside, cell_of};
+pub use board::{beside, cell_of, summary};
 pub use road::road;
 use road::{Scale, strip};
-pub use words::{left_out, speed, unpaid};
+pub use roads::roads;
+pub use words::{answer, left_out, speed, unpaid};
 
 pub(super) fn routes() -> Routes {
     Routes::new()
-        .page("/customers/pagos", board::page)
+        .open("/customers/pagos", board::page)
         .page("/customers/pagos/archivo", board::file)
-        .page("/customers/{buyer}/pagos", page)
+        .open("/customers/{buyer}/pagos", page)
         .page("/customers/{buyer}/pagos/archivo", invoices::file)
 }
 
@@ -79,9 +87,8 @@ async fn page(
     let unit = unit.ok().flatten();
     let name = unit.as_ref().map(|unit| unit.names[0].as_str());
     let title = format!("Pagos de {}", name.unwrap_or("esta entidad"));
-    let page = Page::new(title, Section::Buyers)
-        .crumb("/customers", "Compradores")
-        .crumb(format!("/customers/{}", step(&key)), name.unwrap_or("La entidad"));
+    let page = front::page(title)
+        .crumb(front::href(&key, name.unwrap_or_default()), name.unwrap_or("La entidad"));
     let found = match found {
         Ok(found) => found,
         Err(error) => return Ok(page.body(unread(&error, "los pagos de SECOP II"))),
@@ -116,7 +123,7 @@ fn closed() -> Html {
         "Los otros años y cada factura vienen con un plan",
         html! {
             p { "Así puedes abrir los pagos que hay detrás de cada número y ver si la entidad mejora o empeora." }
-            div.row { (ui::small_btn("/planes", "Ver los planes")) }
+            (offer())
         },
     )
 }
@@ -202,7 +209,8 @@ fn few() -> Html {
     html! { span.muted { "Menos de " (LEAST) " facturas" } }
 }
 
-fn method() -> Html {
+/// How the days are counted, for the pages that say how long a body takes.
+pub fn method() -> Html {
     let today = time::date(time::today());
     html! {
         ul {

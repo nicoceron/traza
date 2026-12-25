@@ -1,6 +1,7 @@
 //! Buyers, companies, contracts and official lists.
 
 pub mod buyers;
+pub mod called;
 pub mod ciiu;
 pub mod companies;
 pub mod contracts;
@@ -24,7 +25,7 @@ use traza_web::{App, Routes};
 
 pub use hooks::Hooks;
 pub use lists::{Screened, Subject, screen};
-pub use ui::{files, parts, unread_all};
+pub use ui::{addresses, files, parts, roads, search_line, unread_all};
 
 /// Made-up tables with the columns of the real ones: public purchasing, the business registry and
 /// the Colombian lists. The international lists are read from their own formats in `lists`.

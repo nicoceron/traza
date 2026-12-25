@@ -73,8 +73,8 @@ export async function installation(settings: Record<string, string> = {}) {
         return (found.get(workspace) as { external_id: string }).external_id;
       }),
     /** Chooses where the data comes from, on the computer where Traza runs, and waits until it does. */
-    async supply(mode: string) {
-      const { code, err } = await run(path, ["datos", mode], own);
+    async supply(mode: string, ...tables: string[]) {
+      const { code, err } = await run(path, ["datos", mode, ...tables], own);
       if (code) throw new Error(err);
       while (!log().includes(`"supply":"${mode}"`)) await sleep(100);
     },

@@ -159,7 +159,7 @@ test("la página del método cuenta lo mismo que el buscador", async ({ page }) 
   const [tables, maps, portals] = [await of("Tablas"), await of("Mapas y capas"), await of("Portales")];
   expect(tables + maps + portals).toBe(22_120);
   await page.getByRole("contentinfo").getByRole("link", { name: "Método y límites" }).click();
-  await expect(title(page, "Cómo se hizo el Atlas")).toBeVisible();
+  await expect(title(page, "Método y límites")).toBeVisible();
   for (const [name, count] of [["Tablas de datos.gov.co", tables], ["Mapas y servicios geográficos", maps], ["Portales fuera del catálogo", portals]] as const) {
     await expect(page.getByRole("row").filter({ hasText: name })).toContainText(count.toLocaleString("es-CO", { useGrouping: "always" } as Intl.NumberFormatOptions));
   }

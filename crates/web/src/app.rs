@@ -62,6 +62,8 @@ pub enum Via {
     Local,
     Session,
     Bearer,
+    /// Nobody did. They read a page that is open to anyone.
+    Visitor,
 }
 
 /// The person or client behind a request.
@@ -314,6 +316,15 @@ impl Req {
             || Actor::public(&self.trace),
             |viewer| Actor::person(&viewer.principal, viewer.tenant.as_deref(), &self.trace),
         )
+    }
+
+    /// The current address, as whoever wants to come back to it needs it.
+    pub fn here(&self) -> String {
+        if self.query.is_empty() {
+            self.path.clone()
+        } else {
+            format!("{}?{}", self.path, self.query)
+        }
     }
 
     /// The current address with one query parameter replaced or removed, back on the first page.

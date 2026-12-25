@@ -10,7 +10,10 @@ use traza_web::{
     viewer,
 };
 
-use super::to_provider;
+use super::{
+    questions::{custom, free, questions},
+    to_provider,
+};
 use crate::{
     billing::Billing,
     plan::{Every, Measure, Plan, Product, plans},
@@ -43,8 +46,8 @@ async fn show(State(app): State<Shared>, Query(asked): Query<Asked>) -> Out<Resp
         }
     };
     let page = Page::new("Un precio por empresa", Section::None)
-        .plain()
-        .description("Cuánto cuesta Traza al mes y al año, y qué incluye cada plan.")
+        .canonical("/planes")
+        .description("Cuánto cuesta Traza al mes y al año, qué incluye cada plan y qué puedes ver gratis.")
         .lead(format!(
             "No cobramos por usuario. {} cubre hasta {}. El año cuesta lo mismo que diez meses.",
             trial.name,
@@ -57,10 +60,16 @@ async fn show(State(app): State<Shared>, Query(asked): Query<Asked>) -> Out<Resp
                 (columns(asked.interval, None, begin))
                 p { "Pruebas " (trial.name) " " (days) " días sin dar una tarjeta. Después eliges un plan, o sigues leyendo lo que guardaste." }
             }
+            div.cols { (free(&app)) (custom(&app)) }
             section { h2 { "Qué trae cada uno" } (comparison()) }
-            section { h2 { "Antes de pagar" } (conditions()) }
+            section { h2 { "Preguntas frecuentes" } (questions(&app)) }
         });
     Ok(to_provider(&app, page.into_response()))
+}
+
+/// What each plan costs by the month, for the first page of the service.
+pub fn prices() -> Html {
+    columns(Every::Month, None, |_| html! {})
 }
 
 /// Chooses between paying by the month and by the year.

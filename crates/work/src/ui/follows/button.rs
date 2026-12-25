@@ -1,6 +1,8 @@
 //! The button of the pages about something that can be followed.
 
+use traza_access::ui::begin;
 use traza_kit::{Result, text::excerpt};
+use traza_mail::mailer;
 use traza_web::{Caller, Follower, Html, Req, Topic, Via, html, ui};
 
 use crate::follow::{self, HERE, Kind, READ, href, made};
@@ -21,6 +23,11 @@ impl Follower for Follows {
 
 fn draw(caller: &Caller, topic: &Topic) -> Result<Html> {
     let kind = Kind::parse(topic.kind);
+    if caller.visits() {
+        // An account begins here and comes back to what they wanted to follow.
+        let text = if mailer(&caller.app).is_some() { "Seguir por correo" } else { "Seguir" };
+        return Ok(ui::btn(&begin(), text));
+    }
     let Some(kind) = kind.filter(|_| caller.can(READ) && caller.viewer.via != Via::Bearer) else {
         return Ok(html! {});
     };
@@ -29,17 +36,13 @@ fn draw(caller: &Caller, topic: &Topic) -> Result<Html> {
     if let Some(id) = caller.read(|tx| follow::mine(tx, made, kind, &subject.key))? {
         return Ok(ui::btn(&href(&id), labels(kind).1));
     }
-    let here = Req::current().map(|req| match req.query.as_str() {
-        "" => req.path.clone(),
-        query => format!("{}?{query}", req.path),
-    });
     Ok(ui::form(
         HERE,
         html! {
             (ui::hidden("tipo", kind))
             (ui::hidden("clave", topic.key))
             (ui::hidden("nombre", excerpt(topic.title, 280)))
-            @if let Some(here) = here { (ui::hidden("volver", here)) }
+            @if let Some(req) = Req::current() { (ui::hidden("volver", req.here())) }
             button.btn type="submit" { (labels(kind).0) }
         },
     ))

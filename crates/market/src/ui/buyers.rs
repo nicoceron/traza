@@ -17,7 +17,7 @@ use traza_web::{
 use super::{
     activity,
     address::{Address, Stage, YEARS, coverage, place, since, topic},
-    announced, files,
+    announced, files, front,
     parts::{
         EXTRA, MAIN, narrower, notice, on_pause, page_of, seller, sorting, sourced, step, unread,
         within, worth,
@@ -37,7 +37,7 @@ use crate::{
 };
 
 pub(super) fn routes() -> Routes {
-    Routes::new().page("/customers", page).page("/customers/archivo", file)
+    Routes::new().open("/customers", page).open("/customers/archivo", file)
 }
 
 /// Months ahead in which a purchase counts as soon.
@@ -66,8 +66,7 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
     let title = format!("Quién compra {}", topic(&search));
     let asked = Req::current().map(|req| req.query.clone()).unwrap_or_default();
     let button = follow(&caller, &Topic { kind: "search", key: &asked, title: &title });
-    let mut page =
-        Page::new(title, Section::Buyers).crumb("/customers", "Compradores").actions(button);
+    let mut page = front::page(title).actions(button);
     if let Ok(found) = &board.buyers {
         page = page.lead(summary(found, &search));
     }
@@ -290,7 +289,8 @@ async fn buyers(
         return (nothing(address, search), Vec::new());
     }
     let (shown, page, pages) = page_of(&found.buyers, address.pagina);
-    let (proof, paces) = tokio::join!(proof(app, search, shown), paces(app, shown));
+    let keys = shown.iter().map(|buyer| buyer.key.clone()).collect();
+    let (proof, paces) = tokio::join!(proof(app, search, shown), paces(app, keys));
     let comparable = payments::possible(app).unwrap_or(false);
     let known = |order: &&Order| **order != Order::Pays || comparable;
     let orders: Vec<Order> = Order::ALL.iter().filter(known).copied().collect();
@@ -304,7 +304,7 @@ async fn buyers(
         }
         let mut row = row(address, &buyer, mine.first().copied(), board.open(&buyer.key));
         if let Some((paces, _)) = &paces {
-            row.insert(3, cell_of(&buyer.key, paces.get(&buyer.key)));
+            row.insert(3, cell_of(&buyer.key, &buyer.name, paces.get(&buyer.key)));
         }
         row
     });
@@ -343,8 +343,10 @@ async fn proof(app: &Shared, search: &Search, shown: &[Buyer]) -> Option<Contrac
 
 /// How long the buyers in view take to pay: from the comparison when it is ready, and from the
 /// source otherwise. The page can do without it.
-async fn paces(app: &Shared, shown: &[Buyer]) -> Option<(BTreeMap<String, Pace>, Vec<Evidence>)> {
-    let keys: Vec<String> = shown.iter().map(|buyer| buyer.key.clone()).collect();
+pub async fn paces(
+    app: &Shared,
+    keys: Vec<String>,
+) -> Option<(BTreeMap<String, Pace>, Vec<Evidence>)> {
     let app = app.clone();
     let read = within(EXTRA, async move {
         let Some(board) = payments::board(&app)? else { return paces_of(&app, &keys).await };

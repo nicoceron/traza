@@ -11,8 +11,9 @@ use traza_db::Key;
 use traza_kit::{Check, Error, List, Result, Str, digest, time, unchecked};
 use traza_net::Evidence;
 use traza_web::{
-    App, Caller, Form, Html, Out, Query, Response, Routes, html, options, redirect_with,
+    App, Caller, Form, Html, Out, Query, Response, Routes, ToHtml, html, options, redirect_with,
     ui::{self, Choice},
+    viewer,
 };
 
 use super::{
@@ -38,18 +39,28 @@ pub(super) fn routes() -> Routes {
     Routes::new().form("/customers/guardar", save)
 }
 
+/// Whether the person behind this request can keep what they choose. The others only read.
+pub fn allowed() -> bool {
+    viewer().is_some_and(|viewer| viewer.can("case:create"))
+}
+
 /// The checkbox that adds a record to what will be saved.
-pub fn pick(record: &str, label: impl traza_web::ToHtml, on: bool) -> Html {
+pub fn pick(record: &str, label: impl ToHtml, on: bool) -> Html {
     html! {
-        label.option {
-            input type="checkbox" name="registro" value=(record) form=(FORM) checked[on];
-            span { (label) }
-        }
+        @if allowed() {
+            label.option {
+                input type="checkbox" name="registro" value=(record) form=(FORM) checked[on];
+                span { (label) }
+            }
+        } @else { (label) }
     }
 }
 
 /// Fields that turn the chosen records into an opportunity.
 pub fn form(address: &Address, stage: Stage, buyer: Option<&str>, title: &str) -> Html {
+    if !allowed() {
+        return html! {};
+    }
     let action = address.link("/customers/guardar", &[("etapa", stage.as_str())]);
     let kinds: Vec<Choice> = options!(Offering);
     html! {

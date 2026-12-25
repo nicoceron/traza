@@ -53,6 +53,7 @@ pub(super) fn without(has: Allowance, part: &str, comes: impl Fn(&Plan) -> bool)
             let first = first.map(|other| format!(" Eso empieza en el plan {}.", other.name));
             format!("El plan {} no incluye {part}.{}", plan.name, first.unwrap_or_default())
         }
+        Allowance::Visitor => "Para esto necesitas una cuenta con un plan.".into(),
         _ => "Para esto necesitas un plan. Todo lo guardado se puede seguir leyendo.".into(),
     };
     Error::forbidden("PLAN_WITHOUT_PART", message)

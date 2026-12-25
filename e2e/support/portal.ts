@@ -14,6 +14,13 @@ import { NOWHERE } from "./program.ts";
 import { json, listen } from "./server.ts";
 
 export const HOST = "www.datos.gov.co";
+/** The tables of each group that a complete copy may bring. */
+export const COPIES = {
+  pagos: ["uymx-8p3j"],
+  contratos: ["jbjy-vk9h", "qmzu-gj57", "u8cx-r425", "u99c-7mfm", "gjp9-cutm", "mfmm-jqmq"],
+  compras: ["p6dx-8zbt", "wi7w-2nvm", "b28v-edj8", "9sue-ezhx", "rgxm-mmea", "3hdv-smhz"],
+  gasto: ["it5q-hg94", "4n4q-k399", "4f7r-epif", "uwns-mbwd", "5c7g-ptic"],
+};
 const CRATES = join(import.meta.dirname, "../../crates");
 
 /** The same shape as the sample tables that each part of Traza brings. */
@@ -100,6 +107,12 @@ export class Portal {
     const lines = zstdDecompressSync(packed).toString().split("\n");
     const tables = lines.filter((line) => wanted.has(line.slice(7, 16))).map((line) => JSON.parse(line));
     return tables.map(({ id, name, cols }) => ({ dataset: id, name, columns: cols.map((col: string[]) => [col[0], col[2]]), rows: [] }));
+  }
+
+  /** The made-up rows in tables as wide as the real ones, because a complete copy asks for more columns. */
+  static async whole(datasets: string[]): Promise<Table[]> {
+    const samples = new Map((await Portal.samples()).map(({ dataset, rows }) => [dataset, rows]));
+    return (await Portal.described(datasets)).map((table) => ({ ...table, rows: samples.get(table.dataset) ?? [] }));
   }
 
   async open() {

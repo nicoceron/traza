@@ -19,6 +19,9 @@ use parking_lot::{Condvar, Mutex};
 use rusqlite::{Connection, OpenFlags, functions::FunctionFlags};
 use traza_kit::{At, Error, Result, sha256};
 
+/// Days that the daily copy of an installation stays. Its privacy page says it too.
+pub const COPY_DAYS: usize = 14;
+
 pub use actor::{Actor, Principal, ROLES, Role, permissions_for};
 pub use audit::{AuditEvent, AuditInput, ChainCheck, Event, HashRef, ResourceRef, sealed};
 pub use lease::Lease;

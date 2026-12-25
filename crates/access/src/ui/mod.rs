@@ -9,19 +9,23 @@ mod letters;
 mod mailed;
 mod person;
 mod plans;
+mod questions;
+mod security;
 mod start;
 mod subscription;
 mod team;
 mod uses;
 
 use traza_web::{
-    App, Caller, Html, Page, Response, Routes, Via, forms_to, html,
-    ui::{self, Section},
+    App, Caller, Html, Page, Req, Response, Routes, Via, forms_to, html,
+    ui::{self, Section, link_with},
+    viewer,
 };
 
-use crate::{login, oidc::Provider, sells};
+use crate::{login, oidc::Provider, plan::plans, sells};
 
 pub use keys::integration_tabs;
+pub use plans::prices;
 pub use uses::plan_uses;
 
 pub(crate) fn routes() -> Routes {
@@ -38,6 +42,31 @@ pub(crate) fn routes() -> Routes {
         .merge(clients::routes())
         .merge(letters::routes())
         .merge(legal::routes())
+        .merge(security::routes())
+}
+
+/// Where an account of the hosted service begins.
+pub const BEGIN: &str = "/entrar?crear=1";
+
+/// One of the doors, for someone who will want to be at `back` afterwards.
+fn towards(door: &str, back: Option<&str>) -> String {
+    back.map_or_else(|| door.to_owned(), |back| link_with(door, "volver", back))
+}
+
+/// Where a visitor begins an account that opens on the page they are reading.
+pub fn begin() -> String {
+    towards(BEGIN, Req::current().map(|req| req.here()).as_deref())
+}
+
+/// The buttons of a notice about what a plan has. A visitor can try it right away.
+pub fn offer() -> Html {
+    let (_, days) = plans().trial();
+    html! {
+        div.row {
+            @if viewer().is_none() { (ui::small_btn(&begin(), &format!("Probar {days} días"))) }
+            (ui::small_btn("/planes", "Ver los planes"))
+        }
+    }
 }
 
 /// Whether a text could be the token of an invitation or of an entry link.

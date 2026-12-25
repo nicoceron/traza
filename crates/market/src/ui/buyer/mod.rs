@@ -5,11 +5,15 @@ mod coming;
 mod contracts;
 mod found;
 mod habits;
+mod open;
 
 use std::collections::BTreeMap;
 
 use rust_decimal::{Decimal, prelude::ToPrimitive};
-use traza_access::plan::{self, Product};
+use traza_access::{
+    plan::{self, Product},
+    ui::offer,
+};
 use traza_kit::{
     Result, fmt, nit,
     text::{capital, slug},
@@ -41,7 +45,11 @@ use crate::{
 use found::Found;
 
 pub(super) fn routes() -> Routes {
-    Routes::new().page("/customers/{buyer}", page).page("/customers/{buyer}/archivo", file)
+    Routes::new()
+        .open("/customers/{buyer}", page)
+        .open("/customers/{buyer}/archivo", file)
+        .open("/entidades/{body}", open::page)
+        .open("/entidades/{body}/archivo", open::file)
 }
 
 /// What the address asks for. Without a plan, only the last twelve months.
@@ -62,17 +70,21 @@ async fn file(
 ) -> Out<Response> {
     caller.require("entity:read")?;
     let (search, _) = asked(&caller, &address)?;
-    let (contracts, after) = found::signed(&caller.app, &search, &key).await;
+    Ok(sheet(&caller, &key, &address, &search).await?)
+}
+
+async fn sheet(caller: &Caller, key: &str, address: &Address, search: &Search) -> Result<Response> {
+    let (contracts, after) = found::signed(&caller.app, search, key).await;
     let contracts = contracts?;
     // Only those that changed cannot be told without reading the changes.
     let after = if address.cambio.is_some() { Some(after?) } else { after.ok() };
     let names = contracts.buyer_names();
-    let name = format!("contratos-{}", slug(names.first().unwrap_or(&key)));
-    let rows = contracts::asked(&address, &contracts, after.as_ref());
+    let name = format!("contratos-{}", slug(names.first().map_or(key, String::as_str)));
+    let rows = contracts::asked(address, &contracts, after.as_ref());
     let sheet = files::contracts(rows, after.as_ref());
     let read = after.iter().flat_map(|after| after.evidence());
     let read = std::iter::once(&contracts.evidence).chain(read);
-    Ok(files::send(&caller, address.formato, &name, sheet, read)?)
+    files::send(caller, address.formato, &name, sheet, read)
 }
 
 async fn page(
@@ -101,7 +113,7 @@ async fn page(
     let names = contracts.buyer_names();
     let name = names.first().map_or("Entidad compradora", String::as_str);
     let rhythm = contracts.rhythm();
-    let saves = about && !contracts.contracts.is_empty();
+    let saves = about && !contracts.contracts.is_empty() && save::allowed();
     let open = found.processes.as_ref().and_then(|found| found.as_ref().ok());
     let lead = html! {
         (lead(contracts, &rhythm, &search))
@@ -152,7 +164,7 @@ fn closed() -> Html {
         "Aquí están sus últimos 12 meses",
         html! {
             p { "Con un plan ves hasta cinco años, cada factura con sus fechas y cómo se compara con las demás entidades." }
-            div.row { (ui::small_btn("/planes", "Ver los planes")) }
+            (offer())
         },
     )
 }

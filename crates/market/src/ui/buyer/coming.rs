@@ -12,6 +12,7 @@ use crate::{
         address::{Address, Stage},
         announced::{closing, source_link, starting},
         parts::{amount, unread_part},
+        save,
     },
 };
 
@@ -30,7 +31,9 @@ pub fn processes(address: &Address, found: &Result<Announced>) -> Html {
                 },
                 Ok(found) => {
                     (ui::table(columns).label("Procesos abiertos").rows(found.items.iter().map(row)))
-                    (ui::small_btn(&address.link("/customers", &[("etapa", Stage::Processes.as_str())]), "Elegir procesos para guardar"))
+                    @if save::allowed() {
+                        (ui::small_btn(&address.link("/customers", &[("etapa", Stage::Processes.as_str())]), "Elegir procesos para guardar"))
+                    }
                 }
             }
         }
@@ -53,7 +56,9 @@ pub fn plans(address: &Address, found: &Result<Announced>) -> Html {
                 },
                 Ok(found) => {
                     (ui::table(columns).label("Planes de compra").rows(found.items.iter().map(row)))
-                    (ui::small_btn(&address.link("/customers", &[("etapa", Stage::Plans.as_str())]), "Elegir planes para guardar"))
+                    @if save::allowed() {
+                        (ui::small_btn(&address.link("/customers", &[("etapa", Stage::Plans.as_str())]), "Elegir planes para guardar"))
+                    }
                 }
             }
         }

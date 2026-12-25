@@ -1,7 +1,8 @@
 //! The lists of the market as files: the rows that a page shows, all of them and not only those
 //! of one of its pages, each with the table that it came from.
 
-use traza_kit::{Result, text::capital, time};
+use traza_access::plan;
+use traza_kit::{Result, fmt, text::capital, time};
 use traza_net::{Evidence, Lake};
 use traza_reports::tabular::{Cell, Format, Sheet};
 use traza_web::{Caller, Html, Req, Response, html, ui};
@@ -25,9 +26,16 @@ use crate::{
 /// Licence of every table that this slice reads. It asks whoever shares the rows to name it.
 const LICENCE: &str = "CC BY-SA 4.0";
 
-/// Ways of taking the list in view away, with everything that its address asks for.
-pub fn downloads() -> Html {
+/// Rows that somebody without a plan has of a list with `count`, when it has more.
+pub fn cut(count: usize) -> Option<usize> {
+    plan::rows().filter(|free| count > *free)
+}
+
+/// Ways of taking the list in view away, with everything that its address asks for. It has `count`
+/// rows.
+pub fn downloads(count: usize) -> Html {
     let Some(req) = Req::current() else { return html! {} };
+    let what = cut(count).map(|free| format!("las primeras {} ", fmt::int(free as u64)));
     let href = |format: &Format| {
         let here = req.with_param("formato", Some(format.as_str()));
         here.replacen(&req.path, &format!("{}/archivo", req.path), 1)
@@ -35,22 +43,33 @@ pub fn downloads() -> Html {
     html! {
         div.row {
             @for format in Format::ALL {
-                a.btn.small href=(href(format)) data-file { "Descargar en " (format.label()) }
+                a.btn.small href=(href(format)) data-file {
+                    "Descargar " (what.as_deref().unwrap_or_default()) "en " (format.label())
+                }
             }
         }
     }
 }
 
-/// What goes under a list of `count` rows: its other pages, and the file with all of them.
+/// What goes under a list of `count` rows: its other pages, and the file with all of them. Without
+/// a plan both have only the first ones, and it says so.
 pub fn under(count: usize, page: usize, pages: usize) -> Html {
     html! {
         (ui::pager_for(page, pages))
-        @if count > 1 { (downloads()) }
+        @if let Some(free) = cut(count) {
+            p {
+                "Sin un plan ves las primeras " (fmt::int(free as u64)) " de "
+                (fmt::count(count as u64, "fila", "filas")) ". "
+                a href="/planes" { "Ver los planes" }
+            }
+        }
+        @if count > 1 { (downloads(count)) }
     }
 }
 
 /// Sends a list as a file called `traza-{name}`. The last column says where its rows came from,
-/// so it is still there when somebody copies only a part.
+/// so it is still there when somebody copies only a part. Without a plan the file has only the
+/// first rows, and both its name and that column tell it.
 pub fn send<'a>(
     caller: &Caller,
     format: Option<Format>,
@@ -58,10 +77,17 @@ pub fn send<'a>(
     mut sheet: Sheet,
     evidence: impl IntoIterator<Item = &'a Evidence>,
 ) -> Result<Response> {
-    let credit = Cell::Text(credit(caller.get(), evidence));
+    let (mut credit, mut name) = (credit(caller.get(), evidence), name.to_owned());
+    let count = sheet.rows.len();
+    if let Some(free) = cut(count) {
+        sheet.rows.truncate(free);
+        credit = format!("Primeras {free} filas de {count}. {credit}");
+        name = format!("{name}-primeras-{free}");
+    }
+    let credit = Cell::Text(credit);
     sheet.names.push("Fuente".into());
     sheet.rows.iter_mut().for_each(|row| row.push(credit.clone()));
-    sheet.send(caller, format.unwrap_or_default(), name)
+    sheet.send(caller, format.unwrap_or_default(), &name)
 }
 
 /// `SECOP II, contratos, leído el 25 dic 2026 en https://…, licencia CC BY-SA 4.0`

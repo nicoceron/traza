@@ -3,6 +3,7 @@
 # Reaching one stops new uses of that kind. It never hides saved work nor adds a charge.
 
 pesos = false             # true shows the prices in pesos, for whoever can send a Colombian invoice
+custom_usd_year = 9000    # least that a contract outside the plans costs; without this line no price is named
 
 [trial]                   # what a new workspace has from its first day, without a card
 plan = "equipo"

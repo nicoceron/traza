@@ -105,7 +105,7 @@ impl Address {
     pub fn part(&self, stage: Stage) -> String {
         let here = Req::current().filter(|_| stage == self.stage());
         match here {
-            Some(req) if !req.query.is_empty() => format!("{}?{}", req.path, req.query),
+            Some(req) if !req.query.is_empty() => req.here(),
             _ if stage == Stage::Buyers => self.link("/customers", &[]),
             _ => self.link("/customers", &[("etapa", stage.as_str())]),
         }

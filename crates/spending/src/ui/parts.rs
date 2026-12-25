@@ -153,7 +153,7 @@ impl Parts {
             section {
                 h2 { "Todas las cuentas de este reporte" }
                 p { "Cada gasto con su cuenta, su sector, la fuente del dinero y su proyecto." }
-                (sheets::downloads())
+                (sheets::downloads(detail.lines.len()))
             }
         }
     }

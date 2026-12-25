@@ -3,12 +3,15 @@
 use std::sync::Arc;
 
 use serde::Deserialize;
-use traza_access::plan::{self, Product};
+use traza_access::{
+    plan::{self, Product},
+    ui::offer,
+};
 use traza_kit::{Error, Result, Str, fmt, text::fold, unchecked};
 use traza_reports::tabular::Format;
 use traza_web::{
     Caller, Html, Out, Page, Query, Response, html,
-    ui::{self, Cell, Column, Section, Tone, cell, num},
+    ui::{self, Cell, Column, Tone, cell, num},
 };
 
 use super::{
@@ -19,8 +22,8 @@ use crate::{
     payments::{self, Board, Entry, LEAST, Pace},
     places,
     ui::{
-        files,
-        parts::{notice, page_of, sorting, sourced, step, unread},
+        files, front,
+        parts::{notice, page_of, sorting, sourced, unread},
     },
 };
 
@@ -50,8 +53,7 @@ async fn read(caller: &Caller) -> Result<Option<Arc<Board>>> {
 
 pub async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
     caller.require("entity:read")?;
-    let page = Page::new("Cuánto tardan en pagar las entidades", Section::Buyers)
-        .crumb("/customers", "Compradores");
+    let page = front::page("Cuánto tardan en pagar las entidades");
     if !plan::opens(&caller, Product::Buyer) {
         return Ok(page.body(closed()));
     }
@@ -82,7 +84,7 @@ pub async fn file(caller: Caller, Query(address): Query<Address>) -> Out<Respons
 }
 
 /// All of them together, which is what each one is compared with.
-fn summary(board: &Board) -> String {
+pub fn summary(board: &Board) -> String {
     let bodies = fmt::count(board.entries.len() as u64, "entidad pagó", "entidades pagaron");
     let start = format!("En los últimos 12 meses {bodies} {LEAST} facturas de empresas o más.");
     match (board.all.half(), board.all.most()) {
@@ -187,13 +189,13 @@ pub fn beside(board: &Board, key: &str) -> Option<String> {
     })
 }
 
-/// How long a body takes, for a list of buyers.
-pub fn cell_of(key: &str, pace: Option<&Pace>) -> Cell {
+/// How long a body takes, for a list of them.
+pub fn cell_of(key: &str, name: &str, pace: Option<&Pace>) -> Cell {
     let days = |days: u32| fmt::count(days, "día", "días");
     cell(html! {
         @match pace.and_then(|pace| pace.half().zip(pace.most())) {
             Some((half, most)) => {
-                a href={ "/customers/" (step(key)) "#pagos" } { (days(half)) }
+                a href={ (front::href(key, name)) "#pagos" } { (days(half)) }
                 small { "Tres de cada cuatro, en " (days(most)) }
             }
             None => span.muted { "Pocas facturas" },
@@ -224,7 +226,8 @@ fn closed() -> Html {
         "La comparación viene con un plan",
         html! {
             p { "Sin plan puedes ver cuánto tardó cada entidad en los últimos 12 meses, en su propia página." }
-            div.row { (ui::small_btn("/planes", "Ver los planes")) (ui::small_btn("/customers", "Buscar una entidad")) }
+            p { a href="/entidades" { "Buscar una entidad" } }
+            (offer())
         },
     )
 }

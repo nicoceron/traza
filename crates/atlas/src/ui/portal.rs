@@ -67,7 +67,7 @@ pub fn page(atlas: &Atlas, entry: &Entry, at: usize) -> Page {
         })
         .origin(
             Origin::new("Lista de portales públicos de Traza")
-                .note("Descrita a mano a partir de la página de cada portal. No se ha descargado ningún dato"),
+                .note("Descrita a mano a partir de la página de cada portal"),
         );
     if let Some(record) = entry.record {
         page = page.crumb(format!("/sources?tema={}", record.topic.id), record.topic.label);

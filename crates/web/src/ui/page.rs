@@ -1,10 +1,12 @@
+//! A page: its heading, its body, where it comes from and what search engines read about it.
+
 use axum::response::{IntoResponse, Response};
 use http::StatusCode;
 use maud::{DOCTYPE, Html, ToHtml, html};
-use traza_kit::{At, Error, Kind, fmt, time};
+use traza_kit::{At, time};
 
-use super::parts::joined;
-use crate::{Req, assets};
+use super::{parts::joined, shell};
+use crate::{Req, Welcome, assets};
 
 /// Where a page lives in the navigation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -27,50 +29,6 @@ pub enum Section {
     None,
 }
 
-struct Entry {
-    section: Section,
-    href: &'static str,
-    label: &'static str,
-    permission: Option<&'static str>,
-}
-
-const fn entry(section: Section, href: &'static str, label: &'static str) -> Entry {
-    Entry { section, href, label, permission: None }
-}
-
-const fn guarded(
-    section: Section,
-    href: &'static str,
-    label: &'static str,
-    permission: &'static str,
-) -> Entry {
-    Entry { section, href, label, permission: Some(permission) }
-}
-
-const MAIN: &[Entry] = &[
-    entry(Section::Home, "/", "Inicio"),
-    entry(Section::Buyers, "/customers", "Compradores"),
-    entry(Section::Suppliers, "/suppliers", "Proveedores"),
-    entry(Section::Screening, "/screening", "Verificar"),
-    guarded(Section::Cases, "/cases", "Casos", "case:read"),
-    entry(Section::Territory, "/markets", "Territorio"),
-    entry(Section::Map, "/geo", "Mapa"),
-    entry(Section::Atlas, "/sources", "Atlas de fuentes"),
-];
-
-const FOLLOW: &[Entry] = &[
-    guarded(Section::Review, "/review-queue", "Por revisar", "case:read"),
-    guarded(Section::Work, "/work", "Seguimiento", "entity:read"),
-    guarded(Section::Research, "/investigations", "Investigaciones", "investigation:read"),
-    guarded(Section::Scenarios, "/scenarios", "Escenarios", "case:read"),
-    guarded(Section::Lists, "/lists", "Listas propias", "private_list:screen"),
-];
-
-const SETTINGS: Entry = entry(Section::Settings, "/ajustes", "Ajustes");
-
-/// How many links fit at the bottom of a phone. The others open from "Más".
-const ON_PHONES: usize = 4;
-
 /// A source a page relies on, shown in its margin with its cut-off.
 #[derive(Debug, Clone)]
 pub struct Origin {
@@ -78,11 +36,12 @@ pub struct Origin {
     pub href: Option<String>,
     pub at: Option<At>,
     pub note: Option<String>,
+    invented: bool,
 }
 
 impl Origin {
     pub fn new(name: impl Into<String>) -> Self {
-        Self { name: name.into(), href: None, at: None, note: None }
+        Self { name: name.into(), href: None, at: None, note: None, invented: false }
     }
     #[must_use]
     pub fn href(mut self, href: impl Into<String>) -> Self {
@@ -100,19 +59,25 @@ impl Origin {
         self.note = Some(note.into());
         self
     }
+    /// Its rows are examples that Traza brings, so nothing that comes from them is true.
+    #[must_use]
+    pub fn invented(mut self) -> Self {
+        self.invented = true;
+        self.note("Datos de ejemplo, inventados")
+    }
+
+    fn line(&self) -> Html {
+        html! {
+            @match &self.href {
+                Some(href) if href.starts_with('/') => a href=(href) { (self.name) },
+                Some(href) => a href=(href) rel="noopener noreferrer" target="_blank" { (self.name) },
+                None => (self.name),
+            }
+            @if let Some(at) = self.at { ", leída el " (time::moment(at)) }
+            @if let Some(note) = &self.note { ". " (note) }
+        }
+    }
 }
-
-/// State of the connection to public sources, shown in the top bar.
-pub struct Live {
-    pub on: bool,
-    pub label: String,
-}
-
-/// Service that tells the top bar how data is being read.
-pub struct LiveStatus(pub Box<dyn Fn() -> Live + Send + Sync>);
-
-/// Service that tells the foot of every page how many answers the viewer has not read.
-pub struct HelpStatus(pub Box<dyn Fn(&Req) -> usize + Send + Sync>);
 
 /// A full page. Handlers return it and the layout adds the rest.
 pub struct Page {
@@ -129,6 +94,7 @@ pub struct Page {
     styles: Vec<&'static str>,
     status: StatusCode,
     description: Option<String>,
+    canonical: Option<String>,
 }
 
 impl Page {
@@ -147,6 +113,7 @@ impl Page {
             styles: Vec::new(),
             status: StatusCode::OK,
             description: None,
+            canonical: None,
         }
     }
 
@@ -217,6 +184,12 @@ impl Page {
         self.description = Some(text.into());
         self
     }
+    /// The one address where search engines keep this page. They keep no page without it.
+    #[must_use]
+    pub fn canonical(mut self, path: impl Into<String>) -> Self {
+        self.canonical = Some(path.into());
+        self
+    }
 
     fn head(&self) -> Html {
         html! {
@@ -234,41 +207,96 @@ impl Page {
     }
 
     /// Provenance in the sheet margin, as on a printed map.
-    fn margin(&self) -> Html {
+    fn margin(&self, req: Option<&Req>) -> Html {
         html! {
             footer.margin {
                 @if !self.origins.is_empty() {
                     div {
                         strong { "Fuentes de esta página" }
-                        ul {
-                            @for origin in &self.origins {
-                                li {
-                                    @match &origin.href {
-                                        Some(href) if href.starts_with('/') => a href=(href) { (origin.name) },
-                                        Some(href) => a href=(href) rel="noopener noreferrer" target="_blank" { (origin.name) },
-                                        None => (origin.name),
-                                    }
-                                    @if let Some(at) = origin.at { ", leída el " (time::moment(at)) }
-                                    @if let Some(note) = &origin.note { ". " (note) }
-                                }
-                            }
-                        }
+                        ul { @for origin in &self.origins { li { (origin.line()) } } }
                     }
                 }
-                div.foot {
-                    a href="/metodo" { "Método y límites" }
-                    a href="/terminos" { "Términos" }
-                    a href="/privacidad" { "Privacidad" }
-                    (help())
-                }
+                (shell::foot(req))
             }
         }
     }
 
+    /// What search engines and link previews read. A page without an address of its own is never
+    /// kept by anybody, and neither is one with made-up data.
+    fn known(&self, req: &Req, welcome: &Welcome) -> Html {
+        let own = self.canonical.as_ref().map(|path| req.app.cfg.link(path));
+        html! {
+            @if own.is_none() || !welcome.real(&req.app) {
+                meta name="robots" content="noindex, follow";
+            }
+            @if let Some(own) = own {
+                link rel="canonical" href=(own);
+                meta property="og:type" content="website";
+                meta property="og:site_name" content="Traza";
+                meta property="og:locale" content="es_CO";
+                meta property="og:title" content=(self.title);
+                @if let Some(text) = &self.description { meta property="og:description" content=(text); }
+                meta property="og:url" content=(own);
+                meta property="og:image" content=(req.app.cfg.link(&assets::url("compartir.png")));
+                meta property="og:image:width" content="1200";
+                meta property="og:image:height" content="630";
+                meta name="twitter:card" content="summary_large_image";
+            }
+        }
+    }
+
+    fn content(&self, req: Option<&Req>, warning: Html) -> Html {
+        html! {
+            main id="contenido" {
+                (warning)
+                @if self.heading { (self.head()) }
+                (self.body)
+            }
+            (self.margin(req))
+        }
+    }
+
+    /// The page inside the parts of Traza for whoever has come in, inside its public side for a
+    /// visitor, or alone.
+    fn framed(&self, req: Option<&Req>) -> Html {
+        let viewer = req.and_then(|req| Some((req, req.viewer.as_ref()?)));
+        let welcome = req.and_then(|req| Some((req, req.app.welcome()?)));
+        if self.plain || viewer.is_none() && welcome.is_none() {
+            let header = html! { header.bar { (shell::brand()) } };
+            return html! { div.plain { (header) (self.content(req, html! {})) } };
+        }
+        if let Some((req, viewer)) = viewer {
+            let paying = req.path.starts_with("/suscripcion");
+            let warning = if paying {
+                html! {}
+            } else {
+                shell::warning(viewer)
+            };
+            return html! {
+                div.shell {
+                    (shell::bar(req, viewer))
+                    (shell::rail(self.section, viewer))
+                    div.sheet {
+                        div.ruler aria-hidden="true" {}
+                        (self.content(Some(req), warning))
+                    }
+                }
+            };
+        }
+        let front = welcome.map(|(req, welcome)| shell::front(req, welcome));
+        let invented = self.origins.iter().any(|origin| origin.invented);
+        let warning = if invented {
+            shell::made_up()
+        } else {
+            html! {}
+        };
+        html! { div.plain { @if let Some(front) = front { (front) } (self.content(req, warning)) } }
+    }
+
     fn render_with(&self, req: Option<&Req>) -> Html {
-        let viewer = req.and_then(|req| req.viewer.as_ref());
         let flash = req.and_then(|req| req.flash.as_ref());
-        let path = req.map(|req| req.path.as_str()).unwrap_or_default();
+        let public = req.filter(|req| req.viewer.is_none());
+        let public = public.and_then(|req| Some((req, req.app.welcome()?)));
         let title =
             if self.title == "Traza" { "Traza".into() } else { format!("{} | Traza", self.title) };
         html! {
@@ -279,6 +307,7 @@ impl Page {
                     meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover";
                     title { (title) }
                     @if let Some(text) = &self.description { meta name="description" content=(text); }
+                    @if let Some((req, welcome)) = public { (self.known(req, welcome)) }
                     meta name="theme-color" content="#14342b";
                     link rel="icon" href="/icono.svg" type="image/svg+xml";
                     link rel="manifest" href="/site.webmanifest";
@@ -290,31 +319,7 @@ impl Page {
                 }
                 body {
                     a.skip href="#contenido" { "Saltar al contenido" }
-                    @if self.plain {
-                        div.plain {
-                            header.bar { (brand()) }
-                            main id="contenido" {
-                                @if self.heading { (self.head()) }
-                                (self.body)
-                            }
-                            (self.margin())
-                        }
-                    } @else {
-                        div.shell {
-                            (bar(req))
-                            (rail(self.section, viewer))
-                            div.sheet {
-                                div.ruler aria-hidden="true" {}
-                                main id="contenido" {
-                                    @if let Some(viewer) = viewer
-                                        && !path.starts_with("/suscripcion") { (warning(viewer)) }
-                                    @if self.heading { (self.head()) }
-                                    (self.body)
-                                }
-                                (self.margin())
-                            }
-                        }
-                    }
+                    (self.framed(req))
                     @if let Some(flash) = flash {
                         div.flash role="status" {
                             span { (flash.0) }
@@ -332,196 +337,4 @@ impl IntoResponse for Page {
         let req = Req::current();
         (self.status, self.render_with(req.as_deref())).into_response()
     }
-}
-
-/// What every page says about the plan of the workspace, so nobody writes something they cannot
-/// save nor finds out too late.
-fn warning(viewer: &crate::Viewer) -> Html {
-    let told = |text: &str, href: &str, action: &str| {
-        super::note(super::Tone::Warn, "", html! { (text) " " a href=(href) { (action) } })
-    };
-    match &viewer.news {
-        Some(news) => told(&news.text, news.href, news.action),
-        None if viewer.suspended => told(
-            "Este espacio no tiene un plan activo. Puedes consultar todo, pero no guardar cambios.",
-            "/suscripcion",
-            "Ver los planes",
-        ),
-        None => html! {},
-    }
-}
-
-fn brand() -> Html {
-    html! { a.brand href="/" aria-label="Traza, inicio" { (logo()) span { "traza" } } }
-}
-
-fn logo() -> Html {
-    Html::from_already_escaped_const(
-        r##"<svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15.400 3.200c6.800-1.100 13 3.500 13.300 10.400.2 7.300-4.900 14.500-12.700 14.400C8.400 27.900 3.400 22.300 3.600 15.500 3.900 9 8.900 4.200 15.400 3.200Z" opacity=".55"/><path d="M15.700 9c4.100-.7 7.600 2 7.600 5.800 0 4.300-3 8.100-7.600 8-4.200-.1-7-3.100-6.800-7 .2-3.600 3-6.200 6.800-6.800Z"/></g><path d="M1.500 27 30.500 5" stroke="#ff7dbd" stroke-width="3" stroke-dasharray="8 3 1.800 3" fill="none"/></svg>"##,
-    )
-}
-
-fn bar(req: Option<&Req>) -> Html {
-    let viewer = req.and_then(|req| req.viewer.as_ref());
-    let live = req.and_then(|req| req.app.find::<LiveStatus>()).map(|status| (status.0)());
-    html! {
-        header.bar {
-            (brand())
-            form.omni action="/search" method="get" role="search" aria-label="Todo Traza" {
-                svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" {
-                    circle cx="7" cy="7" r="5.200" {} path d="m11 11 4 4" {}
-                }
-                input type="search" name="q" maxlength="120" autocomplete="off" spellcheck="false"
-                    placeholder="Busca un caso, empresa, NIT, municipio o fuente"
-                    aria-label="Buscar en Traza" role="combobox" aria-expanded="false"
-                    aria-controls="sugerencias" aria-autocomplete="list";
-                kbd aria-hidden="true" { "/" }
-                div.suggest {}
-            }
-            div.side {
-                @if let Some(live) = live {
-                    a href="/datos" title="Cómo está leyendo datos Traza" {
-                        (super::mark(if live.on { super::Mark::Full } else { super::Mark::Open }, ""))
-                        span.who { (live.label) }
-                    }
-                }
-                @match viewer {
-                    Some(viewer) => {
-                        details.menu {
-                            summary aria-label={ (initials(&viewer.name)) ", tu cuenta" } { (initials(&viewer.name)) }
-                            div {
-                                p { strong { (viewer.name) } br; (viewer.workspace) }
-                                a href="/ajustes" { "Ajustes" }
-                                a href="/team" { "Equipo" }
-                                @if viewer.via == crate::Via::Session {
-                                    form method="post" action="/salir" data-native { button type="submit" { "Cerrar sesión" } }
-                                }
-                            }
-                        }
-                    }
-                    None => a href="/entrar" { "Entrar" },
-                }
-            }
-        }
-    }
-}
-
-/// Where to ask for help and where to say what should change, both about this very page.
-fn help() -> Html {
-    let req = Req::current();
-    let member = req.as_deref().filter(|req| req.viewer.is_some());
-    let unread = member.and_then(|req| Some((req.app.find::<HelpStatus>()?.0)(req)));
-    let unread = unread.filter(|unread| *unread > 0);
-    let about = |path: &str| {
-        let own =
-            |req: &&Req| req.path.starts_with("/support") || req.path.starts_with("/sugerencias");
-        let page = member.filter(|req| !own(req));
-        page.map_or_else(|| path.to_owned(), |req| link_with(path, "desde", &req.path))
-    };
-    html! {
-        a href=(about("/support")) {
-            "Ayuda"
-            @if let Some(unread) = unread {
-                ", " (fmt::count(unread as i64, "respuesta sin leer", "respuestas sin leer"))
-            }
-        }
-        @if member.is_some() { a href=(about("/sugerencias")) { "Sugerir un cambio" } }
-    }
-}
-
-/// An address with one parameter, whatever characters its value has.
-fn link_with(path: &str, name: &str, value: &str) -> String {
-    let query =
-        url::form_urlencoded::Serializer::new(String::new()).append_pair(name, value).finish();
-    format!("{path}?{query}")
-}
-
-fn initials(name: &str) -> String {
-    let letters: String =
-        name.split_whitespace().filter_map(|word| word.chars().next()).take(2).collect();
-    if letters.is_empty() { "T".into() } else { letters.to_uppercase() }
-}
-
-fn rail(section: Section, viewer: Option<&crate::Viewer>) -> Html {
-    let visible = |entry: &&Entry| {
-        entry.permission.is_none_or(|needed| viewer.is_some_and(|viewer| viewer.can(needed)))
-    };
-    let link = |entry: &Entry| {
-        html! {
-            li { a href=(entry.href) aria-current=[(entry.section == section).then_some("page")] { (entry.label) } }
-        }
-    };
-    let settings = viewer.map(|_| &SETTINGS);
-    let rest = || {
-        MAIN.iter()
-            .filter(visible)
-            .skip(ON_PHONES)
-            .chain(FOLLOW.iter().filter(visible))
-            .chain(settings)
-    };
-    html! {
-        nav.rail aria-label="Principal" {
-            ul {
-                @for entry in MAIN.iter().filter(visible) { (link(entry)) }
-                li.all {
-                    details.menu {
-                        summary data-here[rest().any(|entry| entry.section == section)] { "Más" }
-                        ul { @for entry in rest() { (link(entry)) } }
-                    }
-                }
-            }
-            @if viewer.is_some() {
-                h2 { "Trabajo" }
-                ul { @for entry in FOLLOW.iter().filter(visible) { (link(entry)) } }
-                h2 { "Espacio de trabajo" }
-                ul { (link(&SETTINGS)) }
-            }
-        }
-    }
-}
-
-/// Says what went wrong and what to do next.
-pub fn fault_page(error: &Error, trace: &str) -> Response {
-    let paid = error.code().starts_with("PLAN_") || error.is("SUBSCRIPTION_REQUIRED");
-    let (title, next) = match error.kind() {
-        _ if paid => ("El plan no alcanza para esto", "Lo que ya guardaron sigue como estaba."),
-        Kind::NotFound => ("No está aquí", "Revisa la dirección o búscalo arriba."),
-        Kind::Forbidden => {
-            ("No tienes acceso", "Pide a quien administra el espacio que cambie tu rol.")
-        }
-        Kind::Unauthorized => ("Tu sesión terminó", "Entra de nuevo para continuar."),
-        Kind::RateLimited => ("Vas muy rápido", "Espera un momento y vuelve a intentarlo."),
-        Kind::Unavailable => {
-            ("No está disponible en este momento", "Intenta de nuevo en unos minutos.")
-        }
-        Kind::Conflict => {
-            ("Esto cambió mientras lo veías", "Vuelve atrás y abre la versión actual.")
-        }
-        Kind::Validation | Kind::Invalid | Kind::Policy | Kind::TooLarge | Kind::MediaType => {
-            ("Falta corregir algo", "Vuelve atrás. Lo que escribiste sigue en el formulario.")
-        }
-        Kind::Internal | Kind::Integrity => (
-            "Algo falló en Traza",
-            "Intenta de nuevo. Si vuelve a pasar, pide ayuda con este error.",
-        ),
-    };
-    let reference = matches!(error.kind(), Kind::Internal | Kind::Integrity);
-    Page::new(title, Section::None)
-        .status(StatusCode::from_u16(error.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR))
-        .lead(error.message())
-        .body(html! {
-            div.stack {
-                p { (next) }
-                @if let Some(field) = error.field() { p.muted { "Campo " code { (field) } } }
-                @if reference { p.muted { "Referencia " code { (trace) } } }
-                div.row {
-                    a.btn.main href="/" { "Ir al inicio" }
-                    @if reference { a.btn href=(link_with("/support/nueva", "traza", trace)) { "Pedir ayuda con este error" } }
-                    @if error.is("LIVE_DATA_OFF") { a.btn href="/datos" { "Encender consultas en vivo" } }
-                    @else if error.kind() == Kind::Unavailable { a.btn href="/support" { "Ver el estado de Traza" } }
-                    @if paid { a.btn href="/suscripcion" { "Ver los planes" } }
-                }
-            }
-        })
-        .into_response()
 }

@@ -71,7 +71,7 @@ pub(crate) enum Arrival {
     /// A new session and the page to open.
     Inside { token: String, back: String },
     /// The same in a workspace that this person has just opened, with days of trial or without.
-    Opened { token: String, trial: bool },
+    Opened { token: String, back: String, trial: bool },
     /// Confirmed, with something left to choose. The secret goes to the browser.
     Choosing(String),
 }
@@ -312,11 +312,11 @@ pub(crate) fn switch(tx: &Tx, token: Option<&str>, tenant: &str) -> Result<Arriv
 
 /// Opens a workspace for the person who is choosing and enters it.
 pub(crate) fn open(tx: &Tx, secret: &str, form: &Open, earlier: Option<&str>) -> Result<Arrival> {
-    let confirmed: Confirmed = take(tx, secret, "verified")?.ok_or_else(expired)?;
-    let (principal, tenant) = workspace::open(tx, &confirmed.identity, form)?;
+    let Confirmed { identity, back } = take(tx, secret, "verified")?.ok_or_else(expired)?;
+    let (principal, tenant) = workspace::open(tx, &identity, form)?;
     let trial = term::best(tx, &tenant)?.is_some();
-    let token = session(tx, &confirmed.identity, (&principal, &tenant), earlier)?;
-    Ok(Arrival::Opened { token, trial })
+    let token = session(tx, &identity, (&principal, &tenant), earlier)?;
+    Ok(Arrival::Opened { token, back: back.unwrap_or_else(|| "/".into()), trial })
 }
 
 fn key(secret: &str) -> String {

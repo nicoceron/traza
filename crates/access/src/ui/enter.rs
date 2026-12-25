@@ -15,9 +15,9 @@ use traza_web::{
 };
 
 use super::{
-    is_token,
+    BEGIN, is_token,
     mailed::{self, Purpose},
-    sells, token_in,
+    sells, token_in, towards,
 };
 use crate::{
     api::{arrive, leave, trace},
@@ -77,7 +77,7 @@ async fn door(State(app): State<Shared>, Query(asked): Query<Asked>) -> Out<Resp
     } else if let Some(text) = asked.invitacion.as_ref().filter(|_| login::accounts(&app)) {
         invitation(&app, token_in(text), back)
     } else if asked.crear.is_some() && motive.is_none() && sells(&app) {
-        Ok(sign_up(&app))
+        Ok(sign_up(&app, back))
     } else {
         Ok(front(&app, motive, back))
     };
@@ -119,12 +119,13 @@ fn front(app: &Shared, motive: Option<Motive>, back: Option<&str>) -> Page {
         .body(html! {
             div.stack.narrow {
                 @if let Some(motive) = motive { (ui::note(Tone::Warn, "", motive.label())) }
+                @else if back.is_some_and(|back| back != "/") { (ui::note(Tone::Info, "", "Entra para abrir esa página.")) }
                 @if let Some(provider) = provider {
                     (go(provider, None, back, &format!("Entrar con {}", provider.name())))
                 }
                 @if mails { (mailed::field("Tu correo", provider.is_none(), Purpose { back, ..Purpose::default() })) }
                 @if provider.is_some() || mails {
-                    @if sells(app) { (newcomers()) }
+                    @if sells(app) { (newcomers(back)) }
                     (ui::more("Tengo el enlace de una invitación", paste("invitacion", "Enlace de tu invitación", back, html! {
                         div.row { button.btn type="submit" { "Ver la invitación" } }
                     })))
@@ -152,14 +153,14 @@ fn go(provider: &Provider, invite: Option<&str>, back: Option<&str>, text: &str)
     }
 }
 
-fn newcomers() -> Html {
+fn newcomers(back: Option<&str>) -> Html {
     let (trial, days) = plans().trial();
     html! {
         section {
             h2 { "Si tu equipo todavía no usa Traza" }
             p { "Pruebas el plan " (trial.name) " " (days) " días sin dar una tarjeta. Después eliges un plan, o sigues leyendo lo que guardaste." }
             div.row {
-                (ui::btn("/entrar?crear=1", "Crear un espacio"))
+                (ui::btn(&towards(BEGIN, back), "Crear un espacio"))
                 (ui::link_btn("/planes", "Ver los planes"))
             }
         }
@@ -167,10 +168,10 @@ fn newcomers() -> Html {
 }
 
 /// Where someone who does not use Traza yet begins.
-fn sign_up(app: &Shared) -> Page {
+fn sign_up(app: &Shared, back: Option<&str>) -> Page {
     let (trial, days) = plans().trial();
     let provider = app.find::<Provider>();
-    let purpose = Purpose { signup: true, ..Purpose::default() };
+    let purpose = Purpose { back, signup: true, invite: None };
     plain(format!("Prueba Traza {days} días"))
         .lead(format!(
             "Tienes el plan {} completo y no pedimos tarjeta. Al terminar eliges un plan, o sigues leyendo lo que guardaste.",
@@ -182,6 +183,7 @@ fn sign_up(app: &Shared) -> Page {
                 @if let Some(provider) = provider {
                     (ui::form("/entrar", html! {
                         (ui::hidden("crear", true))
+                        @if let Some(back) = back { (ui::hidden("volver", back)) }
                         (ui::submit(&format!("Crear un espacio con {}", provider.name())))
                     }))
                 }
@@ -189,7 +191,7 @@ fn sign_up(app: &Shared) -> Page {
                     (mailed::field("Tu correo de trabajo", provider.is_none(), purpose))
                 }
                 div.row {
-                    (ui::link_btn("/entrar", "Ya tengo un espacio"))
+                    (ui::link_btn(&towards("/entrar", back), "Ya tengo un espacio"))
                     (ui::link_btn("/planes", "Ver los planes"))
                 }
             }

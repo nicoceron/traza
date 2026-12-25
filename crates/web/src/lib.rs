@@ -15,6 +15,7 @@ pub mod limits;
 mod reply;
 mod routes;
 pub mod ui;
+mod welcome;
 
 pub use app::{
     App, Config, Finder, Gate, Hit, Hits, Job, Mode, News, Req, Shared, Via, Viewer, viewer,
@@ -24,9 +25,10 @@ pub use boundary::{forms_to, serve};
 pub use extract::{Body, Caller, Form, Json, Key, Query, Upload, UploadField};
 pub use failures::{Failure, Failures};
 pub use fault::{Fault, Out};
-pub use flash::{Flash, SESSION_COOKIES, cookie, redirect, redirect_with};
+pub use flash::{Flash, SESSION_COOKIES, cookie, moved, redirect, redirect_with};
 pub use follow::{Follower, Topic, follow};
 pub use maud::{Html, ToHtml, html};
 pub use reply::{Accepted, Created};
 pub use routes::{Operation, Routes};
 pub use ui::Page;
+pub use welcome::Welcome;
