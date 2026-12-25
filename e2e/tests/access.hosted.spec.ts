@@ -377,6 +377,27 @@ test("nadie se da más permisos ni le quita el control a quien paga", async ({ v
   expect((await ask(sol, "POST", "/v1/identity/organizations", order)).status).toBe(403);
 });
 
+test("nadie aparece con el nombre de otra persona", async ({ visitor }) => {
+  const [ana, luis, eva] = [await visitor(), await visitor(), await visitor()];
+  const { account } = await paidSpace(ana);
+  await mate(ana, luis, "Luis Páez", "Análisis");
+  await openPerson(luis, "Luis Páez");
+  for (const name of ["ana  gomez", account]) {
+    await luis.getByLabel("Cómo aparece en Traza").fill(name);
+    await button(luis, "Guardar el nombre").click();
+    await expect(luis.getByText("Ya hay alguien con ese nombre.")).toBeVisible();
+    await luis.reload();
+  }
+  // Anyone can call their account whatever they like, so this one goes by its email.
+  const other = await mate(ana, eva, "Ana Gómez", "Lectura");
+  await eva.goto("/team");
+  await expect(person(eva, other)).toContainText("Eres tú");
+  await openPerson(eva, other);
+  await eva.getByLabel("Cómo aparece en Traza").fill("Ana Gómez Ruiz");
+  await button(eva, "Guardar el nombre").click();
+  await expect(heading(eva, "Ana Gómez Ruiz")).toBeVisible();
+});
+
 test("cada espacio ve solo lo suyo", async ({ visitor, playwright }) => {
   const [ana, bea] = [await visitor(), await visitor()];
   await paidSpace(ana);

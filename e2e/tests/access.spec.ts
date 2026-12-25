@@ -48,11 +48,22 @@ test("quien comparte el computador trabaja con su nombre y solo hace lo de su ro
 
 test("dos personas no pueden llamarse igual", async ({ page }) => {
   const name = await add(page, "Análisis");
-  await page.goto("/team/agregar");
-  await page.getByLabel("Nombre").fill(name.toUpperCase());
-  await button(page, "Agregar").click();
-  await expect(page.getByText("Ya hay alguien con ese nombre.")).toBeVisible();
-  await expect(page.getByLabel("Nombre")).toHaveValue(name.toUpperCase());
+  const refused = async (text: string, reason: string) => {
+    await page.goto("/team/agregar");
+    await page.getByLabel("Nombre").fill(text);
+    await button(page, "Agregar").click();
+    await expect(page.getByText(reason)).toBeVisible();
+    await expect(page.getByLabel("Nombre")).toHaveValue(text);
+  };
+  await refused(name.toUpperCase().replace(" ", "  "), "Ya hay alguien con ese nombre.");
+  await refused("Traza", "Con ese nombre firma Traza lo que hace sola.");
+  // This one would be read from right to left.
+  await refused(`\u202e${[...name].reverse().join("")}`, "Escribe un nombre con letras y sin signos invisibles.");
+  // The history still names whoever left.
+  await openPerson(page, name);
+  await takeAway(page, name);
+  await expect(page.getByText(`${name} ya no tiene acceso`)).toBeVisible();
+  await refused(name, "Ese nombre es de alguien que ya no tiene acceso.");
 });
 
 test("dos cambios al mismo tiempo sobre alguien no se pisan", async ({ page, context }) => {

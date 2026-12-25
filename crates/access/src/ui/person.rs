@@ -148,12 +148,16 @@ fn handed_out(entrance: Entrance) -> &'static str {
 }
 
 fn name_form(mate: &Mate, me: bool) -> Html {
+    let (title, hint) = if me {
+        ("Tu nombre", "Acompaña lo que haces, también lo que ya hiciste.")
+    } else {
+        ("Nombre", "Acompaña lo que hace, también lo que ya hizo.")
+    };
     html! {
         section {
-            h2 { (if me { "Tu nombre" } else { "Nombre" }) }
+            h2 { (title) }
             (ui::form(&format!("/team/personas/{}/nombre", mate.id), html! {
-                (ui::text("name", "Cómo aparece en Traza").value(&mate.name).max(120)
-                    .hint("Acompaña lo que hace, también lo que ya hizo."))
+                (ui::text("name", "Cómo aparece en Traza").value(&mate.name).max(120).hint(hint))
                 div.row { button.btn type="submit" { "Guardar el nombre" } }
             }))
         }

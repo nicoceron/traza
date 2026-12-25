@@ -10,6 +10,7 @@ use crate::{
     local::TENANT,
     members::{self, Identity, Role},
     session::event,
+    team,
 };
 
 /// Version of the terms that someone accepts when they open a workspace.
@@ -85,15 +86,17 @@ pub(crate) fn open(tx: &Tx, identity: &Identity, form: &Open) -> Result<(String,
         "INSERT INTO identity_tenant(tenant_id, status, created_at) VALUES (?, 'active', ?)",
         (&tenant, tx.now()),
     )?;
-    let identity = Identity { name: Some(form.name.to_string()), ..identity.clone() };
-    members::add(tx, &identity, &principal, &tenant, Role::Admin)?;
+    members::add(tx, identity, &principal, &tenant, Role::Admin)?;
     write_name(tx, &tenant, &form.workspace)?;
     tx.run(
         "INSERT INTO billing_workspace (tenant_id, owner_id, external_id, created_at)
          VALUES (?, ?, ?, ?)",
         (&tenant, &principal, format!("traza_{}", random(32)), tx.now()),
     )?;
-    tx.as_person(&principal, &tenant)?.audit(
+    let own = tx.as_person(&principal, &tenant)?;
+    team::free(&own, &form.name, &principal)?;
+    own.rename_person(&principal, &form.name)?;
+    own.audit(
         event("workspace_registered", &tenant).meta("terms", TERMS).meta("name", &form.workspace),
     )?;
     Ok((principal, tenant))

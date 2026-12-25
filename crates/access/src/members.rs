@@ -188,9 +188,6 @@ pub(crate) fn add(
             tx.now(),
         ),
     )?;
-    if let Some(name) = &identity.name {
-        tx.rename_person(principal, name)?;
-    }
     Ok(())
 }
 

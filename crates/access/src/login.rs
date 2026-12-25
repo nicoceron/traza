@@ -14,6 +14,7 @@ use crate::{
     members::{self, Identity, Member},
     oidc::{self, Provider, Return},
     session::{self, Door, Jar},
+    team,
     workspace::{self, Open},
 };
 
@@ -201,7 +202,10 @@ fn inside(
     }
     let own = tx.as_person(principal, tenant)?;
     let named = tx.exists("SELECT 1 FROM identity_person WHERE principal_id = ?", [principal])?;
-    if let Some(name) = identity.name.as_ref().filter(|_| !named) {
+    // Someone else may have that name here. Until they choose another one, they go by their email.
+    if let Some(name) = identity.name.as_ref().filter(|_| !named)
+        && team::clash(&own, name, principal)?.is_none()
+    {
         own.rename_person(principal, name)?;
     }
     let token = session::open(&own, Door::Provider)?;

@@ -146,7 +146,7 @@ pub(crate) fn add(tx: &Tx, name: &Str<1, 120>, role: Role, key: &Key) -> Result<
         return Err(by_invitation());
     }
     tx.once_id(key, "identity.person_add", &json!({"name": name, "role": role}), || {
-        free(tx, name, None)?;
+        free(tx, name, "")?;
         let id = tx.id("usr");
         local::add_person(tx, &id, name, role.as_str())?;
         tx.audit(event("identity_person_added", &id).meta("role", role))?;
@@ -159,22 +159,52 @@ pub(crate) fn rename(tx: &Tx, id: &str, name: &Str<1, 120>) -> Result<()> {
     if id != tx.principal_id()? {
         tx.require("membership:manage")?;
     }
-    let mate = mate(tx, id)?;
-    if !mate.member {
-        free(tx, name, Some(id))?;
-    }
+    mate(tx, id)?;
+    free(tx, name, id)?;
     tx.rename_person(id, name)?;
     tx.audit(event("identity_person_renamed", id))?;
     Ok(())
 }
 
-/// Two people with the same name could not tell which one to choose.
-fn free(tx: &Tx, name: &str, except: Option<&str>) -> Result<()> {
-    let taken = everyone(tx)?.iter().any(|mate| {
-        mate.active && Some(mate.id.as_str()) != except && fold(&mate.name) == fold(name.trim())
-    });
-    if taken {
-        return Err(Error::conflict("NAME_TAKEN", "Ya hay alguien con ese nombre.").on("name"));
+/// Refuses a name for `id` when [`clash`] has something against it.
+pub(crate) fn free(tx: &Tx, name: &str, id: &str) -> Result<()> {
+    match clash(tx, name, id)? {
+        Some(reason) => Err(Error::conflict("NAME_TAKEN", reason).on("name")),
+        None => Ok(()),
     }
-    Ok(())
+}
+
+/// Why `id` cannot use a name. The history says by name who did each thing, so a name belongs to
+/// one person, also after they lose their access, and nobody passes for Traza or for no one.
+pub(crate) fn clash(tx: &Tx, name: &str, id: &str) -> Result<Option<&'static str>> {
+    let tricky = name.contains(is_hidden);
+    let name = reads(name);
+    if tricky || name.is_empty() {
+        return Ok(Some("Escribe un nombre con letras y sin signos invisibles."));
+    }
+    if name == reads("Traza") {
+        return Ok(Some("Con ese nombre firma Traza lo que hace sola. Usa otro."));
+    }
+    let sql = format!("{MATE} AND p.principal_id <> ? ORDER BY p.active DESC");
+    let others = tx.all(&sql, (tx.tenant()?, id), Mate::read)?;
+    let same = others.iter().find(|mate| {
+        reads(&mate.name) == name || mate.email.as_ref().is_some_and(|email| reads(email) == name)
+    });
+    Ok(same.map(|mate| match mate.active {
+        true => "Ya hay alguien con ese nombre.",
+        false => {
+            "Ese nombre es de alguien que ya no tiene acceso. Usa otro, o devuélvele el acceso \
+             si es la misma persona."
+        }
+    }))
+}
+
+/// Signs that take no space, and the ones that show letters in another order.
+fn is_hidden(sign: char) -> bool {
+    matches!(sign, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+}
+
+/// What is left of a name for whoever reads it fast, without accents, spaces or signs.
+fn reads(name: &str) -> String {
+    fold(name).chars().filter(|c| c.is_alphanumeric()).collect()
 }
