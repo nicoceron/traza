@@ -17,7 +17,7 @@ use super::{
     view::{Asked, View},
     words,
 };
-use crate::{api::READ, manifest::SAMPLE, selection::Selection, service::known};
+use crate::{api::READ, layers::Note, manifest::SAMPLE, selection::Selection, service::known};
 
 /// One line: the place, what it belongs to, what it is, its value and its unit.
 type Line = [String; 5];
@@ -106,7 +106,8 @@ fn about(scene: &Scene, lines: &mut Vec<Line>) {
     say("Página de la fuente", source.landing_page.clone());
     let terms = source.terms_url.clone();
     say("Condiciones de uso", terms.unwrap_or_else(|| "La fuente no las dice".into()));
-    say("Cómo se leyó", scene.found.method.clone());
+    let notes = &scene.view.layer.notes;
+    say("Cómo se leyó", Note::plainly(notes, &scene.found.method).to_owned());
     say("Edición", manifest.revision_id.clone());
 }
 

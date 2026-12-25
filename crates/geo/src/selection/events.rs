@@ -3,7 +3,7 @@
 use chrono::{Datelike, Utc};
 use traza_kit::Result;
 
-use super::{Asked, Distribution, Outcome, Shape, Share, Tally, codes, total};
+use super::{Asked, Distribution, Outcome, Shape, Share, Tally, total};
 
 const FIRST_YEAR: i64 = 2015;
 
@@ -40,11 +40,8 @@ pub(super) fn read(asked: &Asked<'_>) -> Result<Outcome> {
         amount("injury", "Con heridos", "CON HERIDOS"),
         amount("damage", "Solo daños", "SOLO DANOS"),
     ];
-    let named = |tally: Tally, name: &str, label: &str, limit, sorted: bool| {
-        let field = layer.known_field(name)?;
-        let order = codes(field);
-        let order = sorted.then_some(&order[..]);
-        Ok::<_, traza_kit::Error>(tally.named(field, name, label, "siniestros", limit, order))
+    let named = |tally: Tally, name: &str, label: &str, limit| {
+        tally.named(layer, name, [name, label, "siniestros"], limit)
     };
     let bars = |name: &str, label: &str, items: Vec<Share>, note: Option<&str>| Distribution {
         name: name.into(),
@@ -67,16 +64,16 @@ pub(super) fn read(asked: &Asked<'_>) -> Result<Outcome> {
     });
     let distributions = vec![
         bars("hour", "Siniestros por hora", by_hour.collect(), None),
-        named(weekday, "weekday", "Por día de la semana", 8, true)?,
-        named(severity, "severity", "Por gravedad", 8, true)?,
-        named(class, "crash_class", "Por clase", 12, false)?,
+        named(weekday, "weekday", "Por día de la semana", 8)?,
+        named(severity, "severity", "Por gravedad", 8)?,
+        named(class, "crash_class", "Por clase", 12)?,
         bars(
             "year",
             "Siniestros por año",
             by_year.collect(),
             Some("Desde 2023 casi no se registran siniestros con solo daños."),
         ),
-        named(locality, "locality", "Por localidad", 24, false)?,
+        named(locality, "locality", "Por localidad", 24)?,
     ];
     Ok(Outcome { count, totals, distributions, ..Outcome::default() })
 }

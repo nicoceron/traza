@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::{
-    BOGOTA, Field, Layer, Meaning, Reading, Source, Stored, Theme,
+    BOGOTA, Field, Layer, Meaning, Note, Reading, Source, Stored, Theme,
     zones::{CATASTRO, CC_BY},
 };
 
@@ -135,6 +135,9 @@ pub(super) fn layer() -> Layer {
             edición marzo 2025. Son zonas estadísticas completas, no población medida dentro de \
             un círculo. No incluye la población rural del municipio."
             .into(),
+        about: "Cuántas personas proyecta la Secretaría Distrital de Planeación para 2026 en cada \
+            una de las 112 zonas del área urbana, las UPZ. No incluye la población rural."
+            .into(),
         points: false,
         source: Source {
             service_url: format!(
@@ -154,19 +157,35 @@ pub(super) fn layer() -> Layer {
         fields,
         tile_layer: "population_zones",
         zooms: &[10, 11, 12, 13, 14],
-        notes: [
-            "Se suman UPZ completas cuyo punto interior está dentro del círculo. El total \
-             corresponde a esas UPZ; NO estima población dentro del círculo ni reparte personas \
-             por área.",
-            "Proyección SDP 2026, Cabecera Municipal de Bogotá, edición marzo 2025: 112 UPZ \
-             históricas. No es el censo 2018 ni el total municipal que incluye población rural.",
-            "Unión exacta uno a uno: Código UPZ de la tabla y CODIGO_UPZ del límite, normalizados \
-             como enteros decimales. Sin redistribución a manzanas ni hogares inferidos.",
-            "La tabla publica resultados de fórmulas en caché. Se verifican sumas por sexo y edad \
-             contra cada total publicado antes de la unión.",
-        ]
-        .map(str::to_owned)
-        .into(),
+        notes: vec![
+            Note(
+                "Se suman UPZ completas cuyo punto interior está dentro del círculo. El total \
+                 corresponde a esas UPZ; NO estima población dentro del círculo ni reparte \
+                 personas por área.",
+                "Se suman zonas completas, las que tienen su punto interior dentro del círculo. \
+                 El total es el de esas zonas y no estima cuánta gente vive en el círculo.",
+            ),
+            Note(
+                "Proyección SDP 2026, Cabecera Municipal de Bogotá, edición marzo 2025: 112 UPZ \
+                 históricas. No es el censo 2018 ni el total municipal que incluye población \
+                 rural.",
+                "Es la proyección para 2026 de la edición de marzo de 2025. No es el censo de \
+                 2018 ni el total del municipio, que incluye la población rural.",
+            ),
+            Note(
+                "Unión exacta uno a uno: Código UPZ de la tabla y CODIGO_UPZ del límite, \
+                 normalizados como enteros decimales. Sin redistribución a manzanas ni hogares \
+                 inferidos.",
+                "Cada fila de la tabla se une con el límite de su zona por el código de la UPZ, \
+                 una a una. No se reparte gente entre manzanas ni se deducen hogares.",
+            ),
+            Note(
+                "La tabla publica resultados de fórmulas en caché. Se verifican sumas por sexo y \
+                 edad contra cada total publicado antes de la unión.",
+                "La tabla trae cuentas ya hechas. Antes de usarlas se comprueba que las personas \
+                 por sexo y por edad sumen el total de cada zona.",
+            ),
+        ],
         max_radius_m: 5_000,
         id_limit: 112,
         map_field: "persons",

@@ -2,7 +2,7 @@
 
 use chrono::NaiveDate;
 
-use super::{City, Field, Layer, Meaning, Reading, Source, Stored, Theme};
+use super::{City, Field, Layer, Meaning, Note, Reading, Source, Stored, Theme};
 
 pub(super) const DANE_TERMS: &str =
     "https://geoportal.dane.gov.co/acerca-del-geoportal/licencia-y-condiciones-de-uso/";
@@ -95,6 +95,10 @@ pub(super) fn layer(city: &'static City) -> Layer {
             integrados del Censo Nacional de Población y Vivienda 2018 publicados por el DANE. Es \
             el conteo censal más reciente por manzana; no es una estimación de la población actual."
             .into(),
+        about: "Personas, hogares y viviendas de cada manzana en el Censo Nacional de Población y \
+            Vivienda de 2018, que publica el DANE. Es el conteo por manzana más reciente, no una \
+            estimación de cuánta gente vive hoy."
+            .into(),
         points: false,
         source: Source {
             service_url: "https://geoportal.dane.gov.co/mparcgis/rest/services/MGN2018/\
@@ -114,19 +118,33 @@ pub(super) fn layer(city: &'static City) -> Layer {
         fields: fields(),
         tile_layer: "blocks",
         zooms: &[11, 12, 13, 14],
-        notes: [
-            "Una manzana entra en la selección cuando su punto interior (punto sobre la \
-             superficie) está dentro del círculo; su población no se reparte por intersección \
-             parcial.",
-            "Los conteos son los publicados por el DANE para 2018. Valores negativos o fuera de \
-             rango se tratan como no publicados y se informan como faltantes.",
-            "La distribución por estrato corresponde a viviendas con energía eléctrica según el \
-             estrato de la tarifa, tal como lo publica el censo.",
-            "La exposición a amenazas asigna cada manzana a la categoría más alta del polígono de \
-             amenaza que contiene su punto interior (POT Decreto 555 de 2021).",
-        ]
-        .map(str::to_owned)
-        .into(),
+        notes: vec![
+            Note(
+                "Una manzana entra en la selección cuando su punto interior (punto sobre la \
+                 superficie) está dentro del círculo; su población no se reparte por intersección \
+                 parcial.",
+                "Cada manzana tiene un punto interior. Si ese punto está dentro del círculo, la \
+                 manzana cuenta completa, y si no, no cuenta. Su población no se reparte.",
+            ),
+            Note(
+                "Los conteos son los publicados por el DANE para 2018. Valores negativos o fuera \
+                 de rango se tratan como no publicados y se informan como faltantes.",
+                "Las cifras son las que publicó el DANE para 2018. Un valor negativo o imposible \
+                 se trata como un dato que falta, no como un cero.",
+            ),
+            Note(
+                "La distribución por estrato corresponde a viviendas con energía eléctrica según \
+                 el estrato de la tarifa, tal como lo publica el censo.",
+                "El estrato es el de la tarifa de energía, así que solo cuenta las viviendas con \
+                 ese servicio. Así lo publica el censo.",
+            ),
+            Note(
+                "La exposición a amenazas asigna cada manzana a la categoría más alta del \
+                 polígono de amenaza que contiene su punto interior (POT Decreto 555 de 2021).",
+                "En las amenazas de Bogotá, cada manzana cuenta en el nivel más alto de la zona \
+                 donde cae su punto interior, según el plan de ordenamiento de 2021 (Decreto 555).",
+            ),
+        ],
         max_radius_m: 5_000,
         id_limit: 20_000,
         map_field: "persons",

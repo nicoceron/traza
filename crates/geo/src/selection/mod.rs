@@ -10,9 +10,10 @@ mod events;
 mod exposure;
 mod population;
 mod sites;
+mod tally;
 mod zones;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use traza_kit::{Error, Result, choice};
@@ -22,11 +23,13 @@ use traza_net::{
 };
 
 pub use exposure::Hazard;
+use tally::Tally;
+pub use tally::together;
 
 use crate::{
     grid::Bounds,
     ground::{self, Place},
-    layers::{Ask, Field, Layer, Reading},
+    layers::{Ask, Layer, Reading},
     manifest::damaged,
     store::{Edition, Features, Found, Question},
 };
@@ -241,7 +244,7 @@ pub fn too_wide(layer: &Layer) -> Error {
 /// How the figures were obtained, in one sentence of the reviewed method.
 fn method(layer: &Layer, circle: bool) -> String {
     if circle {
-        layer.notes.first().cloned().unwrap_or_default()
+        layer.notes.first().map(|note| note.0.to_owned()).unwrap_or_default()
     } else if layer.reading == Reading::PopulationZones {
         "Proyección 2026 de las 112 UPZ de la Cabecera Municipal. No incluye población rural."
             .into()
@@ -331,81 +334,8 @@ fn grow(total: &mut Option<f64>, value: f64) {
     *total = Some(total.unwrap_or(0.0) + value);
 }
 
-/// How much there is of each value of a column. `None` counts what the source left empty.
-#[derive(Default)]
-struct Tally(HashMap<Option<String>, f64>);
-
-impl Tally {
-    fn add(&mut self, key: Option<&str>, amount: f64) {
-        match self.0.get_mut(&key.map(str::to_owned)) {
-            Some(total) => *total += amount,
-            None => {
-                self.0.insert(key.map(str::to_owned), amount);
-            }
-        }
-    }
-
-    fn get(&self, key: &str) -> f64 {
-        self.0.get(&Some(key.to_owned())).copied().unwrap_or(0.0)
-    }
-
-    /// The largest first, and what is empty at the end of a tie.
-    fn ranked(self, limit: usize) -> Vec<(Option<String>, f64)> {
-        let mut rows: Vec<_> = self.0.into_iter().collect();
-        rows.sort_by(|a, b| {
-            let names = || (a.0.is_none(), &a.0).cmp(&(b.0.is_none(), &b.0));
-            b.1.total_cmp(&a.1).then_with(names)
-        });
-        rows.truncate(limit);
-        rows
-    }
-
-    /// The values under the names people read. Codes with the same name are added together.
-    fn named(
-        self,
-        field: &Field,
-        name: &str,
-        label: &str,
-        unit: &str,
-        limit: usize,
-        order: Option<&[&str]>,
-    ) -> Distribution {
-        let mut items: Vec<Share> = Vec::new();
-        for (key, value) in self.ranked(limit) {
-            let text = key.as_deref().map_or("Sin dato", |key| field.meaning_of(key));
-            match items.iter_mut().find(|item| item.label == text) {
-                Some(item) => item.value += value,
-                None => items.push(Share { key: text.into(), label: text.into(), value }),
-            }
-        }
-        if let Some(order) = order {
-            let place = |item: &Share| {
-                order
-                    .iter()
-                    .position(|key| field.meaning_of(key) == item.label)
-                    .unwrap_or(order.len())
-            };
-            items.sort_by_key(place);
-        }
-        Distribution {
-            name: name.into(),
-            label: label.into(),
-            kind: Shape::Category,
-            unit: Some(unit.into()),
-            items,
-            missing: None,
-            note: None,
-        }
-    }
-}
-
 fn total(name: &str, label: &str, value: Option<f64>, unit: &str) -> Total {
     Total { name: name.into(), label: label.into(), value, unit: Some(unit.into()) }
-}
-
-/// The stored codes of a column, in the order they are defined.
-fn codes(field: &Field) -> Vec<&'static str> {
-    field.categories.iter().map(|(key, _)| *key).collect()
 }
 
 /// A hazard zone whose level is not one of the reviewed ones cannot be ranked.

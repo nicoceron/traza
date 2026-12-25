@@ -7,7 +7,10 @@ use traza_web::{
 };
 
 use super::words;
-use crate::manifest::{Manifest, Quality};
+use crate::{
+    layers::{self, Note},
+    manifest::{Manifest, Quality},
+};
 
 /// Reasons for leaving a published record out, with how many there were.
 fn left_out(manifest: &Manifest) -> Vec<String> {
@@ -60,18 +63,20 @@ fn holes(manifest: &Manifest) -> Vec<String> {
     groups.into_iter().map(line).collect()
 }
 
-fn lines(texts: &[String]) -> Html {
-    html! { ul { @for text in texts { li { (text) } } } }
+fn lines<T: AsRef<str>>(texts: &[T]) -> Html {
+    html! { ul { @for text in texts { li { (text.as_ref()) } } } }
 }
 
 /// Method, period, source, what was left out and the exact edition.
 pub fn facts(manifest: &Manifest, method: Option<&str>) -> Html {
     let source = &manifest.source;
     let quality = &manifest.quality;
-    let mut notes: Vec<String> = method.map(str::to_owned).into_iter().collect();
-    for note in &manifest.method_notes {
-        if !notes.contains(note) {
-            notes.push(note.clone());
+    let layer = layers::find(&manifest.layer_id);
+    let mut notes: Vec<&str> = Vec::new();
+    for note in method.into_iter().chain(manifest.method_notes.iter().map(String::as_str)) {
+        let note = layer.map_or(note, |layer| Note::plainly(&layer.notes, note));
+        if !notes.contains(&note) {
+            notes.push(note);
         }
     }
     let left_out = left_out(manifest);

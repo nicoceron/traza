@@ -20,7 +20,10 @@ pub use asked::{About, Chosen, Request, Save, Spot, is_layer, is_revision};
 pub use compared::{Row, exact, rows};
 pub use kept::{Opened, Preview, Snapshot};
 
-use crate::service::{Geo, in_service, known};
+use crate::{
+    layers::Note,
+    service::{Geo, in_service, known},
+};
 
 pub const VERSION: &str = "city-brief/1";
 /// Name of the source under which a case keeps a brief.
@@ -31,16 +34,36 @@ const RECORD: usize = 65_536;
 const READING: usize = 262_144;
 
 /// What nobody should conclude from a brief. They travel with it.
-const LIMITS: [&str; 5] = [
-    "Resultado retenido de las selecciones explícitas; no es una estimación de demanda ni \
-     recomendación de inversión.",
-    "El círculo y sus filtros no cambian el periodo, universo o método de la fuente.",
-    "Los valores ausentes no son cero. Las áreas pueden solaparse; sus totales no deben sumarse \
-     como territorios independientes.",
-    "Las proyecciones de UPZ y los censos suman unidades completas por punto interior; no estiman \
-     personas dentro del círculo.",
-    "Las revisiones relacionadas se fijan individualmente; no se afirma una captura atómica de \
-     distintas fuentes.",
+pub const LIMITS: [Note; 5] = [
+    Note(
+        "Resultado retenido de las selecciones explícitas; no es una estimación de demanda ni \
+         recomendación de inversión.",
+        "Son las cifras de lo que se eligió leer. No dicen cuánta demanda habrá ni recomiendan \
+         invertir.",
+    ),
+    Note(
+        "El círculo y sus filtros no cambian el periodo, universo o método de la fuente.",
+        "El círculo y los filtros solo escogen una parte de la fuente. No cambian de cuándo es ni \
+         cómo se hizo.",
+    ),
+    Note(
+        "Los valores ausentes no son cero. Las áreas pueden solaparse; sus totales no deben \
+         sumarse como territorios independientes.",
+        "Un dato que falta no es un cero. Si dos círculos se cruzan, sus totales no se pueden \
+         sumar, porque una parte contaría dos veces.",
+    ),
+    Note(
+        "Las proyecciones de UPZ y los censos suman unidades completas por punto interior; no \
+         estiman personas dentro del círculo.",
+        "El censo y la proyección suman manzanas o zonas completas, según dónde cae su punto \
+         interior. No estiman cuánta gente hay justo dentro del círculo.",
+    ),
+    Note(
+        "Las revisiones relacionadas se fijan individualmente; no se afirma una captura atómica \
+         de distintas fuentes.",
+        "Cada capa se leyó de su fuente en su propio momento. Juntas no son una foto del mismo \
+         instante.",
+    ),
 ];
 
 fn unsuitable() -> Error {
@@ -68,7 +91,7 @@ pub async fn preview(caller: &Caller, request: &Request) -> Result<Preview> {
             [first, second] => compared::compare(first, second)?,
             _ => Vec::new(),
         },
-        limitations: LIMITS.map(str::to_owned).into(),
+        limitations: LIMITS.map(|limit| limit.0.to_owned()).into(),
         sha256: String::new(),
     }
     .seal()?;

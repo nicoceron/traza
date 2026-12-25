@@ -17,8 +17,7 @@ pub(super) fn read(asked: &Asked<'_>) -> Result<Outcome> {
         Ok(())
     })?;
     let named = |tally: Tally, name: &str, label: &str| {
-        let field = asked.layer.known_field(name)?;
-        Ok::<_, traza_kit::Error>(tally.named(field, name, label, "sitios", 24, None))
+        tally.named(asked.layer, name, [name, label, "sitios"], 24)
     };
     Ok(Outcome {
         count,

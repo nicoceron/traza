@@ -40,6 +40,7 @@ fn tiles(edition: &Edition) -> String {
 pub fn stage(scene: &Scene, offers: &Offers) -> Html {
     let layer = scene.view.layer;
     let relief = relief(layer);
+    let table = without(scene);
     let icon = |path: &str| {
         html! {
             svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
@@ -52,8 +53,8 @@ pub fn stage(scene: &Scene, offers: &Offers) -> Html {
             div.geo-map {
                 div #mapa data-map=(settings(scene, offers)) {}
                 p.geo-says role="status" {
-                    "Cargando el mapa…"
-                    noscript { " Para dibujarlo hace falta JavaScript." }
+                    span { "Cargando el mapa…" }
+                    noscript { "Para dibujar el mapa hace falta JavaScript. " (table) }
                 }
                 div.geo-tools role="group" aria-label="Herramientas del mapa" hidden {
                     button.btn.small type="button" data-geo="draw" aria-pressed="false" { "Dibujar círculo" }
@@ -74,10 +75,15 @@ pub fn stage(scene: &Scene, offers: &Offers) -> Html {
     }
 }
 
+/// The way out for whoever cannot use the drawing.
+fn without(scene: &Scene) -> Html {
+    let table = scene.view.shown_as(Tab::Table).address();
+    html! { a href=(table) data-place=(Tab::Table) { "Leer lo mismo sin el mapa" } }
+}
+
 /// The legend, below the drawing as in a printed sheet.
 fn key(scene: &Scene, relief: Option<&str>) -> Html {
     let layer = scene.view.layer;
-    let table = scene.view.shown_as(Tab::Table).address();
     html! {
         div.geo-key {
             div data-key="layer" { (Legend::of(layer).draw(gaps(scene))) }
@@ -88,7 +94,7 @@ fn key(scene: &Scene, relief: Option<&str>) -> Html {
             details {
                 summary { "Cómo se usa el mapa" }
                 p {
-                    "Haz clic donde quieras leer. Arrastra el centro del círculo para moverlo y "
+                    "Presiona donde quieras leer. Arrastra el centro del círculo para moverlo y "
                     "el punto de su borde para cambiar el radio."
                 }
                 p {
@@ -96,7 +102,7 @@ fn key(scene: &Scene, relief: Option<&str>) -> Html {
                     "Entrar pone el círculo en el centro. Las flechas también mueven el círculo "
                     "cuando su centro está seleccionado."
                 }
-                p { a href=(table) data-place=(Tab::Table) { "Leer lo mismo sin el mapa" } }
+                p { (without(scene)) }
             }
         }
     }

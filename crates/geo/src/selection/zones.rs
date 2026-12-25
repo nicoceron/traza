@@ -2,7 +2,7 @@
 
 use traza_kit::Result;
 
-use super::{Asked, Distribution, Outcome, Shape, Share, Tally, codes, grow, total};
+use super::{Asked, Distribution, Outcome, Shape, Share, Tally, grow, total};
 use crate::{ground, store::Question};
 
 /// Smaller overlaps, in square metres, are only rounding.
@@ -65,13 +65,9 @@ pub(super) fn read(asked: &Asked<'_>) -> Result<Outcome> {
         found.totals.push(total("coverage", "Cobertura del círculo", Some(part), "%"));
     }
     if let Some(name) = layer.zone_category {
-        let field = layer.known_field(name)?;
-        let all = codes(field);
-        let order = if layer.precedence.is_empty() { &all[..] } else { layer.precedence };
-        let label = format!("Área por {}", field.label.to_lowercase());
-        let limit = usize::MAX;
-        let area = categories.named(field, "area_by_category", &label, "ha", limit, Some(order));
-        found.distributions.push(area);
+        let label = format!("Área por {}", layer.known_field(name)?.label.to_lowercase());
+        let names = ["area_by_category", label.as_str(), "ha"];
+        found.distributions.push(categories.named(layer, name, names, usize::MAX)?);
     }
     if let Some(name) = layer.zone_value {
         let field = layer.known_field(name)?;

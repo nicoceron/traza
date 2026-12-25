@@ -48,15 +48,7 @@ pub(super) fn read(asked: &Asked<'_>) -> Result<Outcome> {
         median: median(&floors),
     };
     let flag = |tally: Tally, name: &str, label: &str| {
-        let field = layer.known_field(name)?;
-        Ok::<_, traza_kit::Error>(tally.named(
-            field,
-            name,
-            label,
-            "registros",
-            3,
-            Some(&["1", "0"]),
-        ))
+        tally.named(layer, name, [name, label, "registros"], 3)
     };
     let distributions = vec![
         Distribution {

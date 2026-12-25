@@ -11,6 +11,9 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const set = JSON.parse($("#mapa").dataset.map);
 const controls = $("#controles");
 const search = $(".geo-find form");
+const said = $("#geo-dicho");
+const narrow = matchMedia("(max-width: 56rem)");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const { lon, lat, a: first, radius_m: radius, alcance: scope } = controls.elements;
 const six = (value) => Math.round(value * 1e6) / 1e6;
 
@@ -97,7 +100,9 @@ function answer() {
     carry();
   }
   for (const link of $$("[data-place]")) link.href = view.now.links[link.dataset.place] ?? link.href;
-  $("#geo-dicho").textContent = view.now.said;
+  said.textContent = view.now.said;
+  // On a phone, whoever touched the map may have the answer just out of sight.
+  if (view.asked && narrow.matches) said.scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" });
   view.read();
   if (!followed) return;
   const title = $("h2", fresh);

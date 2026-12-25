@@ -75,7 +75,7 @@ fn of_city(city: &'static City, offers: &Offers) -> Html {
             (ui::items(layers.map(|layer| {
                 let standing = offers.standing(layer);
                 let item = Item::new(format!("{HERE}&layer={}", layer.id), &layer.name)
-                    .body(&layer.description)
+                    .body(&layer.about)
                     .aside(state(standing));
                 match standing {
                     Some(Standing::Ready(edition)) => item
@@ -124,7 +124,7 @@ fn detail(caller: &Caller, layer: &'static Layer, offers: &Offers) -> Result<Pag
     let mut page = Page::new(layer.name.as_str(), Section::Map)
         .crumb(HERE, "Capas del mapa")
         .crumb(format!("{HERE}&city={}", layer.city.id), layer.city.name)
-        .lead(layer.description.as_str())
+        .lead(layer.about.as_str())
         .style("geo.css");
     if let Some(manifest) = ready {
         let view = View::open(layer);
@@ -158,8 +158,8 @@ fn why_not(standing: Option<&Standing>) -> Html {
         _ => ui::note(
             Tone::Info,
             "Esta capa no está cargada",
-            "Traza sabe leerla, pero esta instalación todavía no la tiene. Cargarla la descarga \
-             completa de su fuente, y las descargas completas están apagadas.",
+            "Traza sabe leerla, pero esta instalación todavía no la tiene. Para cargarla hay que \
+             descargarla completa de su fuente, y las descargas completas están apagadas.",
         ),
     }
 }
@@ -187,7 +187,7 @@ fn definition(layer: &Layer) -> Html {
                 None => html! { "La fuente no dice bajo qué condiciones se puede reutilizar." },
             },
         ),
-        ("Cómo se lee", html! { ul { @for note in &layer.notes { li { (note) } } } }),
+        ("Cómo se lee", html! { ul { @for note in &layer.notes { li { (note.1) } } } }),
     ])
 }
 
@@ -221,7 +221,7 @@ fn columns(layer: &Layer, quality: Option<&Quality>) -> Html {
         row
     };
     html! {
-        (ui::table(names).rows(layer.fields.iter().map(row)))
+        (ui::table(names).label("Qué trae cada registro").rows(layer.fields.iter().map(row)))
         p.muted {
             "Lo que no se ve en el mapa tampoco viaja con el dibujo. Traza solo lo usa para calcular "
             "las cifras de un círculo o de toda la capa."
@@ -241,7 +241,7 @@ fn categories(field: &Field) -> String {
 
 fn kept(layer: &Layer, editions: &[&Arc<Edition>]) -> Html {
     html! {
-        (ui::table(["Edición", "Leída de la fuente", "Contenido", "Uso"]).rows(
+        (ui::table(["Edición", "Leída de la fuente", "Contenido", "Uso"]).label("Ediciones guardadas").rows(
             editions.iter().map(|edition| vec![
                 cell(html! { code { (edition.revision()) } }),
                 cell(time::moment(edition.manifest.acquisition.retrieved_to)),

@@ -228,6 +228,18 @@ impl Field {
     }
 }
 
+/// Something to know about a reading. First the reviewed text, which is kept with the figures,
+/// and then the same for somebody who does not make maps.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Note(pub &'static str, pub &'static str);
+
+impl Note {
+    /// What the pages say instead of a reviewed text.
+    pub fn plainly<'a>(notes: &[Self], text: &'a str) -> &'a str {
+        notes.iter().find(|known| known.0 == text).map_or(text, |known| known.1)
+    }
+}
+
 /// Where the features of a layer come from: one map service that answers in pages.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Source {
@@ -257,13 +269,16 @@ pub struct Layer {
     pub title: String,
     /// What the pages call it.
     pub name: String,
+    /// Published description, kept in every edition.
     pub description: String,
+    /// What the pages say of it.
+    pub about: String,
     pub points: bool,
     pub source: Source,
     pub fields: Vec<Field>,
     pub tile_layer: &'static str,
     pub zooms: &'static [u8],
-    pub notes: Vec<String>,
+    pub notes: Vec<Note>,
     pub max_radius_m: u32,
     /// How many features a reading may list. Zero when it never lists them.
     pub id_limit: usize,
@@ -338,7 +353,7 @@ impl Layer {
             "fields": self.fields.iter().map(Field::definition).collect::<Vec<_>>(),
             "tile_layer_name": self.tile_layer,
             "tile_zooms": self.zooms,
-            "method_notes": self.notes,
+            "method_notes": self.notes.iter().map(|note| note.0).collect::<Vec<_>>(),
             "max_radius_m": self.max_radius_m,
             "feature_id_limit": self.id_limit,
             "map_field": self.map_field,

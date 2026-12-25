@@ -2,7 +2,7 @@
 
 use chrono::NaiveDate;
 
-use super::{BOGOTA, Categories, Field, Layer, Meaning, Reading, Source, Stored, Theme};
+use super::{BOGOTA, Categories, Field, Layer, Meaning, Note, Reading, Source, Stored, Theme};
 
 pub(super) const CC_BY: &str = "https://creativecommons.org/licenses/by/4.0/";
 pub(super) const CATASTRO: &str = "https://serviciosgis.catastrobogota.gov.co/arcgis/rest/services";
@@ -45,10 +45,14 @@ fn zone(
     name: &str,
     source: Source,
     fields: Vec<Field>,
-    notes: &[&str],
+    notes: &[Note],
 ) -> Layer {
-    let exact = "Las áreas se calculan como la intersección exacta de cada polígono con el \
-                 círculo, en MAGNA-SIRGAS origen nacional (EPSG:9377).";
+    let exact = Note(
+        "Las áreas se calculan como la intersección exacta de cada polígono con el círculo, en \
+         MAGNA-SIRGAS origen nacional (EPSG:9377).",
+        "Cada área se recorta justo en el borde del círculo y se mide en la proyección oficial de \
+         Colombia.",
+    );
     Layer {
         id: id.into(),
         city: BOGOTA,
@@ -57,12 +61,13 @@ fn zone(
         title: title.into(),
         name: name.into(),
         description: String::new(),
+        about: String::new(),
         points: false,
         source: Source { title: title.into(), ..source },
         fields,
         tile_layer: "zones",
         zooms: &[11, 12, 13, 14],
-        notes: std::iter::once(&exact).chain(notes).map(|note| (*note).to_owned()).collect(),
+        notes: std::iter::once(&exact).chain(notes).copied().collect(),
         max_radius_m: 5_000,
         id_limit: 0,
         map_field: "",
@@ -118,12 +123,19 @@ pub(super) fn land_value() -> Layer {
             .range(1, 200_000_000)
             .drawn(),
         ],
-        &["El valor medio se pondera por el área de cada manzana dentro del círculo; es una \
-           referencia catastral, no un precio de transacción."],
+        &[Note(
+            "El valor medio se pondera por el área de cada manzana dentro del círculo; es una \
+             referencia catastral, no un precio de transacción.",
+            "El promedio da más peso a las manzanas que ocupan más área del círculo. Es una \
+             referencia del catastro, no el precio de una venta.",
+        )],
     );
     Layer {
         description: "Mediana del valor comercial por metro cuadrado de terreno en cada manzana \
             (valor de referencia de Catastro Bogotá, vigencia 2026)."
+            .into(),
+        about: "Cuánto vale el metro cuadrado de terreno en cada manzana, según el valor de \
+            referencia del catastro para 2026. Es la mediana de la manzana."
             .into(),
         map_field: "value_cop_m2",
         breaks: &[0, 1_000_000, 2_000_000, 3_000_000, 5_000_000, 8_000_000],
@@ -171,6 +183,9 @@ pub(super) fn land_use() -> Layer {
         description: "Grupo de uso económico con mayor área construida en cada manzana, según \
             Catastro Bogotá (vigencia 2026)."
             .into(),
+        about: "El uso económico que más área construida tiene en cada manzana, según el catastro \
+            de 2026."
+            .into(),
         map_field: "use_group",
         zone_category: Some("use_group"),
         ..layer
@@ -200,12 +215,19 @@ pub(super) fn stratification() -> Layer {
                 .categories(STRATA)
                 .drawn(),
         ],
-        &["Los códigos 0 y 9 de la fuente significan «sin estrato» y se muestran juntos; el \
-           código 7 significa «sin información»."],
+        &[Note(
+            "Los códigos 0 y 9 de la fuente significan «sin estrato» y se muestran juntos; el \
+             código 7 significa «sin información».",
+            "«Sin estrato» reúne dos códigos de la fuente, el 0 y el 9. El código 7 quiere decir \
+             «sin información».",
+        )],
     );
     Layer {
         description: "Estrato asignado a cada manzana por la Secretaría Distrital de Planeación \
             según los actos administrativos vigentes."
+            .into(),
+        about: "El estrato que la Secretaría Distrital de Planeación asignó a cada manzana en los \
+            actos administrativos vigentes."
             .into(),
         map_field: "stratum",
         zone_category: Some("stratum"),
@@ -246,17 +268,35 @@ fn hazard(key: &str, name: &str, service: &str) -> Layer {
             Field::new("clase_suelo", "land_class", Meaning::Code, Stored::Text, "Clase de suelo"),
         ],
         &[
-            "Las geometrías se leen del visor normativo del IDIGER (SIRE); la misma capa se \
-             publica con licencia CC BY 4.0 en el portal de datos abiertos de Bogotá.",
-            "Es zonificación de amenaza normativa, no un pronóstico ni un evento ocurrido.",
-            "El servidor generaliza los bordes con una tolerancia de 0,25 m: la fuente publica \
-             vértices a escala de centímetros que no cambian áreas ni asignaciones a esa escala.",
+            Note(
+                "Las geometrías se leen del visor normativo del IDIGER (SIRE); la misma capa se \
+                 publica con licencia CC BY 4.0 en el portal de datos abiertos de Bogotá.",
+                "El dibujo viene del visor de normas del IDIGER. La misma capa está en el portal \
+                 de datos abiertos de Bogotá con licencia CC BY 4.0.",
+            ),
+            Note(
+                "Es zonificación de amenaza normativa, no un pronóstico ni un evento ocurrido.",
+                "Es lo que marca la norma. No es un pronóstico ni quiere decir que ya haya \
+                 ocurrido.",
+            ),
+            Note(
+                "El servidor generaliza los bordes con una tolerancia de 0,25 m: la fuente \
+                 publica vértices a escala de centímetros que no cambian áreas ni asignaciones a \
+                 esa escala.",
+                "La fuente entrega los bordes simplificados hasta 25 centímetros. A esa escala no \
+                 cambian las áreas ni lo que cae en cada zona.",
+            ),
         ],
     );
     Layer {
         description: format!(
             "Zonificación normativa de amenaza por {name} del Plan de Ordenamiento Territorial de \
              Bogotá (Decreto 555 de 2021), elaborada por el IDIGER."
+        ),
+        about: format!(
+            "Las zonas con amenaza por {name} que marca el Plan de Ordenamiento Territorial de \
+             Bogotá (Decreto 555 de 2021). Las elaboró el IDIGER, la entidad del distrito que \
+             gestiona los riesgos."
         ),
         map_field: "level",
         zone_category: Some("level"),

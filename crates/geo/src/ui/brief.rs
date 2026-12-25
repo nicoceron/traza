@@ -14,9 +14,9 @@ use super::{
     words,
 };
 use crate::{
-    briefs::{self, Chosen, Opened, Preview, Snapshot},
+    briefs::{self, Chosen, LIMITS, Opened, Preview, Snapshot},
     ground::Place,
-    layers,
+    layers::{self, Note},
 };
 
 /// What this slice adds to a case.
@@ -46,7 +46,7 @@ fn draw(item: &Evidence) -> Result<Html> {
         .collect::<Result<_>>()?;
     let limits = ui::more(
         "Qué no se puede concluir de esta lectura",
-        html! { ul { @for limit in &brief.limitations { li { (limit) } } } },
+        html! { ul { @for limit in &brief.limitations { li { (Note::plainly(&LIMITS, limit)) } } } },
     );
     Ok(html! {
         div.stack {

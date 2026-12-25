@@ -77,7 +77,7 @@
   .geo-says { position: absolute; z-index: 3; left: 50%; bottom: 2.75rem; translate: -50%; width: max-content; max-width: min(30rem, calc(100% - 1.5rem)); padding: .5rem .875rem; background: var(--ink); color: #fff; border-radius: 3px; font-size: .9375rem; text-align: center; pointer-events: none; }
   .geo-says.failed { bottom: 50%; translate: -50% 50%; pointer-events: auto; }
   .geo-says a { color: #fff; }
-  .geo-said { margin: 0; padding: .875rem var(--side); border-top: 1px solid var(--rule); }
+  .geo-said { margin: 0; padding: .875rem var(--side); border-top: 1px solid var(--rule); scroll-margin-bottom: 4.25rem; }
   .geo-key { display: grid; gap: .625rem; margin: 0; padding: .875rem var(--side) 1rem; border-top: 1px solid var(--rule); font-size: .9375rem; }
   .geo-key details p { margin-top: .5rem; }
   .geo-key summary { width: fit-content; padding-block: .1875rem; color: var(--river); }
@@ -137,6 +137,10 @@
   @media (max-width: 40rem) {
     .geo-top { padding-top: 1.25rem; }
     .geo-choose .geo-find form { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (scripting: none) {
+    .geo-says { bottom: 50%; translate: -50% 50%; pointer-events: auto; }
+    .geo-says > span, .geo-key details, .geo-whole, #radio-ayuda { display: none; }
   }
   @media (forced-colors: active) { .classes i, .geo-pairs i { forced-color-adjust: none; } }
   @media print {

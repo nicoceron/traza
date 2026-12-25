@@ -74,7 +74,7 @@ impl<'a> Draft<'a> {
             seen: HashSet::new(),
             quality: Quality::default(),
             bounds: None,
-            notes: layer.notes.clone(),
+            notes: layer.notes.iter().map(|note| note.0.to_owned()).collect(),
         })
     }
 

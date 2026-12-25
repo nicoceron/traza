@@ -320,7 +320,7 @@ pub fn gist(layer: &Layer, found: &Selection) -> String {
         }
         Reading::Zones if layer.is_hazard() => match (levels(found).first(), found.circle) {
             (Some((name, area)), Some(circle)) => {
-                format!("{} con amenaza {name}", percent(share_of(circle.radius_m, *area)))
+                format!("{} del área con amenaza {name}", percent(share_of(circle.radius_m, *area)))
             }
             (Some((name, area)), None) => {
                 format!("{} con amenaza {name}", figure(*area, Some("ha")))
@@ -330,7 +330,7 @@ pub fn gist(layer: &Layer, found: &Selection) -> String {
         Reading::Zones => {
             let first = largest(distribution(found, "area_by_category"));
             first.map_or_else(unknown, |(first, share)| {
-                format!("{} en el {}", first.label, percent(share))
+                format!("{} en el {} del área", first.label, percent(share))
             })
         }
     }

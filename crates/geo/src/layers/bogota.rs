@@ -3,7 +3,7 @@
 use chrono::NaiveDate;
 
 use super::{
-    BOGOTA, Categories, Derived, Field, Layer, Meaning, Reading, Source, Stored, Theme,
+    BOGOTA, Categories, Derived, Field, Layer, Meaning, Note, Reading, Source, Stored, Theme,
     census::{DANE_PAGE, DANE_TERMS},
     zones::{CATASTRO, CC_BY},
 };
@@ -47,6 +47,9 @@ pub(super) fn buildings() -> Layer {
         description: "Bloques de construcción del catastro de Bogotá con número de pisos, \
             sótanos, voladizos y nivel de arranque. Cada registro es un bloque catastral (un \
             edificio puede tener varios), no un edificio físico único."
+            .into(),
+        about: "Las construcciones del catastro de Bogotá, con sus pisos, sótanos y voladizos. \
+            Cada registro es un bloque, y un edificio puede tener varios."
             .into(),
         points: false,
         source: Source {
@@ -96,18 +99,32 @@ pub(super) fn buildings() -> Layer {
         ],
         tile_layer: "buildings",
         zooms: &[15],
-        notes: [
-            "Un bloque entra en la selección cuando su punto interior está dentro del círculo.",
-            "La altura 3D es esquemática: (nivel de arranque + pisos) x 3 m. El catastro no \
-             publica alturas en metros; CONALTURA es un desplazamiento en pisos (por ejemplo, un \
-             voladizo que arranca en el piso 1).",
-            "El área construida estimada es huella x pisos publicados; no incluye sótanos ni \
-             mezzanines y no sustituye el área catastral oficial.",
-            "Cero pisos se trata como valor no válido para un bloque construido y se informa como \
-             fuera de rango.",
-        ]
-        .map(str::to_owned)
-        .into(),
+        notes: vec![
+            Note(
+                "Un bloque entra en la selección cuando su punto interior está dentro del círculo.",
+                "Un bloque cuenta completo cuando su punto interior está dentro del círculo.",
+            ),
+            Note(
+                "La altura 3D es esquemática: (nivel de arranque + pisos) x 3 m. El catastro no \
+                 publica alturas en metros; CONALTURA es un desplazamiento en pisos (por ejemplo, \
+                 un voladizo que arranca en el piso 1).",
+                "El relieve da 3 metros a cada piso. El catastro no publica alturas en metros, \
+                 solo cuántos pisos tiene cada bloque y en cuál empieza, como un voladizo que \
+                 arranca en el piso 1.",
+            ),
+            Note(
+                "El área construida estimada es huella x pisos publicados; no incluye sótanos ni \
+                 mezzanines y no sustituye el área catastral oficial.",
+                "El área construida es un cálculo, la huella multiplicada por los pisos. No \
+                 incluye sótanos ni mezanines y no reemplaza el área oficial del catastro.",
+            ),
+            Note(
+                "Cero pisos se trata como valor no válido para un bloque construido y se informa \
+                 como fuera de rango.",
+                "Un bloque construido no puede tener cero pisos. Ese valor se trata como un dato \
+                 que falta.",
+            ),
+        ],
         max_radius_m: 1_500,
         id_limit: 30_000,
         map_field: "floors",
@@ -158,6 +175,9 @@ pub(super) fn crashes() -> Layer {
             (SIGAT/SIMUR), un registro por formulario IPAT, con fecha, hora, gravedad y clase. \
             Fuente actualizada diariamente."
             .into(),
+        about: "Los siniestros viales que registra la Secretaría Distrital de Movilidad, con \
+            fecha, hora, gravedad y clase. La fuente se actualiza todos los días."
+            .into(),
         points: true,
         source: Source {
             service_url: "https://sig.simur.gov.co/arcgis/rest/services/Accidentalidad/\
@@ -177,17 +197,30 @@ pub(super) fn crashes() -> Layer {
         fields: crash_fields(),
         tile_layer: "events",
         zooms: &[14],
-        notes: [
-            "Los conteos son registros de siniestros (un formulario IPAT por siniestro), no \
-             víctimas ni riesgo; cada hexágono H3 suma los siniestros cuyo punto cae en él.",
-            "Desde 2023 los siniestros con solo daños casi no se registran (12.557 en 2022 frente \
-             a 1.115 en 2023). Para comparar años use solo siniestros con heridos o muertos.",
-            "La ubicación es la publicada por la Secretaría de Movilidad; no se corrige ni se \
-             desplaza. La fuente no declara licencia en su servicio: consulte condiciones antes \
-             de redistribuir.",
-        ]
-        .map(str::to_owned)
-        .into(),
+        notes: vec![
+            Note(
+                "Los conteos son registros de siniestros (un formulario IPAT por siniestro), no \
+                 víctimas ni riesgo; cada hexágono H3 suma los siniestros cuyo punto cae en él.",
+                "Se cuentan siniestros, uno por cada informe policial. No son víctimas ni miden \
+                 el riesgo. De lejos, cada hexágono suma los siniestros que caen en él.",
+            ),
+            Note(
+                "Desde 2023 los siniestros con solo daños casi no se registran (12.557 en 2022 \
+                 frente a 1.115 en 2023). Para comparar años use solo siniestros con heridos o \
+                 muertos.",
+                "Desde 2023 casi no se registran los siniestros con solo daños. Fueron 12.557 en \
+                 2022 y 1.115 en 2023. Para comparar años, usa solo los que dejaron heridos o \
+                 muertos.",
+            ),
+            Note(
+                "La ubicación es la publicada por la Secretaría de Movilidad; no se corrige ni se \
+                 desplaza. La fuente no declara licencia en su servicio: consulte condiciones \
+                 antes de redistribuir.",
+                "La ubicación es la que publica la Secretaría de Movilidad, sin corregirla ni \
+                 moverla. La fuente no dice bajo qué licencia la publica. Pregunta por las \
+                 condiciones antes de volver a publicar estos datos.",
+            ),
+        ],
         max_radius_m: 3_000,
         id_limit: 0,
         map_field: "severity",
@@ -215,6 +248,9 @@ pub(super) fn facilities() -> Layer {
             seguridad y otros) identificados en la cartografía del Marco Geoestadístico Nacional \
             2025."
             .into(),
+        about: "Colegios, centros de salud, parques, lugares de culto, sedes públicas y otros \
+            sitios que el DANE identifica en su cartografía de 2025."
+            .into(),
         points: true,
         source: Source {
             service_url: "https://geoportal.dane.gov.co/mparcgis/rest/services/Equipamientos/\
@@ -239,13 +275,18 @@ pub(super) fn facilities() -> Layer {
         ],
         tile_layer: "sites",
         zooms: &[12],
-        notes: [
-            "Un equipamiento entra en la selección cuando su punto está dentro del círculo.",
-            "Es un símbolo cartográfico de la edición 2025; no confirma operación, capacidad ni \
-             horario del establecimiento.",
-        ]
-        .map(str::to_owned)
-        .into(),
+        notes: vec![
+            Note(
+                "Un equipamiento entra en la selección cuando su punto está dentro del círculo.",
+                "Un sitio cuenta cuando su punto está dentro del círculo.",
+            ),
+            Note(
+                "Es un símbolo cartográfico de la edición 2025; no confirma operación, capacidad \
+                 ni horario del establecimiento.",
+                "Es un símbolo de la cartografía de 2025. No confirma que el sitio esté abierto, \
+                 cuánta gente atiende ni en qué horario.",
+            ),
+        ],
         max_radius_m: 5_000,
         id_limit: 10_000,
         map_field: "group",

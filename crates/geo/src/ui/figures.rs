@@ -13,7 +13,7 @@ use super::{labels, legend::Legend, scene::Scene, view::Tab, words};
 use crate::{
     briefs::{Row, exact},
     layers::{self, Layer, Reading},
-    selection::{Distribution, Selection, Shape, Share},
+    selection::{Distribution, Selection, Shape, Share, together},
 };
 
 /// A heading and the distributions under it, by the beginning of their names.
@@ -152,13 +152,14 @@ pub fn read(found: &Selection) -> impl Iterator<Item = Cow<'_, Distribution>> {
 pub fn distributions(scene: &Scene) -> Html {
     let layer = scene.view.layer;
     let narrow = scene.view.tab == Tab::Map;
-    let first = scene.first.as_ref().map(|(found, _)| &**found);
-    let draw = |distribution: &Distribution| match first
-        .and_then(|found| words::distribution(found, &distribution.name))
-    {
-        Some(other) => side_by_side(other, distribution),
-        None if narrow => drawing(layer, distribution),
-        None => listing(distribution),
+    let first: Option<Vec<_>> = scene.first.as_ref().map(|(found, _)| read(found).collect());
+    let draw = |distribution: &Distribution| {
+        let same = |other: &&Cow<'_, Distribution>| other.name == distribution.name;
+        match first.as_ref().and_then(|all| all.iter().find(same)) {
+            Some(other) => side_by_side(layer, other, distribution),
+            None if narrow => drawing(layer, distribution),
+            None => listing(distribution),
+        }
     };
     let all: Vec<_> = read(&scene.found).collect();
     let under = |names: &'static [&'static str]| {
@@ -287,17 +288,13 @@ pub fn listing(distribution: &Distribution) -> Html {
     }
 }
 
-/// The same distribution in both places, as proportions when its parts add up.
-fn side_by_side(first: &Distribution, second: &Distribution) -> Html {
+/// The same distribution in both places. People, dwellings and ground go as proportions, as one
+/// place may have many more than the other. A few crashes or sites are too few for a percentage.
+fn side_by_side(layer: &Layer, first: &Distribution, second: &Distribution) -> Html {
     let sums = [sum(first), sum(second)];
-    let parts = adds_up(first) && sums.iter().all(|sum| *sum > 0.0);
     let unit = first.unit.as_deref();
-    let mut found: Vec<&str> = Vec::new();
-    for item in second.items.iter().chain(&first.items) {
-        if !found.contains(&item.label.as_str()) {
-            found.push(&item.label);
-        }
-    }
+    let few = matches!(layer.reading, Reading::Events | Reading::Sites | Reading::Buildings);
+    let parts = !few && adds_up(first) && sums.iter().all(|sum| *sum > 0.0);
     let value = |distribution: &Distribution, sum: f64, label: &str| {
         let item = distribution.items.iter().find(|item| item.label == label);
         let value = item.map_or(0.0, |item| item.value);
@@ -307,7 +304,7 @@ fn side_by_side(first: &Distribution, second: &Distribution) -> Html {
         (ui::table([Column::new(labels::parts(&first.name)), Column::num("A"), Column::num("B")])
             .compact()
             .caption(labels::title(first))
-            .rows(found.into_iter().map(|label| vec![
+            .rows(together(layer, first, second).into_iter().map(|label| vec![
                 cell(labels::part(&first.name, label)),
                 cell(value(first, sums[0], label)),
                 cell(value(second, sums[1], label)),

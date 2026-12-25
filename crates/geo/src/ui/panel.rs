@@ -45,8 +45,8 @@ pub fn search(scene: &Scene) -> Html {
     };
     html! {
         div.geo-find {
-            form method="get" action="/geo" role="search" data-swap=[map.then_some("#lugares")]
-                data-live[map] data-keep-address[map] {
+            form method="get" action="/geo" role="search" aria-label="Lugares de la ciudad"
+                data-swap=[map.then_some("#lugares")] data-live[map] data-keep-address[map] {
                 (hidden(view))
                 (field)
                 @if map { noscript { button.btn type="submit" { "Buscar" } } }
@@ -101,7 +101,7 @@ pub fn controls(scene: &Scene) -> Html {
             (ui::hidden("layer", &view.layer.id))
             (ui::hidden("a", from))
             (scope)
-            @if map { p.hint.geo-whole { "Haz clic en el mapa para leer solo un círculo." } }
+            @if map { p.hint.geo-whole { "Presiona un punto del mapa para leer solo un círculo." } }
             div.geo-circle {
                 @if map { (slider(view)) } @else { (numbers(view)) }
             }
@@ -122,7 +122,7 @@ fn slider(view: &View) -> Html {
             input #radio type="range" name="radius_m" min=(least) max=(most) step=(STEP)
                 value=(view.radius_m) aria-describedby="radio-ayuda";
             output for="radio" { (words::distance(f64::from(view.radius_m))) }
-            span.hint #radio-ayuda { "Haz clic en el mapa para leer otro lugar." }
+            span.hint #radio-ayuda { "Presiona un punto del mapa para leer otro lugar." }
         }
     }
 }

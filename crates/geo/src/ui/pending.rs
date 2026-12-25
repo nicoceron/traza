@@ -55,7 +55,7 @@ const NEWER: [Publication; 6] = [
     },
     Publication {
         title: "Estaciones de TransMilenio y paraderos del SITP",
-        about: "TRANSMILENIO, editada el 29 de septiembre de 2026, con 152 estaciones y 7.358 paraderos",
+        about: "TransMilenio, editada el 29 de septiembre de 2026, con 152 estaciones y 7.358 paraderos",
         detail: "Sirve para saber qué tan cerca queda el transporte. Falta confirmar la licencia, \
                  porque el servicio no la dice.",
         links: &[(
