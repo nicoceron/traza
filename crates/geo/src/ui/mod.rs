@@ -69,22 +69,30 @@ async fn open(caller: Caller, RawQuery(query): RawQuery) -> Out<Page> {
     if tab == Tab::Layers {
         return Ok(layers::page(&caller, &asked, &offers)?);
     }
-    let offer = match offers.choose(&asked) {
-        Ok(offer) => offer,
-        Err(why) => return Ok(missing(&offers, tab, why.city(), None, pick::nothing(&why))),
+    let view = match readable(&offers, &asked, tab) {
+        Ok(view) => view,
+        Err(page) => return Ok(*page),
     };
-    let layer = offer.layer;
-    let view = View::read(&asked, layer);
-    if let Standing::Down(why) = &offer.standing {
-        let why = pick::down(why, Some(layer));
-        return Ok(missing(&offers, tab, Some(layer.city), Some(&view), why));
-    }
     let scene = Scene::read(&caller, &offers, view).await?;
     let may_keep = caller.can("case:create");
     Ok(match tab {
         Tab::Map => sheet(&scene, &offers, may_keep)?,
         _ => tables(&scene, &offers, may_keep)?,
     })
+}
+
+/// The view that an address asks for, or the page that says why it cannot be read.
+fn readable(offers: &Offers, asked: &Asked, tab: Tab) -> std::result::Result<View, Box<Page>> {
+    let offer = offers
+        .choose(asked)
+        .map_err(|why| Box::new(missing(offers, tab, why.city(), None, pick::nothing(&why))))?;
+    let layer = offer.layer;
+    let view = View::read(asked, layer);
+    if let Standing::Down(why) = &offer.standing {
+        let why = pick::down(why, Some(layer));
+        return Err(Box::new(missing(offers, tab, Some(layer.city), Some(&view), why)));
+    }
+    Ok(view)
 }
 
 fn named(layer: &Layer) -> String {

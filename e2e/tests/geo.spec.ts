@@ -302,6 +302,12 @@ test("a layer that is closed gives no data anywhere, says why, and comes back as
     await expect(main).toContainText(why);
     await expect(finding).toHaveCount(0);
 
+    // It cannot be kept in a case either, and the rest of the map stays at hand.
+    await page.goto(`/geo/guardar?${here}`);
+    await expect(main).toContainText(why);
+    await expect(page.getByLabel("Título del caso")).toHaveCount(0);
+    await expect(main.getByRole("link", { name: "Lectura sin mapa" })).toBeVisible();
+
     // Where the layer used to be listed it says so, instead of being left out in silence.
     await page.goto(`/geo?tab=review&city=bogota`);
     const listed = main.getByRole("listitem").filter({ has: page.getByRole("link", { name }) });

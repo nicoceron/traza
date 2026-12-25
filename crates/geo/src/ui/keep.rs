@@ -21,12 +21,13 @@ use traza_web::{
 use super::{
     brief::lettered,
     pick::Offers,
-    reading,
+    readable, reading,
     scene::Scene,
     sources,
     view::{Asked, Tab, View},
 };
 use crate::{
+    api::READ,
     briefs::{self, Chosen, Request, Save, Spot, exact},
     layers::{Layer, Reading, Theme},
     selection::{Circle, Selection},
@@ -53,13 +54,13 @@ struct Keep {
 }
 unchecked!(Keep);
 
-async fn read(caller: &Caller, query: &str) -> Result<Scene> {
-    caller.require("case:create")?;
-    caller.require("geography:read")?;
-    let asked = Asked::read(Some(query));
-    let layer = known(asked.one("layer").unwrap_or_default())?;
-    let view = View { search: String::new(), ..View::read(&asked, layer) };
-    Scene::read(caller, &Offers::read(caller)?, view).await
+fn allowed(caller: &Caller) -> Result<()> {
+    caller.require(READ)?;
+    caller.require("case:create")
+}
+
+async fn read(caller: &Caller, offers: &Offers, view: View) -> Result<Scene> {
+    Scene::read(caller, offers, View { search: String::new(), ..view }).await
 }
 
 /// Readings that will be kept, the first place first.
@@ -98,7 +99,12 @@ fn names(scene: &Scene) -> [String; 2] {
 }
 
 async fn ask(caller: Caller, RawQuery(query): RawQuery) -> Out<Page> {
-    let scene = read(&caller, query.as_deref().unwrap_or_default()).await?;
+    allowed(&caller)?;
+    let offers = Offers::read(&caller)?;
+    let scene = match readable(&offers, &Asked::read(query.as_deref()), Tab::Map) {
+        Ok(view) => read(&caller, &offers, view).await?,
+        Err(page) => return Ok(*page),
+    };
     let view = &scene.view;
     let layer = view.layer;
     let map = view.shown_as(Tab::Map).address();
@@ -142,7 +148,10 @@ async fn ask(caller: Caller, RawQuery(query): RawQuery) -> Out<Page> {
 }
 
 async fn save(caller: Caller, Form(key, keep): Form<Keep>) -> Out<Response> {
-    let scene = read(&caller, &keep.vista).await?;
+    allowed(&caller)?;
+    let asked = Asked::read(Some(&keep.vista));
+    let layer = known(asked.one("layer").unwrap_or_default())?;
+    let scene = read(&caller, &Offers::read(&caller)?, View::read(&asked, layer)).await?;
     if seen(&scene) != keep.visto {
         return Err(Error::conflict(
             "GEO_BRIEF_PREVIEW_CHANGED",
