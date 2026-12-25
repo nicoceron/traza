@@ -178,8 +178,8 @@ fn compose(sheet: &Sheet, form: &Template, others: bool, manages: bool) -> Html 
             aside.stack {
                 (contents(&asked, &form.content))
                 div.row {
-                    @if others { (ui::link_btn(&href(&work.case_id, "solicitudes/nueva"), "Elegir otro formulario")) }
-                    @if manages { (ui::link_btn(&format!("/kyb-templates/{}", form.template_id), "Cambiar el formulario")) }
+                    @if others { a href=(href(&work.case_id, "solicitudes/nueva")) { "Elegir otro formulario" } }
+                    @if manages { a href={ "/kyb-templates/" (form.template_id) } { "Cambiar el formulario" } }
                 }
             }
         }

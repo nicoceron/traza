@@ -107,12 +107,9 @@ pub(super) fn rehearsal(content: &Content, asked: &Requirements) -> Html {
             @if asked.is_empty() {
                 (ui::note(Tone::Warn, "Con estos datos no se pide nada",
                     "Todo lo que hay en el formulario depende de otra relación, otro lugar u otra actividad."))
-            }
-            @if !left_out.is_empty() {
-                section {
-                    h2 { "Lo que no se pide en este caso" }
-                    ul { @for label in &left_out { li { (label) } } }
-                }
+            } @else if !left_out.is_empty() {
+                (ui::note(Tone::Info, "Con estos datos hay algo que no se pide",
+                    html! { ul { @for label in &left_out { li { (label) } } } }))
             }
             (terms(&content.purpose_notice, &content.retention_notice))
             @if !asked.fields.is_empty() {

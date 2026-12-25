@@ -89,11 +89,11 @@ fn editor(form: &Template, field: Option<&Question>, known: &Known) -> Html {
             (ui::when("kind", &[AnswerKind::Choice.as_str()],
                 ui::textarea("choices", "Opciones de la lista").value(lines.join("\n")).sometimes()
                     .hint("Una por línea. Solo cuentan si se responde con una opción de una lista.")))
-            (ui::check("required", "Es obligatorio responderla", required, None))
-            (conditions::editor(rules, known))
             (ui::when("kind", &TYPED.map(AnswerKind::as_str),
                 ui::more("Largo de la respuesta", ui::number("max_length", "Máximo de caracteres")
                     .value(field.map_or(500, |f| f.max_length)).between(Some(1), Some(4000)))))
+            (ui::check("required", "Es obligatorio responderla", required, None))
+            (conditions::editor(rules, known))
             div.row {
                 button.btn.main type="submit" { @if field.is_some() { "Guardar pregunta" } @else { "Agregar pregunta" } }
                 @if field.is_none() {

@@ -9,7 +9,7 @@ use traza_web::{
     ui::{self, Choice, Tone, cell},
 };
 
-use super::{back, document::find, href, inside, note::Noted, words};
+use super::{back, document::find, href, inside, note::Noted, reading, words};
 use crate::{
     chain::Chained,
     document::{self, DocumentView, Quarantine, Reason, page_key},
@@ -107,14 +107,16 @@ async fn list(caller: Caller, Path(case): Path<String>, Query(q): Query<Filter>)
     let page = inside(&sheet, "Datos anotados")
         .lead("Lo que el equipo leyó en los documentos de este caso, con el lugar exacto.");
     Ok(page.body(html! {
-        (ui::chips("revision", q.revision.map(ExtractionReview::as_str), &chips))
         @if values.is_empty() {
             (ui::empty("Todavía no hay datos anotados", "Abre un archivo y selecciona la frase que importa.",
                 ui::btn(&href(&case, ""), "Ver los archivos")))
-        } @else if shown.is_empty() {
-            p.muted { "Ningún dato está en ese estado." }
         } @else {
-            (table(&case, &shown, &files, &sheet.names))
+            (ui::chips("revision", q.revision.map(ExtractionReview::as_str), &chips))
+            @if shown.is_empty() {
+                p.muted { "Ningún dato está en ese estado." }
+            } @else {
+                (table(&case, &shown, &files, &sheet.names))
+            }
         }
     }))
 }
@@ -124,8 +126,8 @@ struct Opened {
     sheet: Sheet,
     view: ExtractionView,
     source: DocumentView,
-    /// The words around the sentence, when the document has text.
-    around: Option<(String, String)>,
+    /// The page it was read from, when the document has text.
+    page: Option<String>,
     history: Vec<ExtractionView>,
     choices: Vec<(Link, String)>,
 }
@@ -137,39 +139,15 @@ fn open(tx: &Tx, cases: &Cases, case: &str, id: &str) -> Result<Opened> {
         return Err(Extraction::missing());
     }
     let (source, _) = find(tx, case, &view.extraction.document_id)?;
+    let page = page_key(view.extraction.locator.page_number);
     Ok(Opened {
-        around: around(tx, &view)?,
+        page: document::content(tx, &view.extraction.document_id, "page", &page)?,
         history: extraction::history(tx, id, None, 50)?.items,
         choices: link::choices(tx, cases, case, Some(id))?,
         sheet,
         view,
         source,
     })
-}
-
-/// Some words before and after the sentence of a value, never cut in half.
-fn around(tx: &Tx, view: &ExtractionView) -> Result<Option<(String, String)>> {
-    const SOME: usize = 160;
-    let place = &view.extraction.locator;
-    let (Some(start), Some(end)) = (place.start, place.end) else { return Ok(None) };
-    let key = page_key(place.page_number);
-    let Some(page) = document::content(tx, &view.extraction.document_id, "page", &key)? else {
-        return Ok(None);
-    };
-    let from = start.saturating_sub(SOME);
-    let mut before: String = page.chars().skip(from).take(start - from).collect();
-    let mut after: String = page.chars().skip(end).take(SOME).collect();
-    if from > 0
-        && let Some(cut) = before.find(char::is_whitespace)
-    {
-        before = format!("… {}", before[cut..].trim_start());
-    }
-    if page.chars().nth(end + SOME).is_some()
-        && let Some(cut) = after.rfind(char::is_whitespace)
-    {
-        after = format!("{} …", after[..cut].trim_end());
-    }
-    Ok(Some((before, after)))
 }
 
 async fn one(caller: Caller, Path((case, id)): Path<(String, String)>) -> Out<Page> {
@@ -216,13 +194,15 @@ fn sentence(opened: &Opened) -> Html {
             "Con él se borraron la frase y el valor. Queda el registro de quién lo anotó y qué se hizo con él.",
         );
     };
+    let place = &opened.view.extraction.locator;
+    let media = opened.source.document.media_type;
     html! {
         section {
             h2 { "Lo que dice el documento" }
             blockquote.words {
-                @match &opened.around {
-                    Some((before, after)) => { span.muted { (before) } mark { (quote) } span.muted { (after) } }
-                    None => (quote),
+                @match (&opened.page, place.start, place.end) {
+                    (Some(page), Some(start), Some(end)) => (reading::surroundings(page, start..end, media)),
+                    _ => (quote),
                 }
             }
         }
@@ -311,6 +291,36 @@ pub(super) fn judgement(
     }
 }
 
+/// What the page says around the form of a judgement.
+pub(super) struct Judging {
+    pub title: &'static str,
+    /// For whoever noted it, before and after someone found something wrong.
+    pub waiting: &'static str,
+    pub wrong: &'static str,
+    pub refuse: &'static str,
+}
+
+impl Judging {
+    /// Whoever noted something may only say what is wrong with it. What was already reviewed is
+    /// not asked again unless someone opens it.
+    pub fn draw(&self, mine: bool, review: ExtractionReview, form: Html) -> Html {
+        html! {
+            section {
+                @match (mine, review) {
+                    (false, ExtractionReview::Unreviewed) => { h2 { (self.title) } (form) }
+                    (false, _) => (ui::more("Cambiar la revisión", form)),
+                    (true, ExtractionReview::Unreviewed) => {
+                        p { (self.waiting) }
+                        (ui::more(self.refuse, form))
+                    }
+                    (true, ExtractionReview::Accepted) => (ui::more(self.refuse, form)),
+                    (true, _) => p { (self.wrong) },
+                }
+            }
+        }
+    }
+}
+
 fn reviewer(opened: &Opened, caller: &Caller) -> Html {
     let item = &opened.view.extraction;
     let mine = *item.recorded_by == *caller.viewer.principal;
@@ -329,15 +339,13 @@ fn reviewer(opened: &Opened, caller: &Caller) -> Html {
             (ui::submit("Guardar revisión"))
         },
     );
-    if mine {
-        return html! {
-            section {
-                p { "Tú lo anotaste, así que otra persona tiene que confirmarlo." }
-                (ui::more("Rechazarlo o decir que falta información", form))
-            }
-        };
-    }
-    html! { section { h2 { "Revisar este dato" } (form) } }
+    let texts = Judging {
+        title: "Revisar este dato",
+        waiting: "Tú lo anotaste, así que otra persona tiene que confirmarlo.",
+        wrong: "Tú lo anotaste. Corrígelo, o pide que otra persona lo vuelva a mirar.",
+        refuse: "Rechazarlo o decir que falta información",
+    };
+    texts.draw(mine, item.review, form)
 }
 
 fn details(opened: &Opened) -> Html {
@@ -377,7 +385,7 @@ fn past(opened: &Opened) -> Html {
                 {
                     html! { (who) " lo corrigió" }
                 }
-                Some(_) => html! { (who) " lo revisó. " (item.review.label()) },
+                Some(_) => html! { (who) " " (words::decided(item.review, "lo")) },
             };
             let detail = html! {
                 @if let Some(value) = &view.value { div { (value) } }

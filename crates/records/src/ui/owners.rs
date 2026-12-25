@@ -14,7 +14,7 @@ use super::{
     chart::{DECLARED, chart, direct, share},
     href, inside,
     parties::{self, Listed},
-    values::{Judged, judgement, supports},
+    values::{Judged, Judging, judgement, supports},
     words,
 };
 use crate::{
@@ -307,15 +307,13 @@ fn reviewer(opened: &Opened, caller: &Caller, path: &str) -> Html {
             (ui::submit("Guardar revisión"))
         },
     );
-    if mine {
-        return html! {
-            section {
-                p { "Tú la registraste, así que otra persona tiene que confirmarla." }
-                (ui::more("Rechazarla o decir que falta información", form))
-            }
-        };
-    }
-    html! { section { h2 { "Revisar esta declaración" } (form) } }
+    let texts = Judging {
+        title: "Revisar esta declaración",
+        waiting: "Tú la registraste, así que otra persona tiene que confirmarla.",
+        wrong: "Tú la registraste. Corrígela, o pide que otra persona la vuelva a mirar.",
+        refuse: "Rechazarla o decir que falta información",
+    };
+    texts.draw(mine, item.review, form)
 }
 
 fn details(opened: &Opened) -> Html {
@@ -354,7 +352,7 @@ fn past(opened: &Opened) -> Html {
             let what = match opened.history.get(index + 1) {
                 None => format!("{who} la registró"),
                 Some(prior) if prior.content != item.content => format!("{who} cambió la lista"),
-                Some(_) => format!("{who} la revisó. {}", item.review.label()),
+                Some(_) => format!("{who} {}", words::decided(item.review, "la")),
             };
             let why = (!item.rationale.is_empty()).then(|| html! { (item.rationale) });
             (item.updated_at, html! { (what) }, why)

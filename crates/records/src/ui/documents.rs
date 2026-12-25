@@ -28,6 +28,8 @@ pub(super) fn routes() -> Routes {
     Routes::new().route("/cases/{case}/documentos", get(overview).post(receive.layer(room)))
 }
 
+/// Files in sight before folding the older ones, so that the rest of the page stays near.
+const SOME_FILES: usize = 10;
 /// Noted values shown before asking for the complete list.
 const SOME_VALUES: usize = 8;
 
@@ -96,6 +98,9 @@ async fn overview(caller: Caller, Path(case): Path<String>) -> Out<Page> {
 fn files(papers: &Papers, caller: &Caller, antivirus: bool) -> Html {
     let (gone, shown): (Vec<_>, Vec<_>) =
         papers.files.iter().partition(|view| view.document.quarantine.removed());
+    // One or two older files are not worth a fold.
+    let recent = if shown.len() > SOME_FILES + 2 { SOME_FILES } else { shown.len() };
+    let older = (shown.len() - recent) as i64;
     let busy = papers.files.iter().any(|view| words::working(&view.document, antivirus));
     let write = caller.can("case:write");
     html! {
@@ -108,20 +113,22 @@ fn files(papers: &Papers, caller: &Caller, antivirus: bool) -> Html {
                 (ui::empty(
                     "Todavía no hay archivos",
                     "Sube un certificado, un contrato o una cotización, o pídele a la otra empresa que los entregue con un formulario.",
-                    html! {
-                        @if write { (ui::btn("#subir", "Subir archivos")) }
-                        @if requests::allowed(caller) {
-                            (ui::btn(&href(&papers.sheet.work.case_id, "solicitudes/nueva"), "Pedir documentos"))
-                        }
-                    },
+                    html! { @if write { (ui::btn("#subir", "Subir archivos")) } },
                 ))
             } @else {
-                (ui::items(shown.iter().map(|view| entry(papers, view, antivirus))))
+                (ui::items(shown[..recent].iter().map(|view| entry(papers, view, antivirus))))
+                @if recent < shown.len() {
+                    (ui::more(
+                        &fmt::count(older, "archivo más antiguo", "archivos más antiguos"),
+                        ui::items(shown[recent..].iter().map(|view| entry(papers, view, antivirus))),
+                    ))
+                }
             }
             @if papers.waiting > 0 {
                 p.muted {
                     "La otra empresa ya subió " (fmt::count(papers.waiting as i64, "archivo", "archivos"))
-                    " y todavía no ha enviado su respuesta. Los verás aquí cuando la envíe."
+                    " y todavía no ha enviado su respuesta. "
+                    @if papers.waiting == 1 { "Lo verás" } @else { "Los verás" } " aquí cuando la envíe."
                 }
             }
             @if papers.left > 0 {

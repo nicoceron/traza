@@ -14,6 +14,7 @@ mod paper;
 mod parties;
 mod proofs;
 mod question;
+mod reading;
 mod request;
 mod requests;
 mod retention;

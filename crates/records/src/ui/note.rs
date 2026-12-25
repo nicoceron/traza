@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use serde::Deserialize;
 use traza_cases::citation::LocatorMethod;
 use traza_db::Tx;
-use traza_kit::{Check, Digest, Error, Identifier, Result, text, unchecked};
+use traza_kit::{Check, Digest, Error, Identifier, Result, unchecked};
 use traza_web::{
     Html, ToHtml, html, options,
     ui::{self, Choice},
@@ -230,38 +230,4 @@ fn occurrences(page: &str, quote: &str) -> Vec<(usize, usize)> {
         found.push((places[before], places[before + length - 1] + 1));
     }
     found
-}
-
-/// A page with every noted value marked where it was read. Each mark leads to its value.
-pub(super) fn marked(page: &str, values: &[ExtractionView], number: u32, case: &str) -> Html {
-    let marks: Vec<_> = page.char_indices().map(|(at, _)| at).chain([page.len()]).collect();
-    let mut spans: Vec<_> = values
-        .iter()
-        .filter(|view| view.extraction.locator.page_number == number)
-        .filter_map(|view| {
-            let place = &view.extraction.locator;
-            Some((*marks.get(place.start?)?, *marks.get(place.end?)?, view))
-        })
-        .collect();
-    spans.sort_by_key(|(start, end, _)| (*start, std::cmp::Reverse(*end)));
-    let mut parts = Vec::new();
-    let mut at = 0;
-    for (start, end, view) in spans {
-        // Two values can share part of a sentence. The words are never drawn twice.
-        let start = start.max(at);
-        if end <= start {
-            continue;
-        }
-        let item = &view.extraction;
-        let value = view.value.as_deref().unwrap_or_default();
-        parts.push(html! { (&page[at..start]) });
-        parts.push(html! {
-            mark id={ "dato-" (item.extraction_id) } {
-                a href=(super::href(case, &format!("valores/{}", item.extraction_id)))
-                    title={ (item.label) ", " (text::excerpt(value, 80)) } { (&page[start..end]) }
-            }
-        });
-        at = end;
-    }
-    html! { @for part in &parts { (part) } (&page[at..]) }
 }

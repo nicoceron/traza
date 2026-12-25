@@ -101,6 +101,16 @@ pub(super) fn review(value: ExtractionReview) -> Html {
     ui::line_with(line, text)
 }
 
+/// What someone decided when they reviewed something, as in `lo confirmó`.
+pub(super) fn decided(review: ExtractionReview, it: &str) -> String {
+    match review {
+        ExtractionReview::Accepted => format!("{it} confirmó"),
+        ExtractionReview::Rejected => format!("{it} rechazó"),
+        ExtractionReview::NeedsInformation => "dijo que falta información".into(),
+        ExtractionReview::Unreviewed => format!("{it} dejó sin revisar"),
+    }
+}
+
 /// The same for a noted value, which nobody can review once its document is gone.
 pub(super) fn noted(view: &ExtractionView) -> Html {
     if view.erased() { ui::mark(Mark::Stop, "Eliminado") } else { review(view.extraction.review) }

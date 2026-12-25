@@ -308,16 +308,14 @@ fn row(item: Option<&Filled<'_>>, companies: &[String]) -> Html {
     let listed = ui::choices([("false", "No, o no lo sé"), ("true", "Sí, están todos")]);
     html! {
         div.fields data-item {
-            div.cols style="--col:10rem" {
+            div.cols style="--col:12rem" {
                 (ui::text("name[]", "Nombre").maybe(party.map(|party| &party.name)).max(300))
                 (ui::select("kind[]", "Qué es", options!(PartyKind)).value(kind))
-            }
-            div.cols style="--col:10rem" {
-                (ui::decimal("economic[]", "Participación (%)").maybe(share(item.and_then(|item| item.economic))).max(12))
                 (ui::select("scheme[]", "Documento", options!(Scheme)).optional().placeholder("Sin documento")
                     .maybe(party.and_then(|party| party.identifier_scheme)))
                 (ui::text("identifier[]", "Número").optional().max(64)
                     .maybe(party.and_then(|party| party.identifier_value.as_ref())))
+                (ui::decimal("economic[]", "Participación (%)").maybe(share(item.and_then(|item| item.economic))).max(12))
             }
             details.more open[detailed] {
                 summary { "De qué empresa, votos y notas" }
@@ -327,12 +325,12 @@ fn row(item: Option<&Filled<'_>>, companies: &[String]) -> Html {
                         .suggest(companies.iter().cloned())
                         .hint("Solo si es de otra empresa de esta lista. Escribe su nombre igual."))
                     div.cols style="--col:12rem" {
-                    (ui::decimal("voting[]", "Votos (%)").optional().max(12)
-                        .maybe(share(item.and_then(|item| item.voting))))
-                    (ui::select("directness[]", "Cómo la tiene", options!(Directness)).value(directness))
+                        (ui::decimal("voting[]", "Votos (%)").optional().max(12)
+                            .maybe(share(item.and_then(|item| item.voting))))
+                        (ui::select("directness[]", "Cómo la tiene", options!(Directness)).value(directness))
+                    }
                     (ui::select("complete[]", "Si es una empresa, ¿están aquí todos sus dueños?", listed).value(complete))
                     (ui::text("note[]", "Nota").optional().max(500).maybe(item.map(|item| item.note)))
-                    }
                 }
             }
             div { button.btn.small type="button" data-remove { "Quitar este dueño" } }

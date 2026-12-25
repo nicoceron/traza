@@ -9,7 +9,8 @@ use traza_web::{
 
 use super::{document::Opened, href, words};
 use crate::{
-    document::{Document, Quarantine, Reading},
+    document::{Document, Quarantine, Reading, Source},
+    inspect::Media,
     intake::unscanned,
 };
 
@@ -122,16 +123,21 @@ pub(super) fn details(opened: &Opened) -> Html {
         }
         _ => document.quarantine.label().to_owned(),
     };
-    let pages = document.extraction.page_count.map(|count| fmt::count(count, "página", "páginas"));
+    let from = match document.provenance {
+        Source::Own => document.provenance.label(),
+        Source::Declared => "Lo entregó la otra empresa",
+    };
+    // Only a PDF has pages of its own.
+    let pages = document.extraction.page_count.filter(|_| document.media_type == Media::Pdf);
     html! {
         section {
             h2 { "Sobre este archivo" }
             (ui::facts([
-                ("De dónde salió", html! { (document.provenance.label()) }),
+                ("De dónde salió", html! { (from) }),
                 ("Recibido", html! { (time::moment(document.uploaded_at)) }),
                 ("Revisión del archivo", html! { (checked) }),
             ]))
-            @if let Some(pages) = pages { p.muted { "Traza leyó " (pages) "." } }
+            @if let Some(pages) = pages { p.muted { "Tiene " (fmt::count(pages, "página", "páginas")) "." } }
             @if !opened.supports.is_empty() {
                 p { "Responde a lo que pide la política en " (opened.supports.join(", ")) "." }
             }

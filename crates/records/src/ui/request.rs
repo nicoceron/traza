@@ -145,7 +145,10 @@ fn standing(opened: &Opened, caller: &Caller) -> Html {
             html! {
                 (ui::steps(&["Enlace creado", "Lo abrieron", "Respondieron"], current))
                 @if status != Status::Submitted {
-                    p.muted { "Traza no manda recordatorios. El enlace " (time::due(request.expires_at.local_date(), time::today())) "." }
+                    p.muted {
+                        "Traza no manda recordatorios. El enlace " (time::due(request.expires_at.local_date(), time::today()))
+                        ". Si se pierde, anula esta solicitud y pídelo otra vez."
+                    }
                 }
             }
         }

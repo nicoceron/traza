@@ -5,8 +5,9 @@
 //! secrets, little memory and little time. If a file breaks it, the server only learns that the
 //! file could not be read.
 
-mod office;
 mod pdf;
+mod sheet;
+mod word;
 
 use std::{
     io::{Read, Write},
@@ -45,6 +46,11 @@ const TOO_SLOW: i32 = 3;
 const TOO_BIG: i32 = 4;
 /// Room for documents nested deeply without ending the process.
 const STACK: usize = 64 * 1024 * 1024;
+
+/// Marks the end of a page until [`divide`] cuts there.
+const BREAK: char = '\u{c}';
+/// Empty cells kept between two that say something. More of them are not a table anyone reads.
+const MAX_GAP: usize = 50;
 
 /// The words of one page.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -223,10 +229,11 @@ fn read(media: Media, bytes: &[u8]) -> Result<Vec<Piece>, &'static str> {
             let pages = pdf::pages(bytes)?.into_iter();
             Ok(pages.map(|(text, whole)| piece(&clean(&text), whole)).collect())
         }
-        Media::Word => office::word(bytes).map(|text| divide(&text)).ok_or(unreadable),
-        Media::Excel => office::excel(bytes).map(|text| divide(&text)).ok_or(unreadable),
+        Media::Word => word::word(bytes).map(|text| divide(&text)).ok_or(unreadable),
+        Media::Excel => sheet::excel(bytes).map(|text| divide(&text)).ok_or(unreadable),
         Media::Csv | Media::Plain => {
-            inspect::plain_text(bytes).map(|text| divide(&text)).ok_or(unreadable)
+            let text = inspect::plain_text(bytes).ok_or(unreadable)?;
+            Ok(divide(&if media == Media::Csv { sheet::csv(&text) } else { text }))
         }
         Media::Png | Media::Jpeg => Err(unreadable),
     }
@@ -236,14 +243,19 @@ fn unwanted(c: char) -> bool {
     c.is_control() && !matches!(c, '\n' | '\t')
 }
 
+/// The words of a cell in one line. Tabs and line ends only separate cells and rows.
+fn plain(cell: &str) -> String {
+    let lines = cell.split(['\n', '\r', '\t', BREAK]).map(str::trim);
+    lines.filter(|line| !line.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
 /// Composed letters, one kind of line ending, one empty line at most and nothing invisible.
-/// `\u{c}` marks the end of a page and survives until [`divide`].
 fn clean(text: &str) -> String {
     static BLANK: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"[ \t\u{a0}]+\n").expect("a valid pattern"));
     static GAP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\n{3,}").expect("a valid pattern"));
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
-    let text: String = text.nfc().filter(|c| *c == '\u{c}' || !unwanted(*c)).collect();
+    let text: String = text.nfc().filter(|c| *c == BREAK || !unwanted(*c)).collect();
     GAP.replace_all(&BLANK.replace_all(&text, "\n"), "\n\n").into_owned()
 }
 
@@ -256,7 +268,7 @@ fn piece(text: &str, whole: bool) -> Piece {
 /// Splits a text without pages of its own, at its page breaks and at whole lines.
 fn divide(text: &str) -> Vec<Piece> {
     let mut parts = Vec::new();
-    for page in clean(text).split('\u{c}') {
+    for page in clean(text).split(BREAK) {
         let mut rest = page.trim_end();
         while !rest.trim().is_empty() {
             let end = rest.char_indices().nth(MAX_PAGE_CHARS).map_or(rest.len(), |(at, _)| {

@@ -45,10 +45,14 @@ pub(super) fn chart(table: &Table, subject: &str) -> Html {
         }
     }
     let name = |id: &Slug| table.party(id).map_or("", |party| party.name.as_str());
+    let votes = table.holdings.iter().any(|held| held.measure == Measure::Voting);
     html! {
         div.stack {
             @for target in &owned {
-                (company(table, &summary, *target, target.map_or(subject, name)))
+                (company(table, &summary, *target, target.map_or(subject, name), votes))
+            }
+            @if !votes && !table.holdings.is_empty() {
+                p.muted { "No se declaró cómo se reparten los votos." }
             }
             @if owned.len() > 1 && !summary.effective.is_empty() { (finals(table, &summary, subject)) }
             @if !summary.chain_gaps.is_empty() {
@@ -68,7 +72,13 @@ pub(super) fn chart(table: &Table, subject: &str) -> Html {
     }
 }
 
-fn company(table: &Table, summary: &Summary, target: Option<&Slug>, name: &str) -> Html {
+fn company(
+    table: &Table,
+    summary: &Summary,
+    target: Option<&Slug>,
+    name: &str,
+    votes: bool,
+) -> Html {
     let held = |measure: Measure, holder: &Party, directness: Directness| {
         let mut holdings = table.holdings.iter();
         let found = holdings.find(|held| {
@@ -89,15 +99,18 @@ fn company(table: &Table, summary: &Summary, target: Option<&Slug>, name: &str) 
                 held(Measure::Voting, party, directness),
             );
             let Some((_, note)) = economic.as_ref().or(voting.as_ref()) else { continue };
-            rows.push(vec![
+            let mut row = vec![
                 cell(html! {
                     strong { (party.name) }
                     small { (identity(party)) @if directness == Directness::Indirect { ", a través de otros" } }
                     @if !note.is_empty() { small { (note) } }
                 }),
                 num(economic.map(|(share, _)| share)),
-                num(voting.map(|(share, _)| share)),
-            ]);
+            ];
+            if votes {
+                row.push(num(voting.map(|(share, _)| share)));
+            }
+            rows.push(row);
         }
     }
     let sums = [Measure::Economic, Measure::Voting].map(|measure| direct(summary, target, measure));
@@ -113,7 +126,12 @@ fn company(table: &Table, summary: &Summary, target: Option<&Slug>, name: &str) 
         Some((declared, _)) => cell(share(declared)),
         None => cell(""),
     };
-    let sum = vec![cell("Suma de los dueños directos"), total(economic), total(voting)];
+    let mut columns = vec![Column::new("Dueño"), Column::num("Participación")];
+    let mut sum = vec![cell("Suma de los dueños directos"), total(economic)];
+    if votes {
+        columns.push(Column::num("Votos"));
+        sum.push(total(voting));
+    }
     html! {
         section {
             // The page already says whose owners the first table lists.
@@ -121,7 +139,7 @@ fn company(table: &Table, summary: &Summary, target: Option<&Slug>, name: &str) 
             @if rows.is_empty() {
                 p.muted { "No hay ninguna participación registrada." }
             } @else {
-                (ui::table([Column::new("Dueño"), Column::num("Participación"), Column::num("Votos")]).rows(rows).footer(sum))
+                (ui::table(columns).rows(rows).footer(sum))
             }
             @if !missing.is_empty() {
                 p { (ui::line_with(Line::Missing, &format!("Falta saber de quién es {missing}."))) }

@@ -11,7 +11,8 @@ use traza_web::{
 
 use super::{
     back, danger_form, href, inside,
-    note::{Draft, Noted, marked},
+    note::{Draft, Noted},
+    reading,
     state::{brought, details, standing},
     words,
 };
@@ -229,7 +230,7 @@ fn words_of(opened: &Opened) -> Html {
             @if text.trim().is_empty() {
                 p.muted { "Esta página no trae texto. Puede ser una imagen escaneada; descarga el archivo para verla." }
             } @else {
-                div.words data-texto { (marked(text, &values, number, &document.case_id)) }
+                div.words data-texto { (reading::draw(page, &values, document)) }
             }
             @if page.truncated {
                 p.muted { "Esta página es muy larga y aquí solo está el comienzo. Descarga el archivo para verla completa." }

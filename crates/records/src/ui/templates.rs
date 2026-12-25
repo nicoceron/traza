@@ -64,10 +64,12 @@ async fn list(caller: Caller, Query(paged): Query<Paged>) -> Out<Page> {
             }
         }
     };
+    // Without any form the page itself offers to create the first one.
+    let create = manages && !page.items.is_empty();
     Ok(Page::new("Formularios para otras empresas", Section::Settings)
         .crumb("/ajustes", "Ajustes")
         .lead("Lo que tu equipo pregunta y pide a un proveedor o a un cliente antes de trabajar con él.")
-        .actions(html! { @if manages { (ui::main_btn("/kyb-templates/nuevo", "Crear un formulario")) } })
+        .actions(html! { @if create { (ui::main_btn("/kyb-templates/nuevo", "Crear un formulario")) } })
         .body(body))
 }
 
