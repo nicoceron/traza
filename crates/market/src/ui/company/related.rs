@@ -35,10 +35,10 @@ pub fn bids(found: &Bids) -> Html {
             h2 { "Procesos en los que se presentó" }
             @if !first.is_empty() {
                 p { (result(found, false)) }
-                (offers(first))
+                (offers("Procesos en los que se presentó", first))
             }
             @if !rest.is_empty() {
-                (ui::more(&fmt::count(rest.len() as u64, "proceso anterior", "procesos anteriores"), offers(rest)))
+                (ui::more(&fmt::count(rest.len() as u64, "proceso anterior", "procesos anteriores"), offers("Procesos anteriores", rest)))
             }
             @if doubtful > 0 {
                 p {
@@ -47,7 +47,7 @@ pub fn bids(found: &Bids) -> Html {
                     @if doubtful == 1 { "puede" } @else { "pueden" }
                     " ser de la otra empresa."
                 }
-                (ui::more("Ofertas de esa cuenta", offers(&found.doubtful)))
+                (ui::more("Ofertas de esa cuenta", offers("Ofertas de esa cuenta", &found.doubtful)))
             }
         }
     }
@@ -66,14 +66,14 @@ pub fn result(found: &Bids, linked: bool) -> Html {
     }
 }
 
-fn offers(bids: &[Bid]) -> Html {
+fn offers(label: &str, bids: &[Bid]) -> Html {
     let columns = [
         Column::new("Proceso"),
         Column::new("Entidad"),
         Column::fit("Publicado"),
         Column::new("Resultado"),
     ];
-    html! { (ui::table(columns).rows(bids.iter().map(bid))) }
+    html! { (ui::table(columns).label(label).rows(bids.iter().map(bid))) }
 }
 
 fn bid(bid: &Bid) -> Vec<Cell> {
@@ -122,7 +122,7 @@ pub fn partners(nit: &str, found: &Partners) -> Html {
                 @if itself { "Es una unión de empresas que contrata como una sola." }
                 @else { "Estos contratos son del grupo y no se suman a los de la empresa." }
             }
-            (ui::table(columns).rows(found.groups.iter().map(|group| row(nit, group))))
+            (ui::table(columns).label("Grupos de empresas").rows(found.groups.iter().map(|group| row(nit, group))))
             @if !found.complete { p.muted { "Hay más grupos. Estos son los más recientes." } }
         }
     }
@@ -195,7 +195,7 @@ pub fn shops(found: &Shops) -> Html {
                 " en el registro mercantil."
                 @if !found.complete { " Hay más de los que se muestran." }
             }
-            (ui::table(columns).rows(rows))
+            (ui::table(columns).label("Establecimientos").rows(rows))
         }
     }
 }

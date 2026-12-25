@@ -14,7 +14,10 @@ use traza_web::{
 use super::{
     address::{Address, Stage, since, topic},
     announced::{closing, open_now, source_link, starting},
-    parts::{EXTRA, MAIN, amount, inside, opening, page_of, seller, step, unread, within},
+    parts::{
+        EXTRA, MAIN, amount, inside, notice, opening, page_of, seller, step, unread, unread_part,
+        within,
+    },
     save,
 };
 use crate::{
@@ -160,7 +163,7 @@ fn figures(contracts: &Contracts, rhythm: &Rhythm, search: &Search) -> Html {
 }
 
 fn cut(contracts: &Contracts) -> Html {
-    ui::note(
+    notice(
         Tone::Warn,
         "Esta página no tiene todos los contratos",
         html! {
@@ -220,7 +223,7 @@ fn table(address: &Address, contracts: &Contracts) -> Html {
         section id="contratos" {
             h2 { "Contratos" }
             @if picks { p.muted { "Marca los que quieres guardar como oportunidad." } }
-            (ui::table(columns).rows(rows))
+            (ui::table(columns).label("Contratos").rows(rows))
             (ui::pager_for(page, pages))
         }
     }
@@ -293,12 +296,12 @@ fn processes(address: &Address, found: &Result<Announced>) -> Html {
         section id="procesos" {
             h2 { "Procesos abiertos" }
             @match found {
-                Err(error) => (unread(error, "los procesos de SECOP II")),
+                Err(error) => (unread_part(error, "los procesos de SECOP II")),
                 Ok(found) if found.items.is_empty() => p {
                     "No tiene ninguno con esas palabras. Así estaba SECOP II el " (time::moment(found.evidence.fetched_at)) "."
                 },
                 Ok(found) => {
-                    (ui::table(columns).rows(found.items.iter().map(row)))
+                    (ui::table(columns).label("Procesos abiertos").rows(found.items.iter().map(row)))
                     (ui::small_btn(&address.link("/customers", &[("etapa", Stage::Processes.as_str())]), "Elegir procesos para guardar"))
                 }
             }
@@ -316,12 +319,12 @@ fn plans(address: &Address, found: &Result<Announced>) -> Html {
         section id="planes" {
             h2 { "Planes de compra" }
             @match found {
-                Err(error) => (unread(error, "los planes de compra de SECOP II")),
+                Err(error) => (unread_part(error, "los planes de compra de SECOP II")),
                 Ok(found) if found.items.is_empty() => p {
                     "No aparece ningún plan futuro con esas palabras. Así estaba SECOP II el " (time::moment(found.evidence.fetched_at)) "."
                 },
                 Ok(found) => {
-                    (ui::table(columns).rows(found.items.iter().map(row)))
+                    (ui::table(columns).label("Planes de compra").rows(found.items.iter().map(row)))
                     (ui::small_btn(&address.link("/customers", &[("etapa", Stage::Plans.as_str())]), "Elegir planes para guardar"))
                 }
             }
@@ -387,7 +390,7 @@ fn left_out(contracts: &Contracts) -> Html {
         "Contratos que no se cuentan",
         html! {
             div.stack.tight {
-                @if count > 0 { (ui::table(columns).rows(dropped.chain(undated))) }
+                @if count > 0 { (ui::table(columns).label("Contratos que no se cuentan").rows(dropped.chain(undated))) }
                 @if contracts.repeated > 0 {
                     p { "La fuente repite " (fmt::count(contracts.repeated as u64, "fila", "filas")) " de estos contratos. Cada contrato se cuenta una vez." }
                 }

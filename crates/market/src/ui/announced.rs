@@ -11,7 +11,7 @@ use traza_web::{
 use super::{
     address::{Address, Stage, topic},
     buyers::Board,
-    parts::{amount, opening, outside, page_of, step, unread},
+    parts::{amount, notice, opening, outside, page_of, step, unread},
     save,
 };
 use crate::buyers::{
@@ -66,7 +66,7 @@ pub fn plans(address: &Address, search: &Search, board: &Board) -> Html {
     };
     html! {
         @if search.department.is_some() {
-            (ui::note(Tone::Info, "Estos planes son de todo el país", "La fuente no dice en qué departamento está la entidad que planea la compra."))
+            (notice(Tone::Info, "Estos planes son de todo el país", "La fuente no dice en qué departamento está la entidad que planea la compra."))
         }
         (page(address, search, found, Stage::Plans, columns, rows))
     }
@@ -88,7 +88,7 @@ fn page(
     };
     html! {
         @if !found.evidence.complete {
-            (ui::note(Tone::Warn, "Hay más de los que caben aquí", html! {
+            (notice(Tone::Warn, "Hay más de los que caben aquí", html! {
                 "Se muestran " (fmt::int(found.evidence.rows as u64)) ". Agrega una palabra o una categoría para ver los que faltan."
             }))
         }

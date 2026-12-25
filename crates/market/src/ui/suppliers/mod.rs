@@ -23,7 +23,7 @@ pub use named::status;
 
 use super::{
     address::{YEARS, coverage, since, topic},
-    parts::{EXTRA, MAIN, opening, origins, step, unread, within},
+    parts::{EXTRA, MAIN, notice, opening, origins, step, unread, within},
 };
 use crate::{
     buyers::search::{self, Search},
@@ -50,14 +50,14 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Response> {
         return Ok(start(&caller, &address, &choosing, html! {})?.into_response());
     }
     if let Some(error) = address.wrong_number() {
-        let help = ui::note(Tone::Warn, "Revisa el número", error.message());
+        let help = notice(Tone::Warn, "Revisa el número", error.message());
         return Ok(start(&caller, &address, &choosing, help)?.into_response());
     }
     let search = address.search()?;
     let first = address.vista.unwrap_or_else(|| address.suggested());
     let board = Board::read(&caller.app, &address, &search, first).await;
     if !board.asked() {
-        let help = ui::note(
+        let help = notice(
             Tone::Warn,
             "Escribe algo más preciso",
             "Usa al menos una palabra de tres letras, o los nueve números del NIT.",
@@ -344,13 +344,13 @@ fn recents(recent: &[Vec<Company>], choosing: &Choosing) -> Html {
         }
         cells
     };
-    html! { (ui::table(columns).rows(recent.iter().map(row))) }
+    html! { (ui::table(columns).label("Las que abriste hace poco").rows(recent.iter().map(row))) }
 }
 
 /// The search line, with what else can change folded under it.
 fn form(address: &Address, search: &Search, view: View, board: &Board) -> Html {
     html! {
-        form.stack.tight method="get" action="/suppliers" role="search" {
+        form.stack.tight method="get" action="/suppliers" role="search" aria-label="Proveedores" {
             div.field {
                 label for="que-necesitas" { "Qué necesitas o qué empresa buscas" }
                 div.search {

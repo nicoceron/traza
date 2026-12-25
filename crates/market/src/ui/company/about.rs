@@ -14,7 +14,10 @@ use crate::{
         Company, Described, Directory, delivered::Delivered, directory::why_left_out, place_of,
     },
     names::sentence,
-    ui::{parts::outside, suppliers::status},
+    ui::{
+        parts::{notice, outside},
+        suppliers::status,
+    },
 };
 
 /// The facts that tell one company from another.
@@ -180,7 +183,7 @@ fn accounts(found: &Delivered) -> Vec<Signal> {
 pub fn left_out(known: &Described) -> Html {
     html! {
         @for code in known.left_out.keys() {
-            (ui::note(ui::Tone::Warn, "Hay un registro con ese número que Traza no usa", html! {
+            (notice(ui::Tone::Warn, "Hay un registro con ese número que Traza no usa", html! {
                 p { "No lo usa porque " (why_left_out(code)) "." }
             }))
         }

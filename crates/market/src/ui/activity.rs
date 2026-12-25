@@ -60,7 +60,7 @@ pub async fn page(app: &Shared, address: &Address, search: &Search) -> Page {
 
 fn form(address: &Address) -> Html {
     html! {
-        form method="get" action="/customers" role="search" {
+        form method="get" action="/customers" role="search" aria-label="Lo que venden empresas como la tuya" {
             @if !address.q.is_empty() { (ui::hidden("q", &address.q)) }
             @if let Some(code) = &address.dep { (ui::hidden("dep", code)) }
             div.row.end {

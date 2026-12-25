@@ -21,7 +21,7 @@ use crate::{
     contracts::Contract,
     ui::{
         address::{place, since, topic},
-        parts::{EXTRA, narrower, page_of, sorting, step, within, worth},
+        parts::{EXTRA, narrower, notice, page_of, sorting, step, within, worth},
     },
     unspsc::Class,
 };
@@ -73,7 +73,7 @@ pub async fn list(
     }
     html! {
         @if !found.evidence.complete {
-            (ui::note(Tone::Warn, "La lista está incompleta", "Hay más proveedores de los que se pueden leer de una vez. Agrega una palabra, una categoría o un departamento."))
+            (notice(Tone::Warn, "La lista está incompleta", "Hay más proveedores de los que se pueden leer de una vez. Agrega una palabra, una categoría o un departamento."))
         }
         div.row.between {
             (narrower(search, classes))

@@ -362,7 +362,7 @@ fn bar(req: Option<&Req>) -> Html {
                 @match viewer {
                     Some(viewer) => {
                         details.menu {
-                            summary aria-label="Tu cuenta" { button type="button" tabindex="-1" style="pointer-events:none" { (initials(&viewer.name)) } }
+                            summary aria-label={ (initials(&viewer.name)) ", tu cuenta" } { (initials(&viewer.name)) }
                             div {
                                 p { strong { (viewer.name) } br; (viewer.workspace) }
                                 a href="/ajustes" { "Ajustes" }

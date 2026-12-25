@@ -143,7 +143,7 @@ fn table(answers: &[&Answer]) -> Html {
         Column::new("Fecha de la lista"),
         Column::new("Cómo se comparó"),
     ];
-    html! { (ui::table(columns).rows(answers.iter().map(|answer| row(answer)))) }
+    html! { (ui::table(columns).label("Resultado por lista").rows(answers.iter().map(|answer| row(answer)))) }
 }
 
 fn row(answer: &Answer) -> Vec<Cell> {

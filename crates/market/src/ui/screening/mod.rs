@@ -6,14 +6,13 @@ mod start;
 use serde::Deserialize;
 use traza_kit::{Error, Result, Str, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, redirect,
-    ui::{self, Tone},
+    Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html, redirect, ui::Tone,
 };
 
 use self::{answer::answer, start::start};
 use super::{
     company::unread_directories,
-    parts::{listed, step},
+    parts::{listed, notice, step},
 };
 use crate::{
     companies::{Asked, Company, Described, describe, known},
@@ -132,7 +131,7 @@ fn other_name(name: &str, known: &Subject) -> Html {
     if alike {
         return html! {};
     }
-    ui::note(
+    notice(
         Tone::Warn,
         "Ese NIT aparece con otro nombre",
         html! {
@@ -147,13 +146,13 @@ fn unknown(known: &Described, next: &str) -> Html {
     let unread: Vec<String> =
         unread_directories(known).into_iter().map(|(name, _)| name.to_owned()).collect();
     if unread.is_empty() {
-        return ui::note(
+        return notice(
             Tone::Warn,
             "Ese NIT no aparece en los directorios",
             html! { (next) " Confirma que el número esté bien escrito." },
         );
     }
-    ui::note(
+    notice(
         Tone::Warn,
         "Traza no sabe de quién es ese NIT",
         html! { "No pudo leer " (listed(&unread)) ". " (next) },

@@ -6,7 +6,7 @@ use rust_decimal::Decimal;
 use traza_kit::{Error, Result, fmt};
 use traza_net::{Evidence, Lake};
 use traza_web::{
-    Html, Req, html,
+    Html, Req, ToHtml, html,
     ui::{self, Origin, Tone},
 };
 
@@ -49,6 +49,12 @@ pub const MAIN: Duration = Duration::from_secs(55);
 /// Patience for what a page can do without.
 pub const EXTRA: Duration = Duration::from_secs(6);
 
+/// A note that stands by itself on the page, so its title is found among the sections.
+pub fn notice(tone: Tone, title: &str, body: impl ToHtml) -> Html {
+    let class = if tone == Tone::Warn { "note warn" } else { "note" };
+    html! { div class=(class) { h2 { (title) } div { (body) } } }
+}
+
 /// Says that something could not be read, which is not the same as finding nothing. `what`
 /// completes "Traza no pudo leer".
 pub fn unread(error: &Error, what: &str) -> Html {
@@ -57,6 +63,15 @@ pub fn unread(error: &Error, what: &str) -> Html {
 
 /// The same for everything a page is missing, in as few messages as possible.
 pub fn unread_all(missing: &[(&str, &Error)]) -> Html {
+    told(missing, notice)
+}
+
+/// The same under the heading of a section.
+pub fn unread_part(error: &Error, what: &str) -> Html {
+    told(&[(what, error)], ui::note)
+}
+
+fn told(missing: &[(&str, &Error)], say: fn(Tone, &str, Html) -> Html) -> Html {
     let (off, failed): (Vec<_>, Vec<_>) =
         missing.iter().partition(|(_, error)| portal::switched_off(error));
     let mut copies: Vec<String> = off.iter().map(|(what, _)| of(what)).collect();
@@ -72,13 +87,13 @@ pub fn unread_all(missing: &[(&str, &Error)]) -> Html {
     }
     html! {
         @if !copies.is_empty() {
-            (ui::note(Tone::Info, "Las consultas en vivo están apagadas", html! {
+            (say(Tone::Info, "Las consultas en vivo están apagadas", html! {
                 p { "Traza no guarda todavía una copia " (joined(&copies, "ni")) " en esta instalación, así que no puede responder. Enciende las consultas y repite la búsqueda." }
                 div.row { (ui::small_btn("/datos", "Encender las consultas")) }
             }))
         }
         @for (error, names) in &failures {
-            (ui::note(Tone::Warn, &format!("Traza no pudo leer {}", joined(names, "ni")), html! {
+            (say(Tone::Warn, &format!("Traza no pudo leer {}", joined(names, "ni")), html! {
                 p { (error.message()) @if passing(error) { " Repite la consulta en unos minutos." } }
             }))
         }

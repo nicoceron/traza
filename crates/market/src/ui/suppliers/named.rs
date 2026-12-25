@@ -16,7 +16,7 @@ use crate::{
     },
     names::Rank,
     places::town,
-    ui::parts::{inside, page_of, unread_all},
+    ui::parts::{inside, notice, page_of, unread_all},
 };
 
 /// Descriptions of one company, with the best reason it is in the answer.
@@ -85,13 +85,13 @@ pub fn list(answer: &Answer, page: Option<usize>, choosing: &Choosing) -> Html {
     html! {
         (unread_all(&missing))
         @if answer.cut {
-            (ui::note(Tone::Warn, "Hay más nombres de los que se miraron", "Traza revisó los primeros de cada directorio. Escribe el nombre completo o el NIT para no dejar ninguno por fuera."))
+            (notice(Tone::Warn, "Hay más nombres de los que se miraron", "Traza revisó los primeros de cada directorio. Escribe el nombre completo o el NIT para no dejar ninguno por fuera."))
         }
         @if !found.is_empty() {
             (table(shown, choosing))
             (ui::pager_for(page, pages))
         } @else if !near.is_empty() {
-            (ui::note(Tone::Info, "Quizá escribiste otra letra", "Nadie se llama así. Estos nombres cambian en una sola letra."))
+            (notice(Tone::Info, "Quizá escribiste otra letra", "Nadie se llama así. Estos nombres cambian en una sola letra."))
             (table(&near, choosing))
         } @else if missing.len() < answer.readings.len() {
             (ui::empty(
@@ -114,7 +114,7 @@ fn table(found: &[Found], choosing: &Choosing) -> Html {
     if choosing.verifies() {
         columns.push(Column::fit(""));
     }
-    html! { (ui::table(columns).rows(found.iter().map(|item| row(item, choosing)))) }
+    html! { (ui::table(columns).label("Empresas encontradas").rows(found.iter().map(|item| row(item, choosing)))) }
 }
 
 fn row(found: &Found, choosing: &Choosing) -> Vec<Cell> {
@@ -195,7 +195,7 @@ fn left_out(answer: &Answer) -> Html {
     }
     html! {
         @for (directory, code) in rows {
-            (ui::note(Tone::Warn, "Hay un registro con ese número que Traza no usa", html! {
+            (notice(Tone::Warn, "Hay un registro con ese número que Traza no usa", html! {
                 p { "Está en " (directory.spoken()) ". Traza no lo usa porque " (why_left_out(code)) "." }
             }))
         }
@@ -257,9 +257,9 @@ pub fn trade(
             (ui::empty("Ninguna empresa activa tiene esa actividad ahí", "El registro mercantil solo dice la actividad principal de cada empresa. Prueba con otra actividad o con otra ciudad.", html! {}))
         } @else {
             @if !found.evidence.complete {
-                (ui::note(Tone::Info, "Solo se muestran las primeras en orden alfabético", "Elige la cámara de comercio de tu ciudad para ver menos."))
+                (notice(Tone::Info, "Solo se muestran las primeras en orden alfabético", "Elige la cámara de comercio de tu ciudad para ver menos."))
             }
-            (ui::table(columns).rows(shown.iter().map(row)))
+            (ui::table(columns).label("Empresas de esa actividad").rows(shown.iter().map(row)))
             (ui::pager_for(page, pages))
         }
         @for (code, count) in &found.left_out {

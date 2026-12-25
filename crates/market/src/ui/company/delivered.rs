@@ -164,7 +164,7 @@ fn table(address: &Address, found: &Delivered, changes: &Result<Changes>) -> Htm
         @if every.is_empty() {
             p { "No firmó contratos con esas condiciones. " a href=(clear("anio")) { "Ver todos los años" } }
         } @else {
-            (ui::table(columns).rows(shown.iter().map(|contract| {
+            (ui::table(columns).label("Contratos con el Estado").rows(shown.iter().map(|contract| {
                 row(contract, changes.and_then(|changes| changes.get(&contract.id)))
             })))
             (ui::pager_for(page, pages))
@@ -233,7 +233,7 @@ pub fn apart(found: &Delivered) -> Html {
             section id="por-aclarar" {
                 h2 { "Contratos por aclarar" }
                 p.muted { "No están en los totales. Abre cada uno para saber si es de esta empresa." }
-                (ui::table(columns).rows(doubtful))
+                (ui::table(columns).label("Contratos por aclarar").rows(doubtful))
                 @if more { p.muted { "Hay más con su NIT en otras cuentas. Estos son los más recientes." } }
             }
         }
@@ -270,7 +270,7 @@ fn not_counted(found: &Delivered) -> Html {
         "Contratos que no se cuentan",
         html! {
             div.stack.tight {
-                @if !found.not_bought.is_empty() { (ui::table(columns).rows(rows)) }
+                @if !found.not_bought.is_empty() { (ui::table(columns).label("Contratos que no se cuentan").rows(rows)) }
                 @if undated > 0 {
                     p { (fmt::count(undated, "contrato no trae", "contratos no traen")) " fecha de firma, así que no se sabe de qué año " @if undated == 1 { "es" } @else { "son" } "." }
                 }

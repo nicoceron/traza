@@ -38,7 +38,7 @@ const BY_HAND: [(&str, &str, &str); 4] = [
 /// Either field is enough for a company, so neither asks to be filled.
 fn form(name: &str, number: &str) -> Html {
     html! {
-        form.fields method="post" action="/screening" role="search" {
+        form.fields method="post" action="/screening" role="search" aria-label="Listas oficiales" {
             input type="hidden" name="_key" value=(Key::random().as_str());
             (ui::text("nombre", "Nombre o razón social").value(name).max(160).optional()
                 .placeholder("Como aparece en su certificado"))
@@ -72,7 +72,7 @@ pub(super) fn start(caller: &Caller, name: &str, number: &str, problem: Html) ->
                     section { (form(name, number)) }
                     section {
                         h2 { "Listas oficiales" }
-                        (ui::table(columns).rows(rows))
+                        (ui::table(columns).label("Listas oficiales").rows(rows))
                     }
                 }
                 aside.stack {

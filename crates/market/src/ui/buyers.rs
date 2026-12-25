@@ -12,7 +12,8 @@ use super::{
     address::{Address, Stage, YEARS, coverage, place, since, topic},
     announced,
     parts::{
-        EXTRA, MAIN, narrower, opening, page_of, seller, sorting, step, unread, within, worth,
+        EXTRA, MAIN, narrower, notice, opening, page_of, seller, sorting, step, unread, within,
+        worth,
     },
 };
 use crate::{
@@ -43,7 +44,7 @@ async fn page(caller: Caller, Query(address): Query<Address>) -> Out<Page> {
         return Ok(start(&address, &search, html! {}));
     }
     if let Err(error) = search.check() {
-        let help = ui::note(Tone::Warn, "Escribe algo más preciso", error.message());
+        let help = notice(Tone::Warn, "Escribe algo más preciso", error.message());
         return Ok(start(&address, &search, help));
     }
     let board = Board::read(&caller.app, &search, &address).await;
@@ -163,7 +164,7 @@ fn form(address: &Address, search: &Search) -> Html {
         Choice::new(years.to_string(), label)
     });
     html! {
-        form.stack.tight method="get" action="/customers" role="search" {
+        form.stack.tight method="get" action="/customers" role="search" aria-label="Compradores" {
             div.field {
                 label for="que-vendes" { "Qué vendes" }
                 div.search {
@@ -263,7 +264,7 @@ async fn buyers(app: &Shared, address: &Address, search: &Search, board: &Board)
     ];
     html! {
         @if !found.evidence.complete {
-            (ui::note(Tone::Warn, "La lista está incompleta", "Hay más compras de las que se pueden leer de una vez. Agrega una palabra, una categoría o un departamento."))
+            (notice(Tone::Warn, "La lista está incompleta", "Hay más compras de las que se pueden leer de una vez. Agrega una palabra, una categoría o un departamento."))
         }
         div.row.between {
             (narrower(search, &board.classes))
