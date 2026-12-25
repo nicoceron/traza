@@ -76,6 +76,7 @@ area | Área | measure | area, superficie, extension, hectarea, area total, area
 distancia | Distancia o dimensión | measure | distancia, largo, ancho, altura, longitud via, kilometro, profundidad, diametro, espesor, perimetro, radio, metro lineal, kilometraje, espesor capa, tamano metro | decimal
 peso | Peso | measure | peso, tonelada, kilogramo, masa | decimal
 volumen | Volumen | measure | volumen, galon, litro, metro cubico, caudal, capacidad volumen, millon metro cubico | decimal
+tamano | Tamaño | measure | | entero
 capacidad | Capacidad | measure | capacidad, capacidad instalada, aforo maximo, potencia instalada | decimal
 produccion | Producción | measure | produccion, cantidad producida | decimal
 rendimiento | Rendimiento | measure | rendimiento, productividad, eficiencia | decimal

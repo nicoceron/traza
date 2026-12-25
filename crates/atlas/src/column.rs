@@ -64,6 +64,21 @@ impl Meaning {
         }
     }
 
+    /// Kept as published, because nothing says what it is.
+    pub fn literal() -> Self {
+        Self {
+            thing: None,
+            says: None,
+            detail: String::new(),
+            convert: "texto",
+            unit: None,
+            sure: Sure::Literal,
+            why: Why::Nothing,
+            privacy: None,
+            fixed: false,
+        }
+    }
+
     /// Keeps the thing and changes what is said about it.
     fn turn(&mut self, says: &'static Trait) {
         self.says = Some(says);
@@ -87,17 +102,7 @@ pub fn read(model: &Model, name: &str, column: &Column) -> Meaning {
         .or_else(|| by_words(model, &words, column.kind))
         .or_else(|| by_description(model, column))
         .or_else(|| by_type(model, column.kind))
-        .unwrap_or_else(|| Meaning {
-            thing: None,
-            says: None,
-            detail: String::new(),
-            convert: "texto",
-            unit: None,
-            sure: Sure::Literal,
-            why: Why::Nothing,
-            privacy: None,
-            fixed: false,
-        });
+        .unwrap_or_else(Meaning::literal);
     settled(model, column, meaning)
 }
 
@@ -148,8 +153,29 @@ fn settled(model: &Model, column: &Column, mut meaning: Meaning) -> Meaning {
         meaning.convert = "unspsc";
         meaning.sure = Sure::Rule;
     }
-    meaning.unit = unit(&column.name, &column.about, &meaning);
+    meaning.unit = meaning.unit.or_else(|| unit(&column.name, &column.about, &meaning));
+    if !meaning.fixed {
+        tidy(model, &column.name, &mut meaning);
+    }
     meaning
+}
+
+/// In "valor total en pesos" neither "valor" nor "pesos" tells the column from a similar one, and
+/// "sin" only does with the word that follows it.
+fn tidy(model: &Model, name: &str, meaning: &mut Meaning) {
+    let Some(says) = meaning.says else { return };
+    let pesos = meaning.unit.is_some_and(|unit| unit.ends_with("pesos"));
+    let told = |word: &&str| *word != says.id && !(pesos && matches!(*word, "peso" | "$" | "cop"));
+    let mut detail: Vec<&str> = meaning.detail.split(' ').filter(told).collect();
+    let words = model.vocabulary.read(name);
+    let lacking = words.windows(2).find(|pair| pair[0].text == "sin").map(|pair| &*pair[1].text);
+    if let Some(at) = detail.iter().position(|word| *word == "sin")
+        && let Some(next) = lacking
+        && detail.get(at + 1) != Some(&next)
+    {
+        detail.insert(at + 1, next);
+    }
+    meaning.detail = detail.join(" ");
 }
 
 /// "Código de categoría principal", explained as a code of the United Nations classification.
@@ -384,6 +410,7 @@ const QUALIFIERS: &[&str] = &[
     "principal",
     "gran",
     "no",
+    "sin",
     "0",
     "1",
     "2",
@@ -765,6 +792,7 @@ fn from_phrase(model: &Model, rest: Vec<Word>, phrase: &Phrase) -> Meaning {
         || phrase.convert.is_some()
         || thing.is_some_and(|thing| matches!(thing.id, "informacion" | "serie_documental"));
     meaning.convert = phrase.convert.unwrap_or(phrase.says.convert);
+    meaning.unit = phrase.unit;
     meaning.privacy = phrase.privacy;
     let skip = thing.filter(|thing| Some(thing.id) != phrase.thing.map(|t| t.id));
     meaning.detail = detail(phrase.detail, &rest, skip.map(|thing| thing.id));

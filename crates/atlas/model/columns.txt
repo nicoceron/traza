@@ -3,7 +3,9 @@
 # field => thing.trait[@qualifier] [#conversion] [!personal | !mixed | !sensitive | !open]
 #
 # A column that is not listed was right as the rules read it. All of a listed table count as
-# checked. `mixed` holds a company in some rows and a person in others.
+# checked. `mixed` holds a company in some rows and a person in others. Tables with the same form
+# share one block: `table table table:`. `field => literal` says that nobody explains the column.
+# A reading may end with its unit, as in `[millones de pesos]`, when the name does not tell it.
 
 # Payments: SECOP II, plan de pagos
 uymx-8p3j: not people
@@ -389,3 +391,79 @@ taxonomia => estado_financiero.version@taxonomia
 id_taxonomia => estado_financiero.codigo@taxonomia
 codigo_instancia => estado_financiero.codigo@informe
 numero_radicado => solicitud.codigo@radicacion del informe
+
+# Money, contracts, companies and services
+#
+# Every contract of SECOP I and II in one table
+rpmr-utcd: not people
+url_contrato => proceso_compra.enlace
+origen => contrato.origen_dato@plataforma
+
+# What banks and insurers report, account by account and in each currency
+mxk5-ce6w: not people
+signo_valor => estado_financiero.categoria@signo del valor
+
+# Loans granted each week, by who lends, who borrows, how much and at what rate
+w9zh-vetq qzsc-9esp: not people
+tipo_de_persona => persona.tipo@natural o juridica
+sexo => persona.sexo
+grupo_etnico => persona.etnia #delicado
+antiguedad_de_la_empresa => empresa.categoria@antiguedad
+plazo_de_cr_dito => credito.categoria@plazo
+producto_de_cr_dito => credito.categoria@producto
+
+# Subsidies: each row is a group of beneficiaries with its size
+xfif-myr2: not people
+pais => pais.nombre@residencia
+
+72nf-y4v3: not people
+
+# Accounts of cooperatives and other solidarity organizations
+tic6-rbue: not people
+codigo_entidad => organizacion.codigo
+nit => organizacion.nit
+
+# SECOP I: each row is a process with its award
+f789-7hwg qddk-cgux: not people
+id_modalidad => proceso_compra.tipo@modalidad codigo
+tama_o_mipyme => proveedor.categoria@tamano de la mipyme
+es_mipyme => proveedor.marca@pyme
+cumple_sentencia_t302 => proceso_compra.marca@cumple la sentencia t302
+incluyebienesdecreto248 => proceso_compra.marca@incluye bienes del decreto 248
+cumpledecreto248 => proceso_compra.marca@cumple el decreto 248
+sexo_replegal => representante.sexo !personal
+es_postconflicto => proceso_compra.marca@posconflicto
+ruta_proceso_en_secop_i => proceso_compra.enlace
+calificacion_definitiva => proveedor.puntaje@calificacion definitiva #texto
+compromiso_presupuestal => presupuesto.codigo@compromiso
+fecha_ini_ejec_contrato => contrato.fecha_inicio@ejecucion
+fecha_fin_ejec_contrato => contrato.fecha_fin@ejecucion
+rango_de_ejec_del_contrato => contrato.unidad@duracion
+plazo_de_ejec_del_contrato => contrato.duracion@ejecucion
+identific_representante_legal => representante.documento
+tipo_doc_representante_legal => representante.tipo_documento
+tipo_identifi_del_contratista => proveedor.tipo_documento
+nombre_grupo => producto.nombre@grupo
+id_grupo => producto.codigo@grupo
+nombre_familia => producto.nombre@familia
+id_familia => producto.codigo@familia
+nombre_clase => producto.nombre@clase
+id_clase => producto.codigo@clase #unspsc
+objeto_a_contratar => producto.nombre@objeto a contratar
+id_objeto_a_contratar => producto.codigo@objeto a contratar #unspsc
+detalle_del_objeto_a_contratar => proceso_compra.objeto
+cuantia_proceso => proceso_compra.valor
+numero_de_contrato => contrato.codigo@referencia de la entidad
+numero_de_proceso => proceso_compra.codigo@referencia de la entidad
+nombre_regimen_de_contratacion => contrato.categoria@regimen de contratacion
+id_regimen_de_contratacion => contrato.categoria@regimen de contratacion codigo
+causal_de_otras_formas_de => proceso_compra.categoria@causal
+pliegos_tipo => proceso_compra.marca@pliegos tipo
+sector_pliegos_tipo => proceso_compra.categoria@sector de los pliegos tipo
+
+# Files of the contracts in SECOP II
+dmgg-8hin 3skv-9na7 kgcd-kt7i f8va-cf4m nbae-kzan: not people
+
+# Buses that leave each terminal
+eh75-8ah6: not people
+clase_vehiculo => vehiculo.tipo@codigo del runt

@@ -63,7 +63,16 @@ impl Mapped {
             // The number an office gives a company is not its NIT, nor an invoice its contract.
             ("codigo", Some(thing)) => {
                 let own = |word: &str| {
-                    matches!(word, "unico" | "uid" | "secop" | "compra" | "contrato" | "proceso")
+                    matches!(
+                        word,
+                        "unico"
+                            | "uid"
+                            | "secop"
+                            | "compra"
+                            | "contrato"
+                            | "proceso"
+                            | "adjudicacion"
+                    )
                 };
                 let plain = thing.class == Class::Place || self.detail.split_whitespace().all(own);
                 thing.hub.filter(|hub| *hub != "nit" && plain)
@@ -141,7 +150,8 @@ pub fn read(model: &'static Model, table: &Table) -> Reading {
     if let Some(checked) = checked {
         for (meaning, col) in meanings.iter_mut().zip(&table.cols) {
             if let Some(rule) = checked.column(&col.field) {
-                *meaning = column::read_by(model, col, rule);
+                *meaning = rule
+                    .map_or_else(Meaning::literal, |rule| column::read_by(model, col, rule));
             }
         }
     }

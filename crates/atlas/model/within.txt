@@ -66,3 +66,120 @@ atencion_salud: procedimientos => procedimiento.nombre
 atencion_salud: nom procedimiento => procedimiento.nombre
 prestador_salud: procedimiento => procedimiento.nombre
 prestador_salud: procedimientos => procedimiento.nombre
+
+# In a budget a credit is a transfer that adds to an item. Everywhere else it is a loan
+presupuesto: credito => presupuesto.valor@credito
+presupuesto: creditos => presupuesto.valor@credito
+presupuesto: traslados credito => presupuesto.valor@credito
+presupuesto: traslado credito => presupuesto.valor@credito
+presupuesto: traslados creditos => presupuesto.valor@credito
+presupuesto: creditos c => presupuesto.valor@credito
+presupuesto: creditos d => presupuesto.valor@credito
+presupuesto: modifcaciones traslados credito => presupuesto.valor@credito por traslado
+presupuesto: modificaciones traslados credito => presupuesto.valor@credito por traslado
+presupuesto: modificaciony traslado credito => presupuesto.valor@credito por traslado
+presupuesto: modificaciones al presupuesto creditos => presupuesto.valor@credito
+
+# In a contract an addition is more money or more time, and not a change of a budget
+contrato: adicion => contrato.valor@adicion
+contrato: adiciones => contrato.valor@adicion
+contrato: adicion en valor => contrato.valor@adicion
+contrato: valor total adiciones => contrato.valor@adicion
+contrato: valortotaladiciones => contrato.valor@adicion
+contrato: d valor total de las adiciones en pesos => contrato.valor@adicion
+contrato: numero adiciones => contrato.cantidad@adiciones
+contrato: fecha de la adicion => contrato.fecha@adicion
+contrato: f fecha adicion => contrato.fecha@adicion
+contrato: adicion en plazo dias => contrato.duracion@adicionada en dias
+contrato: c plazo adicion => contrato.duracion@adicionada
+contrato: dias adicionados => contrato.duracion@adicionada en dias
+contrato: adicion por suspension o prorroga => contrato.observacion@adicion, suspension o prorroga
+proceso_compra: marcacion adiciones => contrato.marca@tiene adiciones
+proceso_compra: valor total de adiciones => contrato.valor@adicion
+proceso_compra: tiempo adiciones en dias => contrato.duracion@adicionada en dias
+proceso_compra: tiempo adiciones en meses => contrato.duracion@adicionada en meses
+modificacion_contrato: adicion en valor => contrato.valor@adicion
+modificacion_contrato: adicion en dias => contrato.duracion@adicionada en dias
+modificacion_contrato: adicion en meses => contrato.duracion@adicionada en meses
+
+# SECOP I knows each purchase by its number of record, and SECOP II the files of its contracts
+contrato: numero de constancia => proceso_compra.codigo
+proceso_compra: numero de constancia => proceso_compra.codigo
+archivo_contrato: numero de constancia => proceso_compra.codigo
+archivo_contrato: proceso => proceso_compra.codigo
+archivo_contrato: extension => documento.formato
+archivo_contrato: tamano => documento.tamano
+archivo_contrato: titulo => documento.nombre@titulo
+archivo_contrato: palabras clave => documento.descripcion@palabras clave
+archivo_contrato: ruta descarga => documento.enlace@descarga
+archivo_contrato: usuario creacion => usuario.nombre@creacion
+archivo_contrato: usuario ultima modificacion => usuario.nombre@ultima modificacion
+oferta: proponente => proveedor.nombre
+
+# The entities that the financial superintendence watches are banks, insurers and pension funds
+financiero: entidad => banco.nombre
+financiero: nombre entidad => banco.nombre
+financiero: nombreentidad => banco.nombre
+financiero: nombre de entidad => banco.nombre
+financiero: nombre de la entidad => banco.nombre
+financiero: codigo entidad => banco.codigo
+financiero: codigoentidad => banco.codigo
+financiero: codigo de entidad => banco.codigo
+financiero: codigo de la entidad => banco.codigo
+financiero: cod entidad => banco.codigo
+financiero: tipo entidad/n => banco.tipo@codigo
+financiero: tipoentidad/n => banco.tipo@codigo
+financiero: tipo de entidad/n => banco.tipo@codigo
+financiero: codigo tipo entidad => banco.tipo@codigo
+financiero: tipo entidad/t => banco.tipo
+financiero: tipo de entidad/t => banco.tipo
+financiero: nombre tipo entidad => banco.tipo
+
+# Whose is a NIT in a table about something else
+estado_financiero: nit => empresa.nit
+
+# Who gets a subsidy
+apoyo: genero => beneficiario.sexo
+apoyo: sexo => beneficiario.sexo
+apoyo: edad => beneficiario.edad
+apoyo: rango edad => beneficiario.grupo_edad
+apoyo: rango de edad => beneficiario.grupo_edad
+apoyo: rangoedad => beneficiario.grupo_edad
+apoyo: etnia => beneficiario.etnia
+apoyo: grupo etnico => beneficiario.etnia
+apoyo: discapacidad/t => beneficiario.discapacidad
+apoyo: tipo de discapacidad => beneficiario.discapacidad@tipo
+apoyo: nivelescolaridad => beneficiario.nivel_educativo
+apoyo: nivel de escolaridad => beneficiario.nivel_educativo
+apoyo: niveleducativo => beneficiario.nivel_educativo
+apoyo: tipopoblacion => beneficiario.poblacion_especial
+apoyo: tipo de poblacion => beneficiario.poblacion_especial
+apoyo: tipodocumento => beneficiario.tipo_documento
+apoyo: tipo documento => beneficiario.tipo_documento
+apoyo: tipo de documento => beneficiario.tipo_documento
+apoyo: estado civil => beneficiario.estado_civil
+apoyo: estadocivil => beneficiario.estado_civil
+apoyo: parentesco => beneficiario.parentesco
+apoyo: titular/t => beneficiario.marca@titular
+apoyo: bancarizado => beneficiario.marca@bancarizado
+apoyo: cantidaddebeneficiarios => beneficiario.cantidad
+apoyo: fechainscripcionbeneficiario => beneficiario.fecha@inscripcion
+apoyo: tipoasignacionbeneficio => subsidio.tipo@asignacion
+
+# "Despacho" is an office in a court, and in transport a vehicle that leaves
+transporte: despachos => viaje.cantidad@despachos
+transporte: fecha despacho => viaje.fecha@despacho
+transporte: hora despacho => viaje.hora@despacho
+transporte: tipo despacho => viaje.tipo@despacho
+transporte: hora primer despacho => viaje.hora@primer despacho
+transporte: hora ultimo despacho => viaje.hora@ultimo despacho
+transporte: frecuencia de despacho hora pico => viaje.frecuencia@hora pico
+transporte: frecuencia despacho hora valle => viaje.frecuencia@hora valle
+hidrocarburo: fecha despacho => mineral.fecha@despacho
+hidrocarburo: anio despacho => mineral.anio@despacho
+hidrocarburo: mes despacho => mineral.mes@despacho
+hidrocarburo: dia despacho => mineral.dia@despacho
+comparendo: placa => vehiculo.placa !personal
+comparendo: placa vehiculo => vehiculo.placa !personal
+activo_informacion: placa => equipo.codigo@placa de inventario
+tramite: placa => tramite.valor@placa

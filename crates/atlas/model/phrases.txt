@@ -385,7 +385,6 @@ apropiacion definitiva => presupuesto.valor@definitivo
 apropiacion vigente => presupuesto.valor@actual
 adicion => presupuesto.valor@adicion
 reduccion => presupuesto.valor@reduccion
-credito/n => presupuesto.valor@credito
 contracredito => presupuesto.valor@contracredito
 aplazamiento => presupuesto.valor@aplazamiento
 compromiso => presupuesto.valor@compromiso
@@ -1473,3 +1472,52 @@ caudal => agua.resultado@caudal #decimal
 # How much a course lasts and what a fund yields
 intensidad horario => *.duracion@intensidad horario
 rentabilidad => *.porcentaje@rentabilidad
+
+# Names of contracts, purchases and their money
+fecha firma contrato => contrato.fecha@firma
+fecha suscripcion contrato => contrato.fecha@firma
+fecha liquidacion contrato => contrato.fecha@liquidacion
+razon social contratista => proveedor.nombre
+razon social proveedor => proveedor.nombre
+razon social proponente => proveedor.nombre
+id adjudicacion => proceso_compra.codigo@adjudicacion
+punto acuerdo paz => *.categoria@punto del acuerdo de paz
+pilar acuerdo paz => *.categoria@pilar del acuerdo de paz
+municipio ejecucion => municipio.nombre@ejecucion
+ultima actualizacion => *.fecha@actualizacion
+fecha ultima actualizacion => *.fecha@actualizacion
+contra credito => presupuesto.valor@contracredito
+tamano archivo => documento.tamano
+tamano documento => documento.tamano
+destino gasto => gasto.tipo@destino
+sub unidad ejecutora => dependencia.nombre@subunidad ejecutora
+recurso credito => presupuesto.valor@recursos de credito
+== valor con adiciones => contrato.valor@con adiciones
+== valor contrato con adiciones => contrato.valor@con adiciones
+
+# Vehicles are told by their plate. Beside a fine it points to somebody
+= placa/t => vehiculo.placa
+= placa vehiculo => vehiculo.placa
+= placa moto => vehiculo.placa
+= numero placa/t => vehiculo.placa
+
+# Credits and coins
+= moneda/n => moneda.codigo
+margen adicional => credito.tasa@margen adicional
+tipo garantia => *.tipo@garantia
+nivel escolaridad => persona.nivel_educativo
+cantidad credito => credito.cantidad
+
+# Money that enters the account of an office, or that the Nation pays in its name
+situacion fondo => presupuesto.categoria@situacion de fondos
+nombre situacion fondo => presupuesto.categoria@situacion de fondos
+codigo situacion fondo => presupuesto.categoria@situacion de fondos codigo
+== nombre situacion => presupuesto.categoria@situacion de fondos
+== nombresituacion => presupuesto.categoria@situacion de fondos
+== codigosituacion => presupuesto.categoria@situacion de fondos codigo
+recaudo situacion fondo => ingreso.valor@recaudo con situacion de fondos
+recaudo sin situacion fondo => ingreso.valor@recaudo sin situacion de fondos
+
+# How many nobody could describe
+sin informacion/n => *.cantidad@sin informacion
+sin dato/n => *.cantidad@sin datos

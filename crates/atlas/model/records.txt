@@ -28,7 +28,7 @@ garantia_contrato | Garantías de contratos | una garantía de un contrato | con
 avance_contrato | Avance de contratos | un avance registrado de un contrato | contrato | contratacion | avance contrato |
 recurso_contrato | Recursos de los contratos | un recurso con que se paga un contrato o un proceso de compra | contrato | contratacion | bpin proceso, compromiso presupuestal contrato, recurso contrato |
 lugar_contrato | Lugares donde se ejecutan contratos | un lugar donde se ejecuta un contrato | contrato | contratacion | ubicacion ejecucion contrato |
-archivo_contrato | Archivos de contratos y procesos | un archivo de un contrato o de un proceso de compra | contrato | contratacion | archivo descarga |
+archivo_contrato | Archivos de contratos y procesos | un archivo de un contrato o de un proceso de compra | documento | contratacion | archivo descarga |
 compra_tienda | Tienda Virtual del Estado | una orden de compra o un artículo comprado | contrato | contratacion | tienda virtual, tvec, compra item |
 oferta | Ofertas y proponentes | una oferta o un proponente de un proceso de compra | proceso_compra | contratacion | oferta proceso, proponente proceso, oferta presentada |
 proceso_compra | Procesos de compra | un proceso de compra | proceso_compra | contratacion | proceso contratacion, proceso compra, licitacion, proceso contractual, convocatoria publica contrato, licitacion publica, seleccion abreviada, invitacion publica, secop ii proceso contratacion, secop proceso | proceso_compra

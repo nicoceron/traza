@@ -87,21 +87,24 @@ pub struct Phrase {
     pub says: &'static Trait,
     pub detail: Option<&'static str>,
     pub convert: Option<&'static str>,
+    /// Only when the values do not come in the unit that the name suggests.
+    pub unit: Option<&'static str>,
     pub privacy: Option<Privacy>,
 }
 
-/// A table whose columns were read one by one beside what its publisher explains.
+/// Tables of one form whose columns were read one by one beside what their publisher explains.
 #[derive(Debug, Default)]
 pub struct Checked {
     /// Whether each row is a person, when the rules could not tell.
     pub people: Option<bool>,
-    /// What the rules had read wrong, by the name of the column in the source.
-    columns: HashMap<&'static str, Phrase>,
+    /// What the rules had read wrong, by the name of the column in the source. `None` when
+    /// neither its name nor its explanation says what it is.
+    columns: HashMap<&'static str, Option<Phrase>>,
 }
 
 impl Checked {
-    pub fn column(&self, field: &str) -> Option<&Phrase> {
-        self.columns.get(field)
+    pub fn column(&self, field: &str) -> Option<Option<&Phrase>> {
+        self.columns.get(field).map(Option::as_ref)
     }
 }
 
@@ -177,7 +180,9 @@ pub struct Model {
     within: HashMap<(&'static str, String), Vec<Phrase>>,
     /// Tables whose class was decided by reading them.
     reviewed: HashMap<&'static str, usize>,
-    checked: HashMap<&'static str, Checked>,
+    /// Tables read by hand, with the place of their form in `forms`.
+    checked: HashMap<&'static str, usize>,
+    forms: Vec<Checked>,
 }
 
 static MODEL: LazyLock<Model> = LazyLock::new(Model::load);
@@ -214,7 +219,7 @@ impl Model {
 
     /// What someone found by reading every column of a table.
     pub fn checked(&self, table: &str) -> Option<&Checked> {
-        self.checked.get(table)
+        self.forms.get(*self.checked.get(table)?)
     }
 
     pub fn record(&self, id: &str) -> Option<&Record> {
@@ -379,25 +384,27 @@ impl Model {
                 assert!(reviewed.insert(table, at).is_none(), "{table} was reviewed twice");
             }
         }
-        let mut checked: HashMap<&'static str, Checked> = HashMap::new();
-        let mut last = "";
+        let mut checked: HashMap<&'static str, usize> = HashMap::new();
+        let mut forms: Vec<Checked> = Vec::new();
         for line in lines(COLUMNS) {
-            if let Some((field, _)) = line.split_once("=>") {
-                let rule = phrase(line, &vocabulary, things, says);
-                let table = checked.get_mut(last).unwrap_or_else(|| panic!("no table for {line}"));
-                assert!(table.columns.insert(field.trim(), rule).is_none(), "{last} {field} twice");
+            if let Some((field, meaning)) = line.split_once("=>") {
+                let known = meaning.trim() != "literal";
+                let rule = known.then(|| phrase(line, &vocabulary, things, says));
+                let form = forms.last_mut().unwrap_or_else(|| panic!("no table for {line}"));
+                assert!(form.columns.insert(field.trim(), rule).is_none(), "twice: {line}");
                 continue;
             }
-            let (table, people) = line.split_once(':').expect("table: or field => meaning");
+            let (tables, people) = line.split_once(':').expect("tables: or field => meaning");
             let people = match people.trim() {
                 "" => None,
                 "people" => Some(true),
                 "not people" => Some(false),
                 other => panic!("unknown mark {other}"),
             };
-            let fresh = checked.insert(table, Checked { people, ..Checked::default() });
-            assert!(fresh.is_none(), "{table} was read twice");
-            last = table;
+            for table in tables.split_whitespace() {
+                assert!(checked.insert(table, forms.len()).is_none(), "{table} was read twice");
+            }
+            forms.push(Checked { people, ..Checked::default() });
         }
         Self {
             vocabulary,
@@ -412,6 +419,7 @@ impl Model {
             within,
             reviewed,
             checked,
+            forms,
         }
     }
 }
@@ -503,7 +511,10 @@ fn phrase(
         Some((text, "t" | "texto")) => (text, Some(Kind::Text)),
         _ => (written, None),
     };
-    let mut meaning = meaning.trim();
+    let (mut meaning, unit) = match meaning.split_once('[') {
+        Some((meaning, unit)) => (meaning.trim(), Some(unit.trim_end_matches(']'))),
+        None => (meaning.trim(), None),
+    };
     let (mut convert, mut privacy) = (None, None);
     while let Some((rest, mark)) = meaning.rsplit_once(' ')
         && let Some(sign) = mark.chars().next().filter(|c| matches!(c, '#' | '!'))
@@ -533,6 +544,7 @@ fn phrase(
         says: all.iter().find(|other| other.id == says).unwrap_or_else(|| panic!("{line}")),
         detail,
         convert,
+        unit,
         privacy,
     }
 }

@@ -20,6 +20,7 @@ zona | Zona | place | zona, sector rural, area geografica |
 lugar | Lugar | place | lugar, sitio, ubicacion, localizacion, locacion, punto, escenario |
 via | Vía | place | via, carretera, calle, tramo, corredor vial, interseccion, autopista, malla vial |
 ruta | Ruta | place | ruta, trayecto, recorrido |
+viaje | Viaje o despacho | act | viaje, vuelo |
 predio | Predio | place | predio, lote, finca, inmueble, parcela, terreno, manzana, granja | predio
 cuenca | Cuenca o cuerpo de agua | place | cuenca, zona hidrografica, area hidrografica, subzona hidrografica, microcuenca, quebrada, rio, embalse, cuerpo agua, fuente hidrica, acuifero | cuenca
 estacion | Estación de medición | place | estacion, estacion monitoreo, estacion meteorologica | estacion
@@ -34,7 +35,11 @@ servidor | Servidor público o trabajador | person | funcionario, empleado, serv
 paciente | Paciente | person | paciente, afiliado, cotizante, asegurado |
 victima | Víctima | person | victima, herido, lesionado, fallecido, desaparecido, secuestrado, desplazado, muerto |
 agresor | Presunto responsable | person | agresor, sindicado, condenado, presunto responsable, victimario, combatiente, perpetrador, capturado, infractor, autor, interno, privado libertad, ppl, adolescente infractor |
-beneficiario | Beneficiario | person | beneficiario, usuario, participante, asistente, visitante, turista, cliente, suscriptor, pasajero, viajero, lector |
+beneficiario | Beneficiario | person | beneficiario |
+usuario | Usuario o cliente | person | usuario, cliente, suscriptor, lector |
+participante | Participante o asistente | person | participante, asistente |
+visitante | Visitante o turista | person | visitante, turista |
+pasajero | Pasajero o viajero | person | pasajero, viajero |
 madre | Madre | person | madre, gestante, mama |
 padre | Padre | person | padre, papa |
 menor | Niño, niña o adolescente | person | nino, nina, menor, adolescente, infante, nna, primera infancia, bebe, recien nacido, neonato |
@@ -53,7 +58,7 @@ mujer | Mujeres | group | mujer, femenino |
 
 # Companies and other private organisations
 empresa | Empresa | company | empresa, sociedad, compania, comerciante, persona juridica, razon social, empresario, empleador, pyme, industria | nit
-establecimiento | Establecimiento | company | establecimiento, establecimiento comercio, local, negocio, hotel, restaurante, almacen, bodega, bar, tienda, punto venta, estacion servicio, parqueadero, hospedaje, alojamiento |
+establecimiento | Establecimiento | company | establecimiento, establecimiento comercio, local, negocio, hotel, restaurante, almacen, bodega, bar, tienda, punto venta, estacion servicio, parqueadero, hospedaje, alojamiento, agencia viaje |
 proveedor | Proveedor o contratista | company | proveedor, contratista, proponente, adjudicatario, consorcio, union temporal, oferente, vendedor autorizado, tercero, acreedor | nit
 organizacion | Organización social | company | organizacion, asociacion, fundacion, esal, junta, junta accion comunal, jac, club, sindicato, cooperativa, corporacion, ong, veeduria, liga, colectivo, agremiacion, gremio, iglesia, entidad religiosa, partido politico, partido, movimiento politico |
 operador | Operador o prestador de servicios | company | operador, prestador, prestador servicio, concesionario, distribuidor, comercializador, generador, transportador, transportadora, empresa prestadora, gestor, agente, comprador, corresponsal, emisor |
@@ -114,7 +119,7 @@ salario | Salario | money | salario, sueldo, honorario, asignacion basica, remun
 moneda | Moneda o tasa de cambio | money | moneda, divisa, trm, tasa cambio, dolar |
 
 # Things and services
-vehiculo | Vehículo | thing | vehiculo, automotor, motocicleta, moto, bus, taxi, camion, placa, buseta, bicicleta, automovil, parque automotor, aeronave, embarcacion, vuelo | placa
+vehiculo | Vehículo | thing | vehiculo, automotor, motocicleta, moto, bus, taxi, camion, placa, buseta, bicicleta, automovil, parque automotor, aeronave, embarcacion | placa
 equipo | Equipo o infraestructura | thing | equipo, maquinaria, infraestructura, luminaria, poste, red, dispositivo, camara seguridad, semaforo, señal, senal, subestacion, transformador, antena, computador, computadora, dotacion, mobiliario, hidrante, valvula, medidor, sensor, elemento, bien mueble |
 software | Sistema de información | thing | sistema informacion, software, aplicativo, plataforma, sistema, aplicacion, portal, hardware, licencia software |
 vivienda | Vivienda o edificación | thing | vivienda, edificacion, construccion, casa, apartamento, unidad habitacional, unidad residencial, unidad construccion, habitacion, cuarto, piso, bano, cocina |

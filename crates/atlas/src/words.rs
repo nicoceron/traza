@@ -15,7 +15,7 @@ const JOINERS: &[&str] = &[
     "de", "del", "la", "las", "el", "los", "lo", "en", "y", "o", "u", "e", "a", "al", "por",
     "para", "con", "que", "se", "su", "sus", "un", "una", "the", "of", "segun", "como", "cual",
     "cuales", "este", "esta", "ante", "sobre", "entre", "si", "esp", "s", "ser", "fue", "es",
-    "sin", "mas",
+    "mas",
 ];
 
 /// Letters and digits that form one word.
