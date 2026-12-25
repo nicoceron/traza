@@ -96,7 +96,7 @@ export function sheet(file: Buffer): string[][] {
     const cells: string[] = [];
     for (const [, letters, content] of row!.matchAll(/<c r="([A-Z]+)\d+"[^>]*>(.*?)<\/c>/gs)) {
       const at = [...letters!].reduce((sum, letter) => sum * 26 + letter.codePointAt(0)! - 64, 0) - 1;
-      cells[at] = plain(/<t[^>]*>(.*?)<\/t>/s.exec(content!)?.[1] ?? "");
+      cells[at] = plain(/<([tv])[^>]*>(.*?)<\/\1>/s.exec(content!)?.[2] ?? "");
     }
     return Array.from(cells, (cell) => cell ?? "");
   });

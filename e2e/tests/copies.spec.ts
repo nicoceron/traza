@@ -110,6 +110,14 @@ test("llega solo lo que se pidió, sin ninguna persona", async ({ page }) => {
     for (const person of ["80123456", "80.123.456", "1999000101"]) expect(bytes.includes(person), name).toBe(false);
   }
   expect(new Set(portal.asked.map((url) => /[a-z0-9]{4}-[a-z0-9]{4}/.exec(url.pathname)?.[0]))).toEqual(new Set([PAYMENTS]));
+
+  // The copy answers questions in SQL, and only that one.
+  await page.goto(`${traza?.origin}/investigations/consulta`);
+  await expect(page.locator("summary").filter({ hasText: "SECOP II" })).toHaveText(["SECOP II - Plan de pagos"]);
+  await page.getByRole("textbox", { name: "Consulta", exact: true }).fill("SELECT count(*) AS pagos, count(documento_proveedor) AS con_nit FROM secop_ii_plan_de_pagos");
+  await button(page, "Consultar").click();
+  await expect(page.getByRole("region", { name: "Resultado de la consulta" }).locator("tbody").getByRole("cell")).toHaveText(["7", "5"]);
+  await expect(page.getByRole("contentinfo")).toContainText("Solo las filas de empresas");
 });
 
 test("todas las tablas de la lista caben como las describe el portal", async ({ page }) => {

@@ -83,3 +83,12 @@ test("a source that does not answer leaves its part without an answer and the re
   await expect(section(page, "¿Qué contratos firmados en 2025 en Antioquia mencionan «aseo»?")).toContainText("La fuente no respondió bien.");
   await look(page);
 });
+
+test("questions in SQL wait until there are complete tables", async () => {
+  await page.goto("/investigations/consulta");
+  await expect(main(page)).toContainText("Todavía no hay tablas completas");
+  await expect(main(page).getByRole("textbox")).toHaveCount(0);
+  await look(page);
+  await main(page).getByRole("link", { name: "Ver los datos" }).click();
+  await expect(page).toHaveURL(/\/datos$/);
+});

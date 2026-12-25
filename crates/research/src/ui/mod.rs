@@ -7,6 +7,7 @@ mod fields;
 mod home;
 mod orders;
 mod plan;
+mod query;
 mod record;
 mod records;
 mod said;
@@ -22,6 +23,7 @@ use traza_web::{
 
 use crate::run::{State, StepState};
 
+pub use query::ASSETS;
 pub use record::facts;
 
 pub const HERE: &str = "/investigations";
@@ -37,6 +39,7 @@ pub fn routes() -> Routes {
         .merge(record::routes())
         .merge(plan::routes())
         .merge(orders::routes())
+        .merge(query::routes())
 }
 
 fn page(title: impl Into<String>) -> Page {

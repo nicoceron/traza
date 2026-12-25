@@ -137,12 +137,16 @@ function show(html) {
   const page = new DOMParser().parseFromString(html, "text/html");
   const fresh = document.adoptNode($("main", page));
   $("main").replaceWith(fresh);
+  credit(page);
   document.title = page.title;
   busy(false);
   start(fresh);
   // A form that comes back with one more part leaves the person in that part.
   const part = $("[autofocus]", fresh);
-  if (part) return part.focus();
+  if (part) {
+    part.focus({ preventScroll: true });
+    return part.scrollIntoView({ block: "nearest" });
+  }
   scrollTo(0, 0);
   $("h2, h1", fresh)?.setAttribute("tabindex", "-1");
   $("h2, h1", fresh)?.focus({ preventScroll: true });

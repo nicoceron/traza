@@ -9,8 +9,11 @@ use traza_web::{
     ui::{self, Item},
 };
 
-use super::{HERE, NEW, address, ago, page, state};
-use crate::store::{self, Listed};
+use super::{HERE, NEW, address, ago, page, query, state};
+use crate::{
+    query::EXECUTE,
+    store::{self, Listed},
+};
 
 /// Questions that the sources can answer, to begin with one.
 const EXAMPLES: [&str; 4] = [
@@ -89,10 +92,10 @@ async fn home(caller: Caller, Query(asked): Query<Asked>) -> Out<Response> {
         "Escribe lo que necesitas saber. Traza propone qué consultar en las fuentes oficiales y \
          empieza cuando tú lo apruebas.",
     );
-    Ok(page
-        .actions(html! { (ui::btn("/investigations/consulta", "Consultar con SQL")) })
-        .body(body)
-        .into_response())
+    let query = html! {
+        @if caller.can(EXECUTE) { (ui::btn(query::PATH, "Consultar con SQL")) }
+    };
+    Ok(page.actions(query).body(body).into_response())
 }
 
 /// The box where everything starts.

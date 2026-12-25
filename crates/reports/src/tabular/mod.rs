@@ -10,7 +10,7 @@ mod workbook;
 
 use traza_kit::{Error, Result, text::fold};
 
-pub use workbook::workbook;
+pub use workbook::{Cell, workbook};
 
 /// Largest file accepted.
 pub const MAX_BYTES: usize = 5 * 1024 * 1024;

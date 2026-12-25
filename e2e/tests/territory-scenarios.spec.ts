@@ -234,7 +234,7 @@ test("dos escenarios se comparan solo si responden lo mismo", async ({ page }) =
   await page.getByLabel("Nombre del escenario").fill(large);
   await calculate(page);
   await button(page, "Guardar en un caso nuevo").click();
-  await expect(title(page, large)).toBeVisible();
+  await expect(link(main(page), large)).toBeVisible();
 
   await page.goto("/scenarios/comparar");
   const [first, second] = [page.getByLabel("Primer escenario"), page.getByLabel("Segundo escenario")];

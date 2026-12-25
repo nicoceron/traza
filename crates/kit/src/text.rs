@@ -310,6 +310,17 @@ pub fn slug(value: &str) -> String {
     words(value).join("_")
 }
 
+/// A cell of a file for spreadsheets, which would run one that begins like a formula. A quote
+/// before it keeps it as text.
+pub fn harmless(cell: &str) -> String {
+    let cell = cell.replace('\u{a0}', " ");
+    let number = cell.replace(',', ".").parse::<f64>().is_ok();
+    if !number && cell.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        return format!("'{cell}");
+    }
+    cell
+}
+
 /// Shortens to `max` characters at a word boundary and adds an ellipsis.
 pub fn excerpt(value: &str, max: usize) -> String {
     let flat = value.split_whitespace().collect::<Vec<_>>().join(" ");

@@ -40,6 +40,22 @@ impl Kind {
             _ => Self::Json,
         }
     }
+
+    pub(super) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Number => "number",
+            Self::Date => "date",
+            Self::Flag => "flag",
+            Self::Json => "json",
+        }
+    }
+
+    pub(super) fn parse(name: &str) -> Option<Self> {
+        [Self::Text, Self::Number, Self::Date, Self::Flag, Self::Json]
+            .into_iter()
+            .find(|kind| kind.as_str() == name)
+    }
 }
 
 /// What a downloaded table is and how it was obtained.
@@ -125,10 +141,7 @@ impl LocalTable {
                 return Ok(connection);
             }
         }
-        Err(Error::unavailable(
-            "TABLE_REPLACED",
-            "La tabla se actualizó mientras la leíamos. Intenta de nuevo.",
-        ))
+        Err(replaced())
     }
 
     fn refused(&self, error: &rusqlite::Error, sql: &str) -> Error {
@@ -185,6 +198,14 @@ impl LocalTable {
             rows,
         })
     }
+}
+
+/// A newer copy took the place of the one that somebody was reading.
+pub(super) fn replaced() -> Error {
+    Error::unavailable(
+        "TABLE_REPLACED",
+        "La tabla se actualizó mientras la leíamos. Intenta de nuevo.",
+    )
 }
 
 fn connect(path: &Path) -> Result<(Connection, Manifest)> {

@@ -386,7 +386,7 @@
   .items + details.more { border-top: 0; margin-top: 0; }
   details.more > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; padding-block: .625rem; font-weight: 600; list-style: none; }
   details.more > summary::-webkit-details-marker { display: none; }
-  details.more > summary::after { content: ""; width: .5rem; height: .5rem; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform var(--quick); }
+  details.more > summary::after { content: ""; flex: none; width: .5rem; height: .5rem; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform var(--quick); }
   details.more[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px); }
   details.more > :not(summary) { padding-bottom: 1.25rem; }
 
@@ -528,8 +528,11 @@
 @layer states {
   .busy main { cursor: progress; }
   [data-swapping] { opacity: .55; transition: opacity 200ms 120ms; }
+  /* An answer that arrives below what was asked comes up far enough to begin to read it. */
+  h2[autofocus] { scroll-margin-bottom: 50vh; }
 
   @media (max-width: 64rem) {
+    html { scroll-padding-bottom: 5.25rem; }
     .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar) 1fr auto; }
     .bar { grid-template-columns: auto minmax(0, 1fr) auto; }
     .shell .brand { padding-inline: 1rem .75rem; }

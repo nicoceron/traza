@@ -1,0 +1,14 @@
+/* The page where people write their own question in SQL. */
+
+@layer parts {
+  .fields.sql { max-width: none; }
+  .fields.sql textarea { min-height: 15rem; font: 400 .9375rem/1.65 ui-monospace, "SF Mono", Menlo, Consolas, monospace; tab-size: 2; overflow-wrap: anywhere; }
+  .fields.sql dialog .fields { max-width: 26rem; }
+
+  /* The columns of a table. Each name writes itself in the question. */
+  .names { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+  .names li { margin: 0; display: grid; }
+  .names span { font-size: .9375rem; color: var(--ink-2); }
+  .write { justify-self: start; padding: .125rem 0; border: 0; background: none; color: var(--river); font: 400 .875rem/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; text-align: left; overflow-wrap: anywhere; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .1875rem; }
+  .write:hover { color: var(--ink); }
+}

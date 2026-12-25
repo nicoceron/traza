@@ -1,4 +1,4 @@
-//! The JSON contract of investigations.
+//! The JSON contract of investigations and of the questions in SQL.
 
 use http::Method;
 use serde::{Deserialize, Serialize};
@@ -12,6 +12,7 @@ use crate::{
     capability::{self, Context},
     observe::Observation,
     plan::{self, Input, Preview},
+    query,
     run::{self, Command, Run, Start, turn, work},
     store::{self, Approve, Investigation, Listed, Operation, READ, RUN, Revise},
     summary::{self, Summary},
@@ -40,6 +41,7 @@ pub fn routes() -> Routes {
         .api(POST, &below(OF, "cancel"), "investigations.cancel", cancel)
         .api(POST, &below(OF, "resume"), "investigations.resume", resume)
         .api(POST, &below(OF, "execute"), "investigations.execute", execute)
+        .api(POST, "/v1/query", "query.execute", question)
         .api(
             GET,
             "/v1/investigation-operations/{operation_key}",
@@ -204,6 +206,10 @@ async fn resume(
 async fn execute(caller: Caller, Path(id): Path<String>, _: Key) -> Out<Json<Run>> {
     caller.require(RUN)?;
     Ok(Json(work::execute(&caller, &id).await?))
+}
+
+async fn question(caller: Caller, Body(request): Body<query::Request>) -> Out<Json<query::Answer>> {
+    Ok(Json(query::execute(&caller, &request).await?))
 }
 
 async fn operation(

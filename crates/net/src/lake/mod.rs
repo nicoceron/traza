@@ -10,6 +10,7 @@ mod local;
 mod query;
 mod record;
 mod sample;
+pub mod sql;
 mod versions;
 
 use std::{

@@ -21,10 +21,12 @@ NO_GROUPS_IN_PERIOD	La fuente no publica nada de ese año para ese lugar.
 NO_OBSERVATIONS	La fuente respondió sin nada que mostrar.
 OBSERVATION_TOO_LARGE	Un registro es demasiado grande para guardarlo.
 PUBLISHED_CONTEXT_PARTIAL	Faltan algunas cifras del DANE en esta versión de Traza.
+QUERY_LIMIT_INVALID	Un límite de la consulta está fuera de lo permitido.
 RESULT_TRUNCATED	La fuente tenía más resultados de los que caben en un paso.
 RUN_AUTHORIZER_REVOKED	Quien empezó la investigación ya no tiene acceso.
 RUN_OBSERVATION_BUDGET_EXCEEDED	Esta investigación ya guardó todos los resultados que caben.
 SAMPLE_MIXED	Este paso leyó datos de otra clase que los anteriores. Traza no mezcla datos inventados con reales.
+SAVED_QUERY_UNNAMED	Escribe un nombre para encontrarla después.
 SOURCE_PARTIAL	Alguna fuente no se pudo leer completa.
 SOURCE_READ_FAILED	La fuente no respondió bien.
 SOURCE_STALE	La fuente no respondió y se usó la última copia guardada.

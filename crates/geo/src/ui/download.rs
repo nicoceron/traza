@@ -63,19 +63,9 @@ fn write(scene: &Scene) -> Result<Vec<u8>> {
     }
     let mut out = csv::WriterBuilder::new().delimiter(b';').from_writer(Vec::from("\u{feff}"));
     for line in lines {
-        out.write_record(line.map(harmless)).map_err(io::Error::from)?;
+        out.write_record(line.map(|cell| text::harmless(&cell))).map_err(io::Error::from)?;
     }
     Ok(out.into_inner().map_err(csv::IntoInnerError::into_error)?)
-}
-
-/// A spreadsheet runs a cell that begins like a formula. A quote before it keeps it as text.
-fn harmless(cell: String) -> String {
-    let cell = cell.replace('\u{a0}', " ");
-    let number = cell.replace(',', ".").parse::<f64>().is_ok();
-    if !number && cell.starts_with(['=', '+', '-', '@', '\t', '\r']) {
-        return format!("'{cell}");
-    }
-    cell
 }
 
 /// Six decimals are more than any source measures, and they leave out the noise of a long sum.
