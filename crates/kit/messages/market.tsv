@@ -13,6 +13,7 @@ SCREENING_FULL_NAME_REQUIRED	Para buscar a una persona en esta lista hace falta 
 SCREENING_NAME_INVALID	Escribe el nombre completo, entre 3 y 160 caracteres y con al menos una letra.
 SCREENING_NUMBER_INVALID	Escribe el NIT o el documento solo con números, entre 5 y 15 dígitos.
 SCREENING_NUMBER_UNKNOWN	Ese NIT no aparece en los directorios públicos. Escribe también el nombre para compararlo.
+SCREENING_NUMBER_UNREAD	Traza no pudo leer los directorios públicos, así que no sabe de quién es ese NIT. Escribe también el nombre para compararlo.
 SCREENING_PERSON_NAME_REQUIRED	Para revisar a una persona escribe también su nombre y su apellido.
 SCREENING_SUBJECT_REQUIRED	Escribe un nombre, un NIT o una cédula.
 SEARCH_TOO_LONG	Usa hasta seis palabras. Con menos aparecen más compras.

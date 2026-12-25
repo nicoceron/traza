@@ -368,7 +368,11 @@ fn count(words: &[String]) -> BTreeMap<String, i64> {
     out
 }
 
-/// Fragments of the words a directory search must find, longest first.
+/// Words that one question to a directory carries, so that its address stays short.
+const ASKED_WORDS: usize = 6;
+
+/// Fragments of the words a directory search must find, longest first. A longer name is told
+/// apart with [`rank`] in the answer.
 pub fn search_words(query: &str) -> Vec<String> {
     let forms = &FORMS[..POLICY_FORMS];
     let asked = collapse(&words(query), forms);
@@ -379,6 +383,7 @@ pub fn search_words(query: &str) -> Vec<String> {
     }
     core.sort_by(|a, b| b.len().cmp(&a.len()).then(a.cmp(b)));
     core.dedup();
+    core.truncate(ASKED_WORDS);
     core
 }
 

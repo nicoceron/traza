@@ -86,20 +86,30 @@ impl Publication {
     }
 }
 
+/// Second of a revision, as text.
+fn stamp(at: Option<At>) -> String {
+    at.map_or_else(|| "0".into(), |at| at.timestamp().to_string())
+}
+
+/// Describes the stored copy of a table.
+pub fn described(table: &LocalTable) -> Publication {
+    let manifest = &table.manifest;
+    let updated_at = manifest.source_updated_at.or(manifest.finished_at);
+    let columns = manifest.columns.iter();
+    Publication {
+        dataset: manifest.dataset.clone(),
+        revision: stamp(updated_at),
+        updated_at,
+        columns: columns.map(|(name, kind)| (name.clone(), type_name(*kind).into())).collect(),
+        read_at: manifest.finished_at.unwrap_or(manifest.started_at),
+    }
+}
+
 /// Describes a table as it stands, from the stored copy or from the portal. The portal's own
 /// description is at most `seconds` old.
 pub async fn publication(lake: &Lake, dataset: &str, seconds: u64) -> Result<Publication> {
-    let stamp = |at: Option<At>| at.map_or_else(|| "0".into(), |at| at.timestamp().to_string());
     if let Some(table) = lake.local(dataset)? {
-        let updated_at = table.manifest.source_updated_at.or(table.manifest.finished_at);
-        let columns = table.manifest.columns.iter();
-        return Ok(Publication {
-            dataset: dataset.to_owned(),
-            revision: stamp(updated_at),
-            updated_at,
-            columns: columns.map(|(name, kind)| (name.clone(), type_name(*kind).into())).collect(),
-            read_at: table.manifest.finished_at.unwrap_or(table.manifest.started_at),
-        });
+        return Ok(described(&table));
     }
     let schema = lake.schema_within(dataset, seconds).await?;
     if schema.licence.as_deref() != Some(LICENCE) {

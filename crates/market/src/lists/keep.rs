@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use traza_db::{Actor, Tx};
 use traza_kit::{At, Error, Result, digest};
 use traza_net::{
-    Access, Fetch, Lake,
-    lake::{LocalTable, Manifest},
+    Access, Fetch, Lake, Net,
+    lake::{LocalTable, Manifest, PORTAL},
 };
 use traza_web::{App, Shared};
 use url::Url;
@@ -184,11 +184,43 @@ fn failed_since(tx: &Tx, list: &List, since: At) -> Result<bool> {
     )
 }
 
+/// Why this installation would not ask the source of a list, when that is so.
+pub fn closed(app: &App, list: &List) -> Option<Error> {
+    let lake = app.get::<Lake>();
+    let file = match list.source {
+        Source::Ofac => Some(ofac::MAIN),
+        Source::Un => Some(un::FILE),
+        Source::Eu => Some(eu::FILE),
+        Source::Bank => Some(bank::FILE),
+        Source::Table(_) | Source::People(_) => None,
+    };
+    let here = match file {
+        Some(url) => demonstration(lake) && sample(url).is_some(),
+        None => matches!(made_from(lake, list), Ok(Some(_))),
+    };
+    if here {
+        return None;
+    }
+    let url = file.and_then(|url| Url::parse(url).ok());
+    let host = url.as_ref().and_then(Url::host_str).unwrap_or(PORTAL);
+    let refused = (!lake.net().allows(host))
+        .then(|| Error::forbidden("SOURCE_NOT_ALLOWED", "Traza no lee esta lista."));
+    match list.source {
+        // Nobody has confirmed yet that it may be read, whether sources are on or off.
+        Source::Un if refused.is_some() => refused,
+        _ if lake.net().access() == Access::Off => Some(Net::off()),
+        _ if refused.is_some() => refused,
+        Source::Eu => secret(EU_TOKEN).err(),
+        Source::Bank => secret(BANK_KEY).err(),
+        _ => None,
+    }
+}
+
 /// Reads a list from its source and keeps it, or notes why it could not.
 async fn renew(app: &App, list: &'static List) -> Result<Kept> {
-    let read = match read(app, list.source).await {
-        Ok(reading) => save(app, list, reading),
-        Err(error) => Err(error),
+    let read = match closed(app, list) {
+        Some(error) => Err(error),
+        None => read(app, list.source).await.and_then(|reading| save(app, list, reading)),
     };
     if let Err(error) = &read
         && !portal::switched_off(error)
@@ -282,7 +314,7 @@ async fn read(app: &App, source: Source) -> Result<Reading> {
         }
         Source::Eu => {
             let mut url = address(eu::FILE)?;
-            url.query_pairs_mut().append_pair("token", &secret(app, EU_TOKEN)?);
+            url.query_pairs_mut().append_pair("token", &secret(EU_TOKEN)?);
             let (body, part) = file(app, Fetch::new(url).max_bytes(eu::BYTES).timeout(90)).await?;
             let (entries, published) = eu::read(&body)?;
             Ok(Reading { published, ..Reading::of(app, entries, part) })
@@ -290,7 +322,7 @@ async fn read(app: &App, source: Source) -> Result<Reading> {
         Source::Bank => {
             let mut fetch = Fetch::new(address(bank::FILE)?);
             if !demonstration(app.get::<Lake>()) {
-                fetch = fetch.header("apikey", secret(app, BANK_KEY)?);
+                fetch = fetch.header("apikey", secret(BANK_KEY)?);
             }
             let (body, part) = file(app, fetch).await?;
             Ok(Reading::of(app, bank::read(&body)?, part))
@@ -369,11 +401,7 @@ fn address(url: &str) -> Result<Url> {
 }
 
 /// A key the operator sets for a source that asks for one.
-fn secret(app: &App, name: &str) -> Result<String> {
-    // The source is not asked anyway while sources are off, and that is the reason to give.
-    if app.get::<Lake>().net().access() == Access::Off {
-        return Err(traza_net::Net::off());
-    }
+fn secret(name: &str) -> Result<String> {
     std::env::var(name).ok().filter(|key| !key.trim().is_empty()).ok_or_else(|| {
         Error::unavailable(
             "LIST_KEY_MISSING",
@@ -424,7 +452,8 @@ pub async fn refresh_old(app: &App) -> Result<()> {
     if app.get::<Lake>().net().access() != Access::Bulk {
         return Ok(());
     }
-    for list in LISTS.iter().filter(|list| !list.only_people()) {
+    let readable = |list: &&List| !list.only_people() && closed(app, list).is_none();
+    for list in LISTS.iter().filter(readable) {
         let current = stored(app, list)?
             .is_some_and(|kept| At::now() - kept.copy.read_at < CURRENT - TimeDelta::hours(4));
         let failed =

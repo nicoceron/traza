@@ -70,9 +70,13 @@ fn choose(address: &Address, asked: &str) -> Html {
 fn categories(address: &Address, read: Result<Sold>) -> Html {
     let sold = match read {
         Ok(sold) => sold,
-        Err(error) => return unread(&error, "el registro mercantil o los contratos"),
+        Err(error) => return unread(&error, "el registro mercantil"),
     };
-    if sold.classes.is_empty() {
+    let classes = match &sold.classes {
+        Ok(classes) => classes,
+        Err(error) => return unread(error, "los contratos de SECOP II"),
+    };
+    if classes.is_empty() {
         return html! {
             p { "Ninguna de las " (fmt::count(sold.companies as u64, "empresa revisada", "empresas revisadas")) " con esa actividad aparece como proveedora en SECOP II. Busca con palabras." }
         };
@@ -85,13 +89,13 @@ fn categories(address: &Address, read: Result<Sold>) -> Html {
             ". Esto le han vendido al Estado."
         }
         ul {
-            @for (class, count) in sold.classes.iter().take(10) {
+            @for (class, count) in classes.iter().take(10) {
                 li {
                     a href=(blank.link("/customers", &[("familia", class.digits())])) { (class.name()) }
                     ", " (fmt::count(*count, "contrato", "contratos"))
                 }
             }
         }
-        p.muted { "Son las categorías más frecuentes, no las únicas. Elige la que describa lo que vendes, por ejemplo " (inside(&sold.classes[0].0.name())) "." }
+        p.muted { "Son las categorías más frecuentes, no las únicas. Elige la que describa lo que vendes, por ejemplo " (inside(&classes[0].0.name())) "." }
     }
 }

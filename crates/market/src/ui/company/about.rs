@@ -188,7 +188,7 @@ pub fn left_out(known: &Described) -> Html {
 }
 
 /// Directories that could not be read and of which nothing is kept.
-pub fn unread_directories(known: &Described) -> Vec<(&'static str, &Error)> {
+pub(in crate::ui) fn unread_directories(known: &Described) -> Vec<(&'static str, &Error)> {
     let kept =
         |directory| known.companies.iter().any(|company: &Company| company.directory == directory);
     known

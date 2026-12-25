@@ -34,6 +34,8 @@ use crate::{
     },
 };
 
+pub(super) use about::unread_directories;
+
 pub(super) fn routes() -> Routes {
     Routes::new().page("/suppliers/{id}", page)
 }
@@ -301,7 +303,7 @@ fn nothing(caller: &Caller, nit: &str, known: &Described, found: &Found) -> Page
     } else {
         (
             "Traza no sabe de quién es ese NIT",
-            "No pudo preguntarles a todas las fuentes, así que no puede decir si existe. Repite la consulta más tarde.",
+            "No pudo preguntarles a todas las fuentes, así que no puede decir si existe.",
         )
     };
     Page::new(title, Section::Suppliers)

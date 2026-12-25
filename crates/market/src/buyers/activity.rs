@@ -21,8 +21,9 @@ pub struct Sold {
     pub companies: usize,
     /// Whether every company with that activity was looked at.
     pub complete: bool,
-    /// Families with their contracts, most frequent first.
-    pub classes: Vec<(Class, u64)>,
+    /// Families with their contracts, most frequent first. The contracts are another table, which
+    /// can fail on its own.
+    pub classes: Result<Vec<(Class, u64)>>,
 }
 
 /// Looks at the companies that renewed their registration most recently.
@@ -43,12 +44,9 @@ pub async fn sold_by(lake: &Lake, activity: &str) -> Result<Sold> {
         rows.rows.iter().filter_map(|row| company(row, "nit")).collect();
     companies.sort_unstable();
     companies.dedup();
-    let mut sold =
-        Sold { companies: companies.len(), complete: rows.evidence.complete, classes: Vec::new() };
-    if !companies.is_empty() {
-        sold.classes = classes_of(lake, companies).await?;
-    }
-    Ok(sold)
+    let count = companies.len();
+    let classes = if count == 0 { Ok(Vec::new()) } else { classes_of(lake, companies).await };
+    Ok(Sold { companies: count, complete: rows.evidence.complete, classes })
 }
 
 async fn classes_of(lake: &Lake, companies: Vec<String>) -> Result<Vec<(Class, u64)>> {

@@ -28,8 +28,6 @@ pub struct Wanted {
 
 /// Ways of naming the tax number.
 const TAX_NUMBERS: [&str; 3] = [TAX_NUMBER, "NIT", "NIT_CO_BASE"];
-/// Words that a source is asked for. The whole name is compared afterwards.
-const WORDS: usize = 6;
 
 impl Wanted {
     fn covers(&self, kind: &str) -> bool {
@@ -66,8 +64,7 @@ pub async fn find(app: &App, wanted: &Wanted) -> Result<Vec<Key>> {
 
 async fn named(app: &App, wanted: &Wanted) -> Result<Found> {
     let asked = Name::new(&wanted.query).key();
-    let mut words = search_words(&wanted.query);
-    words.truncate(WORDS);
+    let words = search_words(&wanted.query);
     let mut found = Found::new();
     if asked.is_empty() {
         return Ok(found);

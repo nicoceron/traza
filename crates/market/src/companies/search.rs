@@ -21,6 +21,9 @@ use crate::{
 /// Alternatives offered when no name matches.
 const SUGGESTIONS: usize = 5;
 
+/// Words that the question for those alternatives carries. Each one repeats the others.
+const NEAR_WORDS: usize = 3;
+
 /// What a person asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Asked {
@@ -140,7 +143,8 @@ pub async fn search(lake: &Lake, asked: &Asked) -> Answer {
     }
     answer.matches = answer.rank(|company| names::rank(name, &company.name, false));
     if answer.matches.is_empty() {
-        let near = every(lake, |directory| one_letter_away(directory, &words)).await;
+        let telling = &words[..words.len().min(NEAR_WORDS)];
+        let near = every(lake, |directory| one_letter_away(directory, telling)).await;
         answer.add(near);
         answer.suggestions = answer.rank(|company| names::rank(name, &company.name, true));
         answer.suggestions.truncate(SUGGESTIONS);

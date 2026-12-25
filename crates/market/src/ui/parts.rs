@@ -50,7 +50,7 @@ pub const MAIN: Duration = Duration::from_secs(55);
 pub const EXTRA: Duration = Duration::from_secs(6);
 
 /// Says that something could not be read, which is not the same as finding nothing. `what`
-/// completes "No se pudo leer".
+/// completes "Traza no pudo leer".
 pub fn unread(error: &Error, what: &str) -> Html {
     unread_all(&[(what, error)])
 }
@@ -59,18 +59,35 @@ pub fn unread(error: &Error, what: &str) -> Html {
 pub fn unread_all(missing: &[(&str, &Error)]) -> Html {
     let (off, failed): (Vec<_>, Vec<_>) =
         missing.iter().partition(|(_, error)| portal::switched_off(error));
-    let copies: Vec<String> = off.iter().map(|(what, _)| of(what)).collect();
+    let mut copies: Vec<String> = off.iter().map(|(what, _)| of(what)).collect();
+    if copies.len() > 3 {
+        copies = vec!["de las fuentes de esta página".into()];
+    }
+    let mut failures: Vec<(&Error, Vec<String>)> = Vec::new();
+    for (what, error) in failed {
+        match failures.iter_mut().find(|(known, _)| known.message() == error.message()) {
+            Some((_, names)) => names.push((*what).to_owned()),
+            None => failures.push((error, vec![(*what).to_owned()])),
+        }
+    }
     html! {
         @if !copies.is_empty() {
             (ui::note(Tone::Info, "Las consultas en vivo están apagadas", html! {
-                p { "Traza no guarda todavía una copia " (listed(&copies)) " en esta instalación, así que no puede responder. Enciende las consultas y repite la búsqueda." }
+                p { "Traza no guarda todavía una copia " (joined(&copies, "ni")) " en esta instalación, así que no puede responder. Enciende las consultas y repite la búsqueda." }
                 div.row { (ui::small_btn("/datos", "Encender las consultas")) }
             }))
         }
-        @for (what, error) in failed {
-            (ui::note(Tone::Warn, &format!("No se pudo leer {what}"), html! { p { (error.message()) } }))
+        @for (error, names) in &failures {
+            (ui::note(Tone::Warn, &format!("Traza no pudo leer {}", joined(names, "ni")), html! {
+                p { (error.message()) @if passing(error) { " Repite la consulta en unos minutos." } }
+            }))
         }
     }
+}
+
+/// Whether trying again soon makes sense and the message does not say so.
+fn passing(error: &Error) -> bool {
+    ["SOURCE_UNAVAILABLE", "SOURCE_INTERRUPTED", "SOURCE_RATE_LIMITED"].contains(&error.code())
 }
 
 /// `del registro mercantil`
@@ -80,8 +97,12 @@ fn of(what: &str) -> String {
 
 /// `uno, dos y tres`
 pub fn listed(items: &[String]) -> String {
+    joined(items, "y")
+}
+
+fn joined(items: &[String], word: &str) -> String {
     match items.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} y {last}", rest.join(", ")),
+        Some((last, rest)) if !rest.is_empty() => format!("{} {word} {last}", rest.join(", ")),
         _ => items.concat(),
     }
 }

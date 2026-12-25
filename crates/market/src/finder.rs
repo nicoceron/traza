@@ -9,10 +9,14 @@ use traza_net::{
 use traza_web::{Caller, Finder, Hit};
 
 use crate::{
-    companies::{Asked, Directory, known::recent},
+    companies::{Asked, Company, Directory, known::recent},
+    names::{rank, search_words},
     portal::{CONTRACTS, small},
     ui::step,
 };
+
+/// Rows of each directory that are compared with what somebody types.
+const ROWS: u32 = 500;
 
 pub struct Known;
 
@@ -27,33 +31,41 @@ impl Finder for Known {
     }
 }
 
-/// Companies of this workspace first, then the ones in the directories stored here.
+/// Companies this workspace opened before, and then the ones in the directories stored here with
+/// the closest name first.
 fn companies(caller: &Caller, text: &str, limit: usize) -> Result<Vec<Hit>> {
-    let mut found: Vec<(String, String)> = caller
-        .read(|tx| recent(tx, text, limit))?
-        .into_iter()
-        .map(|company| (company.name, company.nit))
-        .collect();
-    if let Ok(asked) = Asked::parse(text) {
-        for directory in Directory::ALL {
-            let wanted = match &asked {
-                Asked::Nit(base) => directory.numbered(std::slice::from_ref(base)),
-                Asked::Name(name) => {
-                    all(words(name).iter().map(|word| has(directory.name_column(), word)))
-                }
-            };
-            found.extend(directory.stored(caller.get(), wanted, 50)?);
-        }
+    let opened = caller.read(|tx| recent(tx, text, limit))?;
+    let mut hits: Vec<Hit> =
+        opened.into_iter().map(|company| hit(company.name, &company.nit, None)).collect();
+    let Ok(asked) = Asked::parse(text) else { return Ok(hits) };
+    let mut found: Vec<([i64; 4], Company)> = Vec::new();
+    for directory in Directory::ALL {
+        let wanted = match &asked {
+            Asked::Nit(base) => directory.numbered(std::slice::from_ref(base)),
+            Asked::Name(name) => all(search_words(name).iter().map(|word| directory.named(word))),
+        };
+        let companies = directory.stored(caller.get(), wanted, ROWS)?.into_iter();
+        found.extend(companies.filter_map(|company| match &asked {
+            Asked::Nit(_) => Some(([0; 4], company)),
+            Asked::Name(name) => Some((rank(name, &company.name, false)?.order, company)),
+        }));
     }
-    let mut hits: Vec<Hit> = Vec::new();
-    for (name, base) in found {
-        let href = format!("/suppliers/{base}");
-        if hits.len() < limit && !hits.iter().any(|hit| hit.href == href) {
-            let detail = format!("NIT {}", nit::display(&base));
-            hits.push(Hit { group: "Empresas", title: name, detail, href });
+    // Some directories write every name in capitals, so the spelling of the others goes first.
+    let capitals = |company: &Company| !company.name.chars().any(char::is_lowercase);
+    found.sort_by_key(|(order, company)| (*order, capitals(company)));
+    for (_, company) in found {
+        let hit = hit(company.name.clone(), &company.nit, company.place());
+        if hits.len() < limit && !hits.iter().any(|known| known.href == hit.href) {
+            hits.push(hit);
         }
     }
     Ok(hits)
+}
+
+fn hit(title: String, base: &str, place: Option<String>) -> Hit {
+    let number = format!("NIT {}", nit::display(base));
+    let detail = std::iter::once(number).chain(place).collect::<Vec<_>>().join(", ");
+    Hit { group: "Empresas", title, detail, href: format!("/suppliers/{base}") }
 }
 
 fn buyers(lake: &Lake, text: &str, limit: usize) -> Result<Vec<Hit>> {

@@ -12,7 +12,7 @@ use traza_kit::{
     text::{fold, words},
 };
 use traza_net::{
-    Evidence, Expr, Lake, Rec, Select,
+    Evidence, Expr, Lake, Rec, Rows, Select,
     lake::{all, eq, has, one_of},
 };
 
@@ -242,18 +242,19 @@ impl Directory {
         one_of("nit", written)
     }
 
-    /// Reads the companies that a condition selects.
-    pub async fn read(self, lake: &Lake, wanted: Expr, limit: u32) -> Result<Reading> {
-        let select = Select::from(self.table())
+    /// The question for the companies that a condition selects.
+    fn question(self, wanted: Expr, limit: u32) -> Select {
+        Select::from(self.table())
             .columns(self.columns().iter().copied())
             .filter(wanted)
             .filter_if(self.companies())
             .asc(self.name_column())
             .asc("nit")
             .limit(limit)
-            .fresh(FRESH);
-        let rows = portal::read(lake, &select).await?;
-        let revision = portal::publication(lake, self.table(), 3600).await?.version();
+            .fresh(FRESH)
+    }
+
+    fn reading(self, rows: Rows, revision: String) -> Reading {
         let mut reading = Reading {
             directory: self,
             companies: Vec::new(),
@@ -268,7 +269,22 @@ impl Directory {
             }
         }
         reading.name_conflicts();
-        Ok(reading)
+        reading
+    }
+
+    /// Reads the companies that a condition selects.
+    pub async fn read(self, lake: &Lake, wanted: Expr, limit: u32) -> Result<Reading> {
+        let rows = portal::read(lake, &self.question(wanted, limit)).await?;
+        let revision = portal::publication(lake, self.table(), 3600).await?.version();
+        Ok(self.reading(rows, revision))
+    }
+
+    /// Companies kept here that a condition selects, without asking the source. A table that is
+    /// too large to look through at once answers nothing.
+    pub fn stored(self, lake: &Lake, wanted: Expr, limit: u32) -> Result<Vec<Company>> {
+        let Some(table) = portal::small(lake, self.table())? else { return Ok(Vec::new()) };
+        let rows = table.select(&self.question(wanted, limit))?;
+        Ok(self.reading(rows, portal::described(&table).version()).companies)
     }
 
     /// How many companies that a condition selects have each value of a column, most first.
@@ -291,24 +307,6 @@ impl Directory {
         let value =
             |row: &Rec| Some((row.string(column)?, row.integer("empresas")?.max(0).unsigned_abs()));
         Ok(rows.rows.iter().filter_map(value).collect())
-    }
-
-    /// Name and number of the companies kept here that a condition selects, without asking the
-    /// source. A table that is too large to look through at once answers nothing.
-    pub fn stored(self, lake: &Lake, wanted: Expr, limit: u32) -> Result<Vec<(String, String)>> {
-        let Some(table) = portal::small(lake, self.table())? else { return Ok(Vec::new()) };
-        let select = Select::from(self.table())
-            .columns([self.name_column(), "nit"])
-            .filter(wanted)
-            .filter_if(self.companies())
-            .asc(self.name_column())
-            .limit(limit);
-        let rows = table.select(&select)?;
-        let company = |row: &Rec| {
-            let nit = nit::parse(row.text("nit").map(|text| whole(text).unwrap_or(text))?)?.base;
-            Some((row.string(self.name_column())?, nit)).filter(|(_, nit)| is_company(nit))
-        };
-        Ok(rows.rows.iter().filter_map(company).collect())
     }
 
     fn describe(self, row: &Rec, reading: &Reading) -> std::result::Result<Company, &'static str> {

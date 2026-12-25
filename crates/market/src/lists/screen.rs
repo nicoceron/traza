@@ -253,7 +253,7 @@ async fn answer(
     };
     if let Err(error) = read {
         answer.state = State::Unread;
-        answer.trouble = Some(Trouble::of(&error));
+        answer.trouble = Some(Trouble::of(&keep::closed(app, list).unwrap_or(error)));
     }
     answer
 }

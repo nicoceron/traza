@@ -27,7 +27,7 @@ pub(crate) use countries::spanish;
 pub(crate) use entry::day;
 pub use entry::{Entry, Trust, Who};
 pub(crate) use explain::{gap, unread};
-pub use keep::{Copy, Part, held, ready, refresh_old};
+pub use keep::{Copy, Part, closed, held, ready, refresh_old};
 pub use published::Record;
 pub use run::{Reach, check_case};
 pub use screen::{Answer, Hit, Link, Screened, State, Subject, Trouble, screen};

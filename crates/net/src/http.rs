@@ -196,6 +196,11 @@ impl Net {
         self.access.store(access as u8, Ordering::Relaxed);
     }
 
+    /// Whether this installation may ever read a host. Sources can still be off.
+    pub fn allows(&self, host: &str) -> bool {
+        allowed(&self.config.hosts, host)
+    }
+
     /// Error shown when live queries are off.
     pub fn off() -> Error {
         Error::unavailable(
