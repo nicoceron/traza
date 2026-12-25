@@ -234,7 +234,12 @@ async fn capabilities(caller: Caller) -> Out<Json<Overviews>> {
 }
 
 async fn capability(caller: Caller, Path(id): Path<String>) -> Out<Json<Detail>> {
-    Ok(Json(caller.read(|tx| operations::detail(tx, caller.get::<Lake>(), &id))?))
+    let mut detail = caller.read(|tx| operations::detail(tx, caller.get::<Lake>(), &id))?;
+    // The contract has words for a damaged file only in the city layers. For the others, the
+    // state of the source says it, and the digest still covers everything that is open.
+    let layer = catalog::layer_of(&id).is_some();
+    detail.schema_incidents.retain(|open| layer || !open.incident.first_observation.is_damage());
+    Ok(Json(detail))
 }
 
 async fn decisions_of(

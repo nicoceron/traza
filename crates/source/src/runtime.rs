@@ -102,9 +102,11 @@ impl Supply {
     fn of(lake: &Lake, id: &str) -> Result<Self> {
         if let Some(name) = catalog::layer_of(id) {
             let edition = layer::in_use(lake, name)?;
-            return Ok(Self::Layer(
-                edition.filter(|edition| edition.table.is_some()).map(Box::new),
-            ));
+            // It was here, which is not the same as never having had it.
+            if edition.as_ref().is_some_and(|edition| edition.table.is_none()) {
+                return Err(layer::damaged());
+            }
+            return Ok(Self::Layer(edition.map(Box::new)));
         }
         Ok(match id {
             SURVEYS | PROFILES => Self::BuiltIn,
@@ -159,6 +161,8 @@ choice! {
     /// What a group answers with in this installation.
     pub enum Stock {
         Nothing = "nothing" => "Sin datos",
+        /// A copy is here and it cannot be opened.
+        Damaged = "damaged" => "Copia dañada",
         Sample = "sample" => "Datos de ejemplo",
         Published = "published" => "Datos publicados",
     }
@@ -166,7 +170,10 @@ choice! {
 
 /// The same question for people who do not run the sources.
 pub fn stock(tx: &Tx, lake: &Lake, id: &str) -> Result<Stock> {
-    let supply = Supply::of(lake, id)?;
+    let supply = match Supply::of(lake, id) {
+        Err(error) if error.is("TABLE_DAMAGED") => return Ok(Stock::Damaged),
+        supply => supply?,
+    };
     if !supply.answers(lake, &runs(tx, lake, id, &supply)?)? {
         return Ok(Stock::Nothing);
     }

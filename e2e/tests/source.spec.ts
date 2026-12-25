@@ -16,6 +16,7 @@ import {
   someone,
   unfold,
   unique,
+  type Detail,
   type Source,
 } from "./operations.js";
 
@@ -228,7 +229,7 @@ test("a damaged copy closes the directory until someone chooses another and open
   await page.getByRole("button", { name: /Revisar esta descarga|Compararla con la que está en uso/ }).click();
   await choose(page, "Usar esta copia para todos", "Es la copia que se va a dañar.");
 
-  await request.post("/muestra/dano");
+  await request.post("/muestra/dano/company_directory");
   await expect(async () => {
     await page.goto("/source-operations/company_directory");
     await expect(section(page, "Por qué está cerrada")).toContainText("El archivo de la versión elegida se dañó", { timeout: 500 });
@@ -237,7 +238,9 @@ test("a damaged copy closes the directory until someone chooses another and open
   await page.goto("/source-operations/company_directory/abrir");
   await expect(page.locator("main")).toContainText("Todavía no se puede abrir");
   // Nobody else opens it either, not even someone who already had everything ready.
-  const closed = (await (await request.get(capability("company_directory"))).json()) as Source & { schema_incident_snapshot_sha256: string };
+  const closed = (await (await request.get(capability("company_directory"))).json()) as Detail;
+  // An integration reads that it is closed. Only a change of format comes with its details.
+  expect([closed.serving.state, closed.schema_incidents]).toEqual(["quarantined", []]);
   const opened = await request.post(`${capability("company_directory")}/decisions`, {
     headers: { "Idempotency-Key": key() },
     data: {
@@ -264,6 +267,40 @@ test("a damaged copy closes the directory until someone chooses another and open
   await said(page, "La fuente está en servicio de nuevo");
   await page.goto(VERSIONS);
   await expect(page.locator("main")).toContainText("Todos leen la copia del");
+});
+
+test("a layer that loses its file closes every time, and opens only when the file is back", async ({ page, request }) => {
+  const id = "geo:bogota-hazard-torrential";
+  const lose = () => request.post(`/muestra/dano/${id}`);
+  const download = () => request.post("/muestra/ejemplos", { form: { quedan: "true" } });
+  test.skip((await download()).status() === 404, "only the sample server loses files");
+  const source = (await quiet(request))!;
+  // Traza looks at its files every two seconds here, and it has to know this one before.
+  await page.waitForTimeout(3_000);
+  try {
+    // The second time is identical to the first, and it must not pass for something already solved.
+    for (const time of ["primera", "segunda"]) {
+      expect((await read(request, source)).status).toBe(200);
+      await lose();
+      await expect(async () => {
+        await page.goto(href(source));
+        await expect(section(page, "Por qué está cerrada")).toContainText("Traza la cerró sola", { timeout: 500 });
+      }).toPass({ timeout: 20_000 });
+      await expect(section(page, "Por qué está cerrada")).toContainText("se dañó o ya no está");
+      expect((await read(request, source)).status).toBe(503);
+      await look(page);
+      await page.getByRole("link", { name: "Volver a abrir" }).click();
+      await expect(page.locator("main")).toContainText("Todavía no se puede abrir");
+      await download();
+      await page.reload();
+      await page.getByLabel("Qué comprobaste").fill(`El archivo está completo otra vez, por ${time} vez.`);
+      await press(page, "Volver a abrir para todos");
+      await said(page, "La fuente está en servicio de nuevo");
+    }
+  } finally {
+    await download();
+    await reopen(request, id);
+  }
 });
 
 test("a made-up directory that someone chose leaves with the rest of the samples", async ({ page, request }) => {

@@ -22,7 +22,7 @@ use crate::{
     catalog, check,
     contract::{self, Contract},
     decision::{self, Decision},
-    incident::{self, Incident},
+    incident::{self, Failure, Incident},
     meaning::{self, Review, Standing},
     operations::{self, Detail},
     probe::{self, Outcome},
@@ -213,10 +213,8 @@ fn closed(view: &View) -> Html {
     let detail = &view.detail;
     let message = detail.overview.serving.customer_message.as_deref().unwrap_or_default();
     let broken: Vec<(&Table, Change)> = view.tables.iter().flat_map(tables::breaking).collect();
-    let damaged = detail
-        .schema_incidents
-        .iter()
-        .any(|item| item.incident.first_observation.evidence.is_some());
+    let mut open = detail.schema_incidents.iter().map(|item| &item.incident.first_observation);
+    let damaged = open.any(Failure::is_damage);
     let directory = detail.overview.binding.capability_id == DIRECTORY;
     html! {
         section {
@@ -236,7 +234,7 @@ fn closed(view: &View) -> Html {
                 } @else if damaged && directory {
                     p { "Nadie lee ya el archivo que se dañó. Al volver a abrir la fuente, Traza comprueba lo que se lee ahora." }
                 } @else if damaged {
-                    p { "Descarga la capa de nuevo y vuelve a abrirla. Traza comprueba el archivo antes de mostrarlo." }
+                    p { "El archivo de la capa se dañó o ya no está. Cuando esta instalación la tenga de nuevo, vuelve a abrirla. Traza comprueba el archivo antes de mostrarlo." }
                 }
             }
             @if !message.is_empty() {
@@ -293,11 +291,10 @@ async fn ask(caller: Caller, Path(id): Path<String>, Form(key, _): Form<Empty>) 
 /// Where a source is read from.
 fn places(view: &View, id: &str, live: bool) -> Html {
     if view.tables.is_empty() {
-        let Some(now) = &view.detail.overview.runtime else { return html! {} };
         return html! {
             section {
                 h2 { "De dónde sale" }
-                ul { @for source in &now.sources { li { (source.role) } } }
+                ul { @for source in reader::sources(id) { li { (source.role) } } }
             }
         };
     }

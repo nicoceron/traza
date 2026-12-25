@@ -1,7 +1,7 @@
 //! Editions of the city layers that this installation keeps.
 
 use serde_json::Value;
-use traza_kit::{Result, digest};
+use traza_kit::{Error, Result, digest};
 use traza_net::{
     Lake, Select,
     lake::{Manifest, all, eq},
@@ -19,6 +19,13 @@ pub struct Edition {
     pub dataset: String,
     /// `None` when its file is gone or cannot be opened.
     pub table: Option<Manifest>,
+}
+
+pub(crate) fn damaged() -> Error {
+    Error::unavailable(
+        "TABLE_DAMAGED",
+        "El archivo guardado de esta capa se dañó o ya no está. Hay que descargarla de nuevo.",
+    )
 }
 
 pub fn in_use(lake: &Lake, layer: &str) -> Result<Option<Edition>> {

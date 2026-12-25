@@ -127,6 +127,9 @@ export type Source = {
   runtime: { configured: boolean } | null;
 };
 
+/** One source with what made Traza close it, which its list does not bring. */
+export type Detail = Source & { schema_incidents: unknown[]; schema_incident_snapshot_sha256: string };
+
 export const capability = (id: string) => `/v1/source-operations/capabilities/${encodeURIComponent(id)}`;
 
 /** The first of some city layers that this server has, so nobody pauses what other specs read. */
@@ -139,13 +142,14 @@ export async function layer(request: APIRequestContext, ids: string[]): Promise<
 
 /** Leaves a source open again, whatever happened in the middle of a test. */
 export async function reopen(request: APIRequestContext, id: string) {
-  const { serving } = (await (await request.get(capability(id))).json()) as Source;
-  if (serving.state === "active" || serving.state === "blocked") return;
+  const { serving, ...found } = (await (await request.get(capability(id))).json()) as Detail;
+  if (serving.state === "active" || serving.state === "blocked_by_meaning_review") return;
   const reply = await request.post(`${capability(id)}/decisions`, {
     headers: { "Idempotency-Key": key() },
     data: {
       action: "restore",
       expected_revision: serving.decision_revision,
+      incident_snapshot_sha256: found.schema_incidents.length ? found.schema_incident_snapshot_sha256 : null,
       reason: "Termina la prueba que la cerró.",
       customer_message: "Está en servicio de nuevo.",
     },

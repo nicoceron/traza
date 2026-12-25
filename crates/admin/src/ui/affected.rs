@@ -2,10 +2,12 @@
 
 use serde::Deserialize;
 use traza_kit::{Page as Slice, fmt, unchecked};
+use traza_net::Lake;
 use traza_source::{
     capability::{self, Serving, State},
     catalog::{self, Binding},
     impact::{self, Affected, Reach, Work},
+    runtime::{self, Stock},
 };
 use traza_web::{
     Caller, Html, Out, Page, Path, Query, Routes, html,
@@ -13,6 +15,7 @@ use traza_web::{
 };
 
 use super::day;
+use crate::status::{DAMAGED, Health};
 
 const MANY: usize = 25;
 
@@ -31,14 +34,16 @@ unchecked!(Asked);
 async fn page(caller: Caller, Path(id): Path<String>, Query(asked): Query<Asked>) -> Out<Page> {
     caller.require("support:write")?;
     let kind = asked.tipo.unwrap_or(Work::Case);
-    let (serving, reach, found) = caller.read(|tx| {
+    let lake = caller.get::<Lake>();
+    let (serving, stock, reach, found) = caller.read(|tx| {
         let serving = capability::serving(tx, &id)?;
+        let stock = runtime::stock(tx, lake, &id)?;
         let reach = impact::reach(tx, &id)?;
         let found = match &reach {
             Some(_) => Some(impact::resting(tx, &id, kind, asked.cursor.as_deref(), MANY)?),
             None => None,
         };
-        Ok((serving, reach, found))
+        Ok((serving, stock, reach, found))
     })?;
     let binding = catalog::find(&id).ok_or_else(|| {
         traza_kit::Error::missing("CAPABILITY_NOT_FOUND", "Esa fuente no existe.")
@@ -48,28 +53,37 @@ async fn page(caller: Caller, Path(id): Path<String>, Query(asked): Query<Asked>
         let href = format!("/source-operations/{id}");
         page = page.actions(ui::btn(&href, "Administrar esta fuente"));
     }
+    let stopped = stopped(&serving, stock);
     Ok(page.lead(binding.description).body(html! {
-        (state(&serving))
+        (state(stopped.as_ref()))
         @match (&reach, &found) {
-            (Some(reach), Some(found)) => (work(reach, kind, found, serving.state)),
+            (Some(reach), Some(found)) => (work(reach, kind, found, stopped.is_some())),
             _ => p { "Tu rol no permite ver los casos, así que aquí no aparece lo que usa esta fuente." },
         }
         (places(binding))
     }))
 }
 
-fn state(serving: &Serving) -> Html {
+/// How a source that does not answer is doing, and what people read about it.
+fn stopped(serving: &Serving, stock: Stock) -> Option<(Html, &str)> {
     if serving.state == State::Active {
-        return html! { p { "Esta fuente está en servicio. Nada de lo que la usa está detenido." } };
+        return (stock == Stock::Damaged).then(|| (html! { (Health::Down.label()) }, DAMAGED));
     }
-    let message =
-        serving.customer_message.as_deref().unwrap_or("Está en pausa mientras se revisa.");
+    let title = html! {
+        (serving.state.label())
+        @if let Some(since) = serving.since { " desde el " (day(since)) }
+    };
+    let message = serving.customer_message.as_deref();
+    Some((title, message.unwrap_or("Está en pausa mientras se revisa.")))
+}
+
+fn state(stopped: Option<&(Html, &str)>) -> Html {
+    let Some((title, message)) = stopped else {
+        return html! { p { "Esta fuente está en servicio. Nada de lo que la usa está detenido." } };
+    };
     html! {
         section {
-            h2 {
-                (serving.state.label())
-                @if let Some(since) = serving.since { " desde el " (day(since)) }
-            }
+            h2 { (title) }
             p { (message) }
             p {
                 "Lo que ya guardaste sigue disponible, tal como se leyó. Las consultas nuevas, los lotes y los seguimientos esperan a que la fuente vuelva."
@@ -78,7 +92,7 @@ fn state(serving: &Serving) -> Html {
     }
 }
 
-fn work(reach: &Reach, kind: Work, found: &Slice<Affected>, state: State) -> Html {
+fn work(reach: &Reach, kind: Work, found: &Slice<Affected>, stopped: bool) -> Html {
     let count = |kind| match kind {
         Work::Case => reach.cases,
         Work::Report => reach.reports,
@@ -92,7 +106,7 @@ fn work(reach: &Reach, kind: Work, found: &Slice<Affected>, state: State) -> Htm
             (value, format!("{} {}{more}", plural(*kind), fmt::int(count(*kind) as i64)))
         })
         .collect();
-    let title = if state == State::Active { "Qué la usa" } else { "Qué está afectado" };
+    let title = if stopped { "Qué está afectado" } else { "Qué la usa" };
     let nothing = match kind {
         Work::Case => "Ningún caso de este espacio de trabajo usa esta fuente.",
         Work::Report => "Ningún informe de este espacio de trabajo usa esta fuente.",

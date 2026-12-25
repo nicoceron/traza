@@ -1,5 +1,7 @@
 //! Pages, actions and runs that fail on purpose.
 
+use std::fs;
+
 use serde::Deserialize;
 use serde_json::json;
 use traza_cases::{
@@ -7,14 +9,19 @@ use traza_cases::{
     work::{Evidence, EvidenceKind},
 };
 use traza_kit::{At, Error, Identifier, Result, choice, digest, unchecked};
-use traza_source::usage::{self, Ending, Outcome, Unit, Workflow};
-use traza_web::{App, Body, Caller, Form, Json, Out, Page, Query, Response, Routes};
+use traza_net::Lake;
+use traza_source::{
+    reader::COMPANIES,
+    usage::{self, Ending, Outcome, Unit, Workflow},
+};
+use traza_web::{App, Body, Caller, Form, Json, Out, Page, Query, Response, Routes, redirect_with};
 
 pub fn routes() -> Routes {
     Routes::new()
         .page("/muestra/falla", open)
         .form("/muestra/falla", save)
         .form("/muestra/consulta", run)
+        .form("/muestra/dano", damage)
 }
 
 /// Companies of the directory as evidence for a new case.
@@ -63,13 +70,20 @@ struct Asked {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Damage {
+    /// Whether the damaged copy stays.
+    queda: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Run {
     /// Names the unit. Repeating it never pays twice.
     unit: String,
     case_id: String,
     outcome: Outcome,
 }
-unchecked!(Asked, Run);
+unchecked!(Asked, Damage, Run);
 
 async fn open(_: Caller, Query(asked): Query<Asked>) -> Out<Page> {
     Err(asked.como.error().into())
@@ -77,6 +91,17 @@ async fn open(_: Caller, Query(asked): Query<Asked>) -> Out<Page> {
 
 async fn save(_: Caller, Form(_, asked): Form<Asked>) -> Out<Response> {
     Err(asked.como.error().into())
+}
+
+/// Leaves the copy of a table as a bad disk does, or takes it away.
+async fn damage(caller: Caller, Form(_, form): Form<Damage>) -> Out<Response> {
+    let table = COMPANIES.dataset;
+    caller.get::<Lake>().drop_table(table)?;
+    if form.queda {
+        let file = caller.cfg.data.join("lake").join(format!("{table}.sqlite"));
+        fs::write(file, "Esto ya no es una tabla.").map_err(Error::from)?;
+    }
+    Ok(redirect_with("/support", "La copia de ejemplo cambió"))
 }
 
 /// One check of the lists of a case that ends as asked. One that fails also answers with its

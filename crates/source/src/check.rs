@@ -1,5 +1,7 @@
 //! Compares each source with what its readers expect, and closes it when they cannot use it.
 
+use std::collections::BTreeMap;
+
 use chrono::TimeDelta;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -25,6 +27,8 @@ pub const GROUPS: [&str; 4] = [LOOKUP, DIRECTORY, BUYERS, DECISIONS];
 /// How often a stored file is read whole, and how often the portal is asked without a person.
 const DAILY: TimeDelta = TimeDelta::hours(24);
 const LAYERS: &str = "retained-city-geo/1";
+/// How the contract calls the file with the data of a layer.
+const FEATURES: &str = "features.parquet";
 
 choice! {
     /// Where a table was looked at.
@@ -157,7 +161,7 @@ pub(crate) async fn look_at(
     app.db.write(&monitor(), |tx| {
         for found in &all {
             remember(tx, &found.seen)?;
-            let closes = asked || lake.local(found.table.dataset)?.is_none();
+            let closes = asked || !matches!(lake.local(found.table.dataset), Ok(Some(_)));
             let failure = failure(id, found, format!("look:{}", tx.id("table")));
             if let Some(failure) = failure.filter(|_| closes) {
                 incident::record(tx, &failure)?;
@@ -188,27 +192,23 @@ pub async fn read<T>(app: &App, id: &str, work: impl Future<Output = Result<T>>)
 }
 
 /// Looks at every new copy of a table, keeps stored files whole and, where complete downloads
-/// are allowed, asks the portal once a day.
+/// are allowed, asks the portal once a day. A check that fails does not stop the others.
 pub async fn watch(app: Shared) -> Result<()> {
     let Some(lake) = app.find::<Lake>() else { return Ok(()) };
-    compare_copies(&app, lake)?;
-    adoption::settle(&app, lake)?;
+    let mut checks = vec![compare_copies(&app, lake), adoption::settle(&app, lake)];
     for binding in catalog::ALL.iter() {
-        // Only the edition in use counts. Replacing a damaged one is how a layer opens again.
-        if let Some(name) = catalog::layer_of(&binding.capability_id)
-            && let Some(edition) = layer::in_use(lake, name)?
-        {
-            check_file(&app, lake, &binding.capability_id, &edition)?;
+        if let Some(name) = catalog::layer_of(&binding.capability_id) {
+            checks.push(check_layer(&app, lake, &binding.capability_id, name));
         }
     }
     if lake.net().access() == Access::Bulk {
         for id in GROUPS {
             if due(&app, id)? {
-                look(&app, id, false).await?;
+                checks.push(look(&app, id, false).await.map(drop));
             }
         }
     }
-    Ok(())
+    checks.into_iter().collect()
 }
 
 /// Compares each stored copy once, for every group that reads it.
@@ -286,10 +286,12 @@ impl Known {
     }
 }
 
-/// Reads the file of an edition whole, once a day, and closes its layer when it changed.
-fn check_file(app: &App, lake: &Lake, id: &str, edition: &Edition) -> Result<()> {
+/// Reads the file of a layer whole, once a day, and closes the layer when it changed. Only the
+/// edition in use counts, because replacing a damaged one is how a layer opens again.
+fn check_layer(app: &App, lake: &Lake, id: &str, name: &str) -> Result<()> {
+    let Some(edition) = layer::in_use(lake, name)? else { return Ok(()) };
     let known = app.db.read(&monitor(), |tx| Known::find(tx, &edition.dataset))?;
-    let known = known.filter(|known| known.covers(edition));
+    let known = known.filter(|known| known.covers(&edition));
     let recent = |known: &Known| At::now() < known.checked_at + DAILY;
     if edition.table.is_some() && known.as_ref().is_some_and(recent) {
         return Ok(());
@@ -297,22 +299,22 @@ fn check_file(app: &App, lake: &Lake, id: &str, edition: &Edition) -> Result<()>
     // A file that is gone counts as an empty one.
     let (sha256, bytes) =
         lake.served(&edition.dataset)?.unwrap_or_else(|| (traza_kit::sha256(""), 0));
-    app.db.write(&monitor(), |tx| match (&known, &edition.table) {
-        (Some(known), _) if known.sha256 != sha256 => {
-            incident::record(tx, &damage(id, edition, known, &sha256)).map(drop)
-        }
-        (_, Some(table)) => {
-            tx.run(
-                "INSERT INTO source_file VALUES (?1, ?2, ?3, ?4, ?5, ?5)
-                 ON CONFLICT (dataset) DO UPDATE SET manifest_sha256 = ?2, sha256 = ?3, bytes = ?4,
-                     seen_at = CASE manifest_sha256 WHEN ?2 THEN seen_at ELSE ?5 END,
-                     checked_at = ?5",
-                (&edition.dataset, digest(table), &sha256, bytes as i64, tx.now()),
-            )?;
-            Ok(())
+    // Seen before the transaction starts, because nobody can report what has not happened yet.
+    let broken = known.filter(|known| known.sha256 != sha256);
+    let broken = broken.map(|known| damage(id, &edition, &known, &sha256));
+    app.db.write(&monitor(), |tx| {
+        if let Some(broken) = &broken {
+            return incident::record(tx, broken).map(drop);
         }
         // Never seen whole, so there is nothing to compare it with.
-        (_, None) => Ok(()),
+        let Some(table) = &edition.table else { return Ok(()) };
+        tx.run(
+            "INSERT INTO source_file VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+             ON CONFLICT (dataset) DO UPDATE SET manifest_sha256 = ?2, sha256 = ?3, bytes = ?4,
+                 seen_at = CASE manifest_sha256 WHEN ?2 THEN seen_at ELSE ?5 END, checked_at = ?5",
+            (&edition.dataset, digest(table), &sha256, bytes as i64, tx.now()),
+        )?;
+        Ok(())
     })
 }
 
@@ -340,7 +342,7 @@ fn damage(id: &str, edition: &Edition, known: &Known, found: &str) -> Failure {
             "revision_id": revision,
             "spec_sha256": specification,
             "manifest_sha256": manifest_sha256,
-            "artifact": format!("{dataset}.sqlite"),
+            "artifact": FEATURES,
             "expected_sha256": known.sha256,
             "observed_sha256": found,
             "bytes": known.bytes,
@@ -352,35 +354,42 @@ fn damage(id: &str, edition: &Edition, known: &Known, found: &str) -> Failure {
 pub async fn prove(app: &App, id: &str, open: &[Active]) -> Result<Proof> {
     let lake = app.get::<Lake>();
     let started_at = At::now();
-    let mut sources: Vec<SourceProof> = Vec::new();
+    let mut sources: BTreeMap<&str, SourceProof> = BTreeMap::new();
     for item in open {
         let failure = &item.incident.first_observation;
-        if sources.iter().any(|proof| proof.source_id == failure.source_id) {
+        let source = failure.source_id.as_str();
+        if sources.get(source).is_some_and(|proof| proof.repairs(failure)) {
             continue;
         }
-        sources.push(if failure.evidence.is_none() {
-            matches(app, lake, id, failure).await?
-        } else if replaced(app, lake, id)? {
-            let now = matches(app, lake, id, failure).await?;
-            let verified = json!({"revision_id": now.response_sha256, "files": []});
-            SourceProof {
-                revision_id: None,
-                manifest_sha256: None,
-                verified: Some(verified),
-                ..now
-            }
-        } else {
-            whole(app, lake, id, failure)?
-        });
+        let found = over(app, lake, id, failure).await?;
+        // One source can have a damaged file and also a new format.
+        let proof = match sources.remove(source) {
+            Some(proof) => proof.and(found),
+            None => found,
+        };
+        sources.insert(source, proof);
     }
     Ok(Proof {
         incident_ids: open.iter().map(|item| item.incident.incident_id.clone()).collect(),
         snapshot_sha256: incident::snapshot(open),
         started_at,
         completed_at: At::now(),
-        sources,
+        sources: sources.into_values().collect(),
         geo_current: None,
     })
+}
+
+/// Checks that one failure is over.
+async fn over(app: &App, lake: &Lake, id: &str, failure: &Failure) -> Result<SourceProof> {
+    if !failure.is_damage() {
+        return matches(app, lake, id, failure).await;
+    }
+    if !replaced(app, lake, id)? {
+        return whole(app, lake, id, failure);
+    }
+    let now = matches(app, lake, id, failure).await?;
+    let verified = json!({"revision_id": now.response_sha256, "files": []});
+    Ok(SourceProof { revision_id: None, manifest_sha256: None, verified: Some(verified), ..now })
 }
 
 fn proof(failure: &Failure) -> SourceProof {
@@ -444,19 +453,22 @@ fn whole(app: &App, lake: &Lake, id: &str, failure: &Failure) -> Result<SourcePr
             "El archivo guardado sigue dañado. Descárgalo de nuevo antes de volver a abrir.",
         )
     };
-    let (dataset, revision, manifest_sha256, expected) = match catalog::layer_of(id) {
+    let artifact = failure.evidence.as_ref().map(|damage| &damage["artifact"]);
+    let (dataset, revision, manifest_sha256, expected, stored_at) = match catalog::layer_of(id) {
         Some(name) => {
-            let edition = layer::in_use(lake, name)?.filter(|edition| edition.table.is_some());
-            let edition = edition.ok_or_else(still)?;
+            let edition = layer::in_use(lake, name)?.ok_or_else(still)?;
+            let table = edition.table.as_ref().ok_or_else(still)?;
+            let stored_at = table.finished_at.unwrap_or(table.started_at);
             let known = app.db.read(&monitor(), |tx| Known::find(tx, &edition.dataset))?;
             let expected = known.filter(|known| known.covers(&edition)).map(|known| known.sha256);
-            (edition.dataset, edition.revision, edition.manifest_sha256, expected)
+            (edition.dataset, edition.revision, edition.manifest_sha256, expected, Some(stored_at))
         }
         None => {
             let current = app.db.read(&monitor(), |tx| adoption::in_use(tx, lake))?;
             let current = current.ok_or_else(still)?;
             let expected = Some(current.artifact_sha256);
-            (COMPANIES.dataset.into(), current.generation_id, current.manifest_sha256, expected)
+            let generation = current.generation_id;
+            (COMPANIES.dataset.into(), generation, current.manifest_sha256, expected, None)
         }
     };
     let (sha256, bytes) = lake.served(&dataset)?.ok_or_else(still)?;
@@ -467,9 +479,8 @@ fn whole(app: &App, lake: &Lake, id: &str, failure: &Failure) -> Result<SourcePr
         manifest_sha256: Some(manifest_sha256),
         verified: Some(json!({
             "revision_id": revision,
-            "files": [{
-                "artifact": format!("{dataset}.sqlite"), "sha256": sha256, "bytes": bytes,
-            }],
+            "stored_at": stored_at,
+            "files": [{ "artifact": artifact, "sha256": sha256, "bytes": bytes }],
         })),
         ..proof(failure)
     })

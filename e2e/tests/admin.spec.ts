@@ -313,7 +313,7 @@ test("while a source is paused, whoever needs it reads why and sees what waits f
   try {
     await pause(request, source!, message);
     await person.goto("/support");
-    await expect(lead(person)).toHaveText(/^Traza funciona, pero \d+ fuentes? están? en pausa\.$/);
+    await expect(lead(person)).toHaveText(/^Traza funciona, pero \d+ fuentes? no responden?\.$/);
     await expect(section(person, "Cómo está Traza ahora")).toContainText(message);
     await look(person);
     await section(person, "Cómo está Traza ahora").getByRole("link", { name: label }).click();
@@ -334,6 +334,26 @@ test("while a source is paused, whoever needs it reads why and sees what waits f
   await person.goto("/support/afectado/company_directory");
   await (await reach(person, title)).click();
   await expect(person.getByRole("heading", { level: 1 })).toHaveText(title);
+});
+
+test("a damaged copy stops its own source, and the page of help says so and keeps working", async ({ browser, request }) => {
+  const damage = (stays: boolean) => request.post("/muestra/dano", { form: { queda: String(stays) } });
+  test.skip((await damage(true)).status() === 404, "only the sample server damages its copies");
+  const person = await customer(browser, "Lectura");
+  try {
+    await person.goto("/support");
+    await expect(lead(person)).toHaveText(/^Traza funciona, pero \d+ fuentes? no responden?\.$/);
+    const now = section(person, "Cómo está Traza ahora");
+    await expect(now).toContainText("Traza no puede abrir la copia que guarda de estos datos");
+    await look(person);
+    await now.getByRole("link", { name: "Directorio de empresas" }).click();
+    await expect(section(person, "No responde")).toContainText("Lo que ya guardaste sigue disponible");
+    await look(person);
+  } finally {
+    await damage(false);
+  }
+  await person.reload();
+  await expect(person.locator("main")).toContainText("Esta fuente está en servicio.");
 });
 
 test("nobody opens what somebody else asked, and only whoever runs Traza answers", async ({ browser, request }) => {

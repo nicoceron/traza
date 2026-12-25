@@ -1,4 +1,5 @@
-//! Changes of format that a reader noticed. They close a source until a person reopens it.
+//! Changes of format and damaged files that Traza noticed. They close a source until a person
+//! reopens it.
 
 use std::collections::BTreeSet;
 
@@ -44,12 +45,17 @@ pub struct Failure {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub response_sha256: Option<String>,
     pub observed_at: At,
-    /// The damaged file, when the failure is about a stored city layer.
+    /// The damaged file, when the failure is about something that this installation stores.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<Value>,
 }
 
 impl Failure {
+    /// Whether a stored file is damaged. Otherwise a source changed its format.
+    pub fn is_damage(&self) -> bool {
+        self.evidence.is_some()
+    }
+
     /// Names the failure itself, whenever it is seen.
     pub fn fingerprint(&self) -> String {
         let mut value = json!(self);
@@ -109,12 +115,16 @@ impl SourceProof {
         [&self.capability_id, &self.source_id, &self.producer_version, &self.expected_schema_sha256]
     }
 
-    /// Whether the file that failed is whole again, or another one that is whole replaced it.
-    fn repairs(&self, failure: &Failure) -> bool {
-        let Some(damage) = &failure.evidence else { return true };
+    /// Whether it shows that a failure is over. Either the columns are right again, or the file
+    /// that failed is whole, or another one that is whole replaced it.
+    pub(crate) fn repairs(&self, failure: &Failure) -> bool {
+        let Some(damage) = &failure.evidence else { return self.response_sha256.is_some() };
         let Some(verified) = &self.verified else { return false };
         let used = verified["revision_id"].as_str();
-        if used.is_some() && used != failure.revision_id.as_deref() {
+        let other = used.is_some() && used != failure.revision_id.as_deref();
+        // The same edition can also be downloaded again, and its file is then a new one.
+        let stored_at = At::deserialize(&verified["stored_at"]).ok();
+        if other || stored_at.is_some_and(|at| at > failure.observed_at) {
             return true;
         }
         self.manifest_sha256 == failure.manifest_sha256
@@ -123,6 +133,17 @@ impl SourceProof {
                     && file["sha256"] == damage["expected_sha256"]
                     && file["bytes"] == damage["bytes"]
             })
+    }
+
+    /// Adds what another check of the same source showed.
+    pub(crate) fn and(self, other: Self) -> Self {
+        Self {
+            revision_id: self.revision_id.or(other.revision_id),
+            manifest_sha256: self.manifest_sha256.or(other.manifest_sha256),
+            response_sha256: self.response_sha256.or(other.response_sha256),
+            verified: self.verified.or(other.verified),
+            ..self
+        }
     }
 }
 
@@ -150,7 +171,7 @@ pub(crate) fn message(seen: &Failure) -> String {
         DIRECTORY => "El directorio de empresas está",
         _ => "La capa está",
     };
-    let cause = if seen.evidence.is_some() {
+    let cause = if seen.is_damage() {
         "uno de sus archivos no coincide con su registro"
     } else {
         "la fuente cambió su formato"
@@ -192,7 +213,7 @@ pub(crate) fn no_evidence() -> Error {
 
 const ROW: &str = "SELECT i.payload_json, i.sha256, json_object('incident_id', i.incident_id),
         i.fingerprint, i.capability_id
-    FROM source_schema_incident i";
+    FROM source_incident i";
 
 type Stored = (Sealed, String, String);
 
@@ -206,17 +227,20 @@ fn open_incident(tx: &Tx, (sealed, fingerprint, capability): &Stored) -> Result<
     if first.fingerprint() != *fingerprint || first.capability_id != *capability {
         return Err(damaged());
     }
-    let latest = tx
-        .one(
-            "SELECT payload_json, sha256, observation_id FROM source_schema_observation
-             WHERE incident_id = ? ORDER BY sequence DESC LIMIT 1",
-            [&incident.incident_id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-        )?
-        .and_then(observation)
-        .filter(|latest| latest.fingerprint() == *fingerprint)
-        .ok_or_else(damaged)?;
-    Ok(Active { incident, latest_observation: latest })
+    let latest = tx.one(
+        "SELECT payload_json, sha256, observation_id FROM source_schema_observation
+         WHERE incident_id = ? ORDER BY sequence DESC LIMIT 1",
+        [&incident.incident_id],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    )?;
+    let latest = match latest {
+        Some(latest) => observation(latest),
+        // Reading a damaged file again adds nothing, so there is only what was seen first.
+        None => first.is_damage().then(|| first.clone()),
+    };
+    let same = |latest: &Failure| latest.fingerprint() == *fingerprint;
+    let latest_observation = latest.filter(same).ok_or_else(damaged)?;
+    Ok(Active { incident, latest_observation })
 }
 
 fn observation((text, sha, id): (String, String, String)) -> Option<Failure> {
@@ -251,7 +275,7 @@ pub fn active(tx: &Tx, id: &str) -> Result<Vec<Active>> {
 /// Stored versions whose damaged file closed a source, until a person opens it again.
 pub(crate) fn damaged_versions(tx: &Tx, id: &str) -> Result<BTreeSet<String>> {
     let open = active(tx, id)?.into_iter().map(|item| item.incident.first_observation);
-    Ok(open.filter(|seen| seen.evidence.is_some()).filter_map(|seen| seen.revision_id).collect())
+    Ok(open.filter(Failure::is_damage).filter_map(|seen| seen.revision_id).collect())
 }
 
 /// Every change that was found in a source, closed ones too, newest first.
@@ -280,7 +304,7 @@ struct Resolution {
 fn closed(tx: &Tx, id: &str) -> Result<BTreeSet<String>> {
     let rows = tx.all(
         "SELECT r.payload_json, r.sha256, r.incident_id, r.decision_revision
-         FROM source_schema_resolution r JOIN source_schema_incident i USING (incident_id)
+         FROM source_resolution r JOIN source_incident i USING (incident_id)
          WHERE i.capability_id = ?1 AND r.capability_id = ?1 LIMIT ?2",
         (id, CLOSED as i64 + 1),
         |row| {
@@ -365,7 +389,9 @@ pub fn record(tx: &Tx, seen: &Failure) -> Result<Incident> {
         ));
     }
     let id = &seen.capability_id;
-    if let Some(known) = replayed(tx, seen)? {
+    if !seen.is_damage()
+        && let Some(known) = replayed(tx, seen)?
+    {
         return Ok(known);
     }
     if seen.observed_at > tx.now() || seen.observed_at < tx.now() - CURRENT {
@@ -379,12 +405,13 @@ pub fn record(tx: &Tx, seen: &Failure) -> Result<Incident> {
     let same =
         open.iter().find(|item| item.incident.first_observation.fingerprint() == fingerprint);
     let incident = match same {
-        // Reading a damaged file again adds nothing to what is already known.
-        Some(item) if seen.evidence.is_some() => return Ok(item.incident.clone()),
         Some(item) => item.incident.clone(),
         None if open.len() >= OPEN => return Err(too_many()),
         None => start(tx, seen, &fingerprint)?,
     };
+    if seen.is_damage() {
+        return Ok(incident);
+    }
     let text = canonical(seen);
     tx.run(
         "INSERT INTO source_schema_observation (observation_id, incident_id, sha256, payload_json)
@@ -424,15 +451,19 @@ fn start(tx: &Tx, seen: &Failure, fingerprint: &str) -> Result<Incident> {
     };
     let (payload, sha256) = sealed(&incident, "sha256")?;
     incident.sha256 = sha256;
+    let (table, event, reason) = if seen.is_damage() {
+        (
+            "source_file_incident",
+            "source_integrity.quarantined",
+            "verified_retained_artifact_mismatch",
+        )
+    } else {
+        ("source_schema_incident", "source_schema.quarantined", "verified_source_schema_change")
+    };
     tx.run(
-        "INSERT INTO source_schema_incident VALUES (?, ?, ?, ?, ?)",
+        &format!("INSERT INTO {table} VALUES (?, ?, ?, ?, ?)"),
         (&incident.incident_id, fingerprint, &seen.capability_id, &incident.sha256, payload),
     )?;
-    let (event, reason) = if seen.evidence.is_some() {
-        ("source_integrity.quarantined", "verified_retained_artifact_mismatch")
-    } else {
-        ("source_schema.quarantined", "verified_source_schema_change")
-    };
     tx.audit(
         Event::new(event, "audit:append", "source_capability", &seen.capability_id)
             .reason(reason)
@@ -445,6 +476,10 @@ fn start(tx: &Tx, seen: &Failure, fingerprint: &str) -> Result<Incident> {
 
 /// Closes every open change of a source with the decision that reopens it.
 pub(crate) fn resolve(tx: &Tx, decision: &Decision, proof: &Proof) -> Result<()> {
+    // The earlier application cannot check how a file was proven whole. It keeps the source
+    // closed until somebody opens it there.
+    let about_files = proof.sources.iter().any(|source| source.verified.is_some());
+    let table = if about_files { "source_file_resolution" } else { "source_schema_resolution" };
     for incident in &proof.incident_ids {
         let text = canonical(&Resolution {
             incident_id: incident.clone(),
@@ -452,7 +487,7 @@ pub(crate) fn resolve(tx: &Tx, decision: &Decision, proof: &Proof) -> Result<()>
             proof: proof.clone(),
         });
         tx.run(
-            "INSERT INTO source_schema_resolution VALUES (?, ?, ?, ?, ?)",
+            &format!("INSERT INTO {table} VALUES (?, ?, ?, ?, ?)"),
             (incident, &decision.capability_id, decision.revision, sha256(&text), text),
         )?;
     }
