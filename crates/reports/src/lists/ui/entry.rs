@@ -2,13 +2,13 @@
 
 use serde::Deserialize;
 use traza_db::Key;
-use traza_kit::{Error, Identifier, List, Result, time, unchecked};
+use traza_kit::{Error, Identifier, List, Result, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html,
     ui::{self, Tone},
 };
 
-use super::{Frame, back, entries};
+use super::{Frame, back, entries, today};
 use crate::lists::{
     commands,
     model::{
@@ -68,7 +68,7 @@ fn fields(content: Option<&EntryContent>, categories: Vec<String>) -> Html {
         (ui::text("primary_name", "Nombre o razón social").value(text(|c| c.primary_name.to_string())).max(300))
         div.cols {
             (ui::text("identifier", "NIT").value(text(|c| c.identifier.as_ref().map(|nit| nit.full()).unwrap_or_default()))
-                .max(40).optional().placeholder("900123456-8").hint("Con el NIT la comparación no depende de cómo se escriba el nombre."))
+                .max(40).optional().placeholder("900123456-8").hint("Evita confundir nombres parecidos."))
             (ui::text("category", "Categoría").value(text(|c| c.category.to_string())).max(80).suggest(categories)
                 .hint("El motivo por el que está en la lista."))
         }
@@ -79,7 +79,7 @@ fn fields(content: Option<&EntryContent>, categories: Vec<String>) -> Html {
             .hint("Solo la ve quien abre la lista. No llega a los casos ni a los informes."))
         div.cols {
             (ui::text("source_reference", "Referencia interna").value(text(|c| c.source_reference.to_string())).max(200).optional().placeholder("Acta 12"))
-            (ui::date("valid_until", "Vigente hasta").maybe(content.and_then(|c| c.valid_until)).between(Some(time::today()), None::<chrono::NaiveDate>).optional()
+            (ui::date("valid_until", "Vigente hasta").maybe(content.and_then(|c| c.valid_until)).between(Some(today()), None::<chrono::NaiveDate>).optional()
                 .hint("Después de ese día deja de compararse."))
         }
     }
@@ -92,7 +92,7 @@ async fn new(caller: Caller, Path(list): Path<String>) -> Out<Page> {
         let categories = search::categories(tx, &frame.card)?;
         Ok((frame, categories))
     })?;
-    commands::ready(&frame.card, time::today())?;
+    commands::ready(&frame.card, today())?;
     Ok(frame.inner("Agregar una entrada").body(html! { div.narrow {
         (ui::form(&frame.href("entradas"), html! {
             (ui::hidden("version", frame.card.content_version))
@@ -235,7 +235,7 @@ fn facts(content: &EntryContent) -> Html {
             "NIT",
             html! {
                 (entries::nit(content.identifier.as_ref()))
-                @if digit == Some(DigitOrigin::Calculated) { " " span.muted { "El dígito de verificación lo calculó Traza" } }
+                @if digit == Some(DigitOrigin::Calculated) { br; span.muted { "El dígito de verificación lo calculó Traza" } }
             },
         ),
         ("Otros nombres", blank(&aliases.join(", "))),

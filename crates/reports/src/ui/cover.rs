@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use serde::Deserialize;
 use serde_json::Value;
-use traza_cases::{ui::back, work::Evidence};
+use traza_cases::ui::back;
 use traza_kit::{Digest, Error, List, Result, text::excerpt, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Query, Response, Routes, html,
@@ -108,12 +108,12 @@ fn summary(all: &[Field], kept: &BTreeSet<String>) -> Html {
         hidden.iter().copied().filter(|field| mentioned(field, &shown)).collect();
     html! {
         (ui::note(Tone::Info, "Esto no sale en la copia", html! {
-            ul { @for field in &hidden { li { (field.label) } } }
+            ul { @for field in &hidden { li { (field.name()) } } }
             p { "La copia dice cuántas partes se cubrieron, pero no cuáles. El texto cubierto no queda en los archivos." }
         }))
         @if !told.is_empty() {
             (ui::note(Tone::Warn, "Las verificaciones que salen todavía hablan de esto", html! {
-                ul { @for field in &told { li { (field.label) } } }
+                ul { @for field in &told { li { (field.name()) } } }
                 p { "Dicen qué resultó y con qué soporte. Si la otra persona no debe saberlo, cubre también las verificaciones." }
             }))
         }
@@ -154,7 +154,7 @@ fn parts(said: &Said, all: &[Field], shown: &BTreeSet<String>) -> Html {
     });
     let of = |belongs: fn(&str) -> bool| {
         let some = full.iter().filter(move |field| belongs(&field.field_id));
-        some.map(|field| Part::new(&field.field_id, &field.label).hint(hint(said, field)))
+        some.map(|field| Part::new(&field.field_id, field.name()).hint(hint(said, field)))
     };
     let groups: [(&str, Vec<Part>); 4] = [
         ("Pregunta y alcance", scope.collect()),
@@ -201,9 +201,8 @@ fn hint(said: &Said, field: &Field) -> String {
     if field.value.get("kind").is_some_and(|kind| kind == "private_list") {
         return NEVER.into();
     }
-    if field.field_id.starts_with("evidence:") {
-        let item: Option<Evidence> = serde_json::from_value(field.value.clone()).ok();
-        return item.map_or_else(|| field.context.clone(), |item| document::source(&item));
+    if let Some(item) = field.evidence() {
+        return document::source(&item);
     }
     let name = field.field_id.strip_prefix("scope.").unwrap_or(&field.field_id);
     let scope = field.field_id.starts_with("scope.");

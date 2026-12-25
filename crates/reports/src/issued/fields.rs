@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use traza_cases::work::Evidence;
 use traza_kit::{Error, Result, digest, text::excerpt};
 
 use super::{
@@ -29,6 +30,17 @@ impl Field {
             value: value.clone(),
             context: context.into(),
         }
+    }
+
+    /// What a person calls this part. Reports of the earlier application keep a code as the
+    /// label of some evidence.
+    pub fn name(&self) -> String {
+        self.evidence().map_or_else(|| self.label.clone(), |item| item.title())
+    }
+
+    pub fn evidence(&self) -> Option<Evidence> {
+        self.field_id.strip_prefix("evidence:")?;
+        serde_json::from_value(self.value.clone()).ok()
     }
 }
 

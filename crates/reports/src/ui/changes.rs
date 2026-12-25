@@ -74,7 +74,7 @@ pub(super) fn between(before: &[Field], after: &[Field], names: &Names) -> Compa
 
 fn changes(said: &Said, field: &Field, old: Option<&Field>, new: Option<&Field>) -> Vec<Change> {
     let whole = |tell: &dyn Fn(&Value) -> Html| Change {
-        what: field.label.clone(),
+        what: field.name(),
         before: old.map(|field| tell(&field.value)),
         after: new.map(|field| tell(&field.value)),
     };

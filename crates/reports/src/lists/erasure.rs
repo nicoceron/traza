@@ -32,6 +32,9 @@ choice! {
 pub struct FoundIn {
     pub case_id: Identifier,
     pub title: String,
+    /// Only for the page, because two cases may have the same title.
+    #[serde(skip)]
+    pub changed_at: Option<At>,
 }
 
 /// Exactly what would be erased for one entry.
@@ -141,7 +144,8 @@ pub fn receipts(tx: &Tx, list: &str) -> Result<Vec<ErasureReceipt>> {
 fn found_in(tx: &Tx, list: &str, entry: &str) -> Result<Vec<FoundIn>> {
     let rows = tx.all(
         &format!(
-            "SELECT c.case_id, c.title, {VISIBLE} FROM cases_case c WHERE c.tenant_id = ?1
+            "SELECT c.case_id, c.title, c.updated_at, {VISIBLE} FROM cases_case c
+             WHERE c.tenant_id = ?1
                AND EXISTS (SELECT 1 FROM private_list_case_use u
                  JOIN work_revision w ON w.tenant_id = u.tenant_id AND w.case_id = u.case_id
                    AND w.revision = u.case_revision
@@ -150,13 +154,14 @@ fn found_in(tx: &Tx, list: &str, entry: &str) -> Result<Vec<FoundIn>> {
              ORDER BY c.updated_at DESC, c.case_id"
         ),
         (tx.tenant()?, list, entry),
-        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, bool>(2)?)),
+        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get(2)?, row.get(3)?)),
     )?;
     // The title of a restricted case stays with who may open it.
     rows.into_iter()
-        .map(|(id, title, open)| {
+        .map(|(id, title, changed_at, open)| {
+            let case_id = Identifier::new(id).map_err(Error::internal)?;
             let title = if open { title } else { "Caso restringido".into() };
-            Ok(FoundIn { case_id: Identifier::new(id).map_err(Error::internal)?, title })
+            Ok(FoundIn { case_id, title, changed_at })
         })
         .collect()
 }

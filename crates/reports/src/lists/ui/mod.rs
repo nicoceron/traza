@@ -11,7 +11,7 @@ mod removal;
 mod versions;
 
 use traza_db::{Names, Tx};
-use traza_kit::{Result, Str, fmt, time, unchecked};
+use traza_kit::{At, Result, Str, fmt, time, unchecked};
 use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes, ToHtml, html, redirect_with,
     ui::{self, Mark, Section, Tab, Tone},
@@ -19,7 +19,7 @@ use traza_web::{
 
 use super::{
     model::{ListStatus, PrivateList},
-    store,
+    store, today,
 };
 
 pub use evidence::{panel, show};
@@ -65,7 +65,7 @@ impl Frame {
     }
 
     fn expired(&self) -> bool {
-        self.card.expired(time::today())
+        self.card.expired(today())
     }
 
     /// Whether entries can still change.
@@ -124,7 +124,7 @@ impl Frame {
             return ui::note(
                 Tone::Warn,
                 "Terminó el plazo para conservarla",
-                html! { "Desde el " (until) " su contenido no se muestra ni se compara. " a href=(self.href("datos")) { "Retírala para poder borrarlo" } "." },
+                html! { "Se conservaba hasta el " (until) ". Su contenido ya no se muestra ni se compara. " a href=(self.href("datos")) { "Retírala para poder borrarlo" } "." },
             );
         }
         if !self.owner {
@@ -134,7 +134,7 @@ impl Frame {
                 html! { (self.names.of(&card.metadata.owner_id)) " ya no tiene acceso y mientras tanto la lista no se compara. " a href=(self.href("datos")) { "Elige a otra persona" } "." },
             );
         }
-        if card.overdue(time::today()) {
+        if card.overdue(today()) {
             return ui::note(
                 Tone::Warn,
                 "Falta confirmar que está al día",
@@ -157,7 +157,7 @@ fn back(list: &str, part: &str, message: impl Into<String>) -> Response {
 
 /// Where a list stands, as a map symbol and its words.
 fn state(card: &PrivateList, purged: bool) -> Html {
-    let today = time::today();
+    let today = today();
     let (mark, text) = if purged {
         (Mark::Stop, "Contenido borrado")
     } else if card.status == ListStatus::Retired {
@@ -172,6 +172,11 @@ fn state(card: &PrivateList, purged: bool) -> Html {
         (Mark::Full, "En uso")
     };
     ui::mark(mark, text)
+}
+
+/// When a case last changed, because two of them may have the same title.
+fn changed(at: Option<At>) -> Html {
+    html! { @if let Some(at) = at { br; span.muted { "Cambió el " (time::moment(at)) } } }
 }
 
 fn entries(count: i64) -> String {

@@ -8,7 +8,7 @@ use traza_web::{
     ui::{self, Tone},
 };
 
-use super::{Frame, back};
+use super::{Frame, back, changed};
 use crate::lists::{
     erasure::{self, Erase, FoundIn, Request},
     purge::{self, Purge},
@@ -44,7 +44,7 @@ struct EraseForm {
 }
 unchecked!(PurgeForm, EraseForm);
 
-fn reasons(labels: &[&str]) -> Html {
+fn reasons(labels: &[String]) -> Html {
     ui::note(
         Tone::Warn,
         "Todavía no se puede borrar",
@@ -62,7 +62,13 @@ fn beyond() -> Html {
 
 async fn purge_plan(caller: Caller, Path(list): Path<String>) -> Out<Page> {
     let (frame, plan) = caller.read(|tx| Ok((Frame::open(tx, &list)?, purge::plan(tx, &list)?)))?;
-    let blockers: Vec<_> = plan.blockers.iter().map(|blocker| blocker.label()).collect();
+    let blockers = plan.blockers.iter().map(|blocker| match blocker {
+        purge::Blocker::NotDue => {
+            format!("Se conserva hasta el {}.", time::date(frame.card.metadata.retain_until))
+        }
+        other => other.label().into(),
+    });
+    let blockers: Vec<_> = blockers.collect();
     Ok(frame.inner("Borrar el contenido de la lista").body(html! { div.narrow.stack {
         @if !plan.eligible { (reasons(&blockers)) }
         section {
@@ -76,7 +82,9 @@ async fn purge_plan(caller: Caller, Path(list): Path<String>) -> Out<Page> {
             h2 { "Qué queda" }
             ul {
                 li { "Los datos de la lista y cuántas entradas tuvo cada versión, sin decir cuáles" }
-                li { "Lo que encontró en " (fmt::count(plan.linked_cases, "caso", "casos")) ", que sigue siendo evidencia de esa decisión" }
+                @if plan.linked_cases > 0 {
+                    li { "Lo que encontró en " (fmt::count(plan.linked_cases, "caso", "casos")) ", que sigue siendo evidencia de esa decisión" }
+                }
                 (beyond())
             }
         }
@@ -164,7 +172,7 @@ async fn erasure_plan(caller: Caller, Path((list, entry)): Path<(String, String)
     let part = format!("entradas/{entry}");
     let title =
         format!("Borrar a {} de todas las versiones", name.as_deref().unwrap_or("esta entrada"));
-    let blockers: Vec<_> = plan.blockers.iter().map(|blocker| blocker.label()).collect();
+    let blockers: Vec<_> = plan.blockers.iter().map(|blocker| blocker.label().into()).collect();
     let span = if plan.first_version == plan.last_version {
         format!("la versión {}", plan.first_version)
     } else {
@@ -207,7 +215,7 @@ fn kept_by(cases: &[FoundIn], total: i64) -> Html {
         @if !cases.is_empty() {
             h3 { "Casos que la encontraron" }
             p { "Guardan su nombre y su categoría como evidencia. Si también deben irse, revisa el plazo de cada caso." }
-            ul { @for case in cases { li { a href={ "/cases/" (case.case_id) } { (case.title) } } } }
+            ul { @for case in cases { li { a href={ "/cases/" (case.case_id) } { (case.title) } (changed(case.changed_at)) } } }
             @if total > cases.len() as i64 { p.muted { "Se muestran " (cases.len()) " de " (fmt::int(total)) "." } }
         }
     }

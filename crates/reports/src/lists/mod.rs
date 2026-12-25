@@ -20,6 +20,8 @@ mod transfer;
 pub mod ui;
 mod writing;
 
+use chrono::NaiveDate;
+use traza_kit::At;
 use traza_web::Routes;
 
 pub use api::compare;
@@ -31,4 +33,10 @@ pub use transfer::{export, import, plan, preview};
 
 pub fn routes() -> Routes {
     api::routes().merge(ui::routes())
+}
+
+/// The day that the rules of a list count. It is the one in Greenwich, as every comparison
+/// already stored says, so the pages must not use the one in Colombia.
+fn today() -> NaiveDate {
+    At::now().date()
 }

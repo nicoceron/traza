@@ -363,6 +363,9 @@ pub struct CaseUse {
     pub required: bool,
     pub used_version: i64,
     pub state: UseState,
+    /// Only for the page, because two cases may have the same title.
+    #[serde(skip)]
+    pub changed_at: Option<At>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -373,24 +376,30 @@ pub struct CaseUses {
     pub next_cursor: Option<String>,
 }
 
-/// Cases a person may open that were compared with the list. With `stale`, only the ones whose
-/// comparison no longer holds.
-pub fn cases(tx: &Tx, list: &str, stale: bool, cursor: &str, limit: usize) -> Result<CaseUses> {
+/// Which of the cases to bring: those after one, or a page of them.
+#[derive(Default)]
+struct Place<'a> {
+    after: (&'a str, &'a str),
+    skip: usize,
+    limit: usize,
+}
+
+/// Cases a person may open that were compared with the list, and how many there are in all.
+/// With `stale`, only the ones whose comparison no longer holds.
+fn compared(
+    tx: &Tx,
+    card: &PrivateList,
+    stale: bool,
+    order: &str,
+    place: Place,
+) -> Result<(Vec<CaseUse>, i64)> {
     let tenant = store::scope(tx, "private_list:read")?;
     tx.require("case:read")?;
-    let card = store::card(tx, list, None)?;
-    let (case, check) = match cursor.split_once('|') {
-        Some(after) => after,
-        None if cursor.is_empty() => ("", ""),
-        None => {
-            return Err(Error::invalid("CURSOR_INVALID", "La página solicitada no es válida."));
-        }
-    };
-    let whole = state(tx, &card, card.content_version, None)? != UseState::Current;
-    let mut rows = tx.all(
+    let whole = state(tx, card, card.content_version, None)? != UseState::Current;
+    let rows = tx.all(
         &format!(
-            "SELECT u.case_id, u.case_revision, c.title, u.check_id, u.required, u.list_version,
-                u.valid_until
+            "SELECT u.case_id, c.title, u.check_id, u.case_revision, u.required, u.list_version,
+                u.valid_until, c.updated_at, count(*) OVER ()
              FROM private_list_case_use u
              JOIN cases_case c ON c.tenant_id = u.tenant_id AND c.case_id = u.case_id
              WHERE u.tenant_id = ?1 AND u.list_id = ?2 AND {VISIBLE}
@@ -399,30 +408,30 @@ pub fn cases(tx: &Tx, list: &str, stale: bool, cursor: &str, limit: usize) -> Re
                AND (?3 OR u.list_version <> ?4 OR (u.valid_until IS NOT NULL
                  AND cpdi_utc_deadline(u.valid_until) <= cpdi_utc_deadline(?5)))
                AND (u.case_id, u.check_id) > (?6, ?7)
-             ORDER BY u.case_id, u.check_id LIMIT ?8"
+             ORDER BY {order} LIMIT ?8 OFFSET ?9"
         ),
         (
             tenant,
-            list,
+            card.list_id.as_str(),
             whole || !stale,
             card.content_version,
             tx.now(),
-            case,
-            check,
-            store::int(limit) + 1,
+            place.after.0,
+            place.after.1,
+            store::int(place.limit),
+            store::int(place.skip),
         ),
         |row| {
             let text = |at| row.get::<_, String>(at);
-            let used = (row.get::<_, i64>(1)?, row.get::<_, bool>(4)?, row.get::<_, i64>(5)?);
-            Ok((text(0)?, text(2)?, text(3)?, used, row.get::<_, Option<String>>(6)?))
+            let holds = (row.get(3)?, row.get(4)?, row.get(5)?, row.get::<_, Option<String>>(6)?);
+            let total = row.get::<_, i64>(8)?;
+            Ok(((text(0)?, text(1)?, text(2)?), holds, row.get(7)?, total))
         },
     )?;
-    let more = rows.len() > limit;
-    rows.truncate(limit);
-    let next_cursor = rows.last().filter(|_| more).map(|row| format!("{}|{}", row.0, row.2));
+    let total = rows.first().map_or(0, |row| row.3);
     let id = |text: String| Identifier::new(text).map_err(Error::internal);
-    let items = rows.into_iter().map(|(case, title, check, used, until)| {
-        let (case_revision, required, used_version) = used;
+    let cases = rows.into_iter().map(|((case, title, check), holds, changed_at, _)| {
+        let (case_revision, required, used_version, until) = holds;
         let until = until.as_deref().and_then(At::parse);
         Ok(CaseUse {
             case_id: id(case)?,
@@ -431,13 +440,48 @@ pub fn cases(tx: &Tx, list: &str, stale: bool, cursor: &str, limit: usize) -> Re
             check_id: id(check)?,
             required,
             used_version,
-            state: state(tx, &card, used_version, until)?,
+            state: state(tx, card, used_version, until)?,
+            changed_at,
         })
     });
+    Ok((cases.collect::<Result<_>>()?, total))
+}
+
+/// The cases in the order the contract publishes.
+pub fn cases(tx: &Tx, list: &str, stale: bool, cursor: &str, limit: usize) -> Result<CaseUses> {
+    store::scope(tx, "private_list:read")?;
+    let card = store::card(tx, list, None)?;
+    let after = match cursor.split_once('|') {
+        Some(after) => after,
+        None if cursor.is_empty() => ("", ""),
+        None => {
+            return Err(Error::invalid("CURSOR_INVALID", "La página solicitada no es válida."));
+        }
+    };
+    let place = Place { after, limit: limit + 1, ..Place::default() };
+    let (mut items, _) = compared(tx, &card, stale, "u.case_id, u.check_id", place)?;
+    let more = items.len() > limit;
+    items.truncate(limit);
+    let last = items.last().filter(|_| more);
     Ok(CaseUses {
-        items: items.collect::<Result<_>>()?,
+        next_cursor: last.map(|item| format!("{}|{}", item.case_id, item.check_id)),
         current_version: card.content_version,
         list_id: card.list_id,
-        next_cursor,
+        items,
     })
+}
+
+/// The same cases for people: a numbered page, first the ones that changed last.
+pub fn recent(
+    tx: &Tx,
+    list: &str,
+    stale: bool,
+    page: usize,
+    limit: usize,
+) -> Result<(Vec<CaseUse>, i64)> {
+    store::scope(tx, "private_list:read")?;
+    let card = store::card(tx, list, None)?;
+    let skip = page.saturating_sub(1).saturating_mul(limit);
+    let place = Place { skip, limit, ..Place::default() };
+    compared(tx, &card, stale, "c.updated_at DESC, u.case_id, u.check_id", place)
 }

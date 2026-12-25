@@ -1,13 +1,13 @@
 //! How a list changed, and the cases that were compared with it.
 
 use serde::Deserialize;
-use traza_kit::{Str, choice, error::explain, fmt, time, unchecked};
+use traza_kit::{choice, error::explain, fmt, time, unchecked};
 use traza_web::{
     Caller, Html, Out, Page, Path, Query, Routes, html,
     ui::{self, Item, Mark},
 };
 
-use super::{Frame, entries};
+use super::{Frame, changed, entries};
 use crate::lists::{
     in_cases::{self, UseState},
     model::{Change, EntryStatus, ImportReceipt, Mode, PrivateList, Version},
@@ -15,6 +15,8 @@ use crate::lists::{
 };
 
 const CHANGES: i64 = 300;
+/// Cases on one page.
+const CASES: usize = 50;
 
 pub fn routes() -> Routes {
     Routes::new()
@@ -37,8 +39,7 @@ choice! {
 #[serde(deny_unknown_fields)]
 struct Uses {
     ver: Option<Which>,
-    #[serde(default)]
-    cursor: Str<0, 330>,
+    pagina: Option<usize>,
 }
 unchecked!(Before, Uses);
 
@@ -181,10 +182,12 @@ pub(super) fn holds(state: UseState) -> Html {
 
 async fn cases(caller: Caller, Path(list): Path<String>, Query(query): Query<Uses>) -> Out<Page> {
     let stale = query.ver.is_some();
-    let (frame, uses) = caller.read(|tx| {
+    let page = query.pagina.unwrap_or(1).max(1);
+    let (frame, (uses, total)) = caller.read(|tx| {
         let frame = Frame::open(tx, &list)?;
-        Ok((frame, in_cases::cases(tx, &list, stale, &query.cursor, 50)?))
+        Ok((frame, in_cases::recent(tx, &list, stale, page, CASES)?))
     })?;
+    let pages = usize::try_from(total).unwrap_or(0).div_ceil(CASES);
     let chips = [
         (None, "Todos".to_owned()),
         (Some(Which::Stale.as_str()), Which::Stale.label().to_owned()),
@@ -193,7 +196,7 @@ async fn cases(caller: Caller, Path(list): Path<String>, Query(query): Query<Use
         @if caller.can("policy:manage") { (ui::btn("/policies", "Ver las políticas")) }
     };
     Ok(frame.page(html! {
-        @if uses.items.is_empty() && !stale {
+        @if uses.is_empty() && !stale {
             (ui::empty(
                 "Ningún caso se ha comparado con esta lista",
                 "Una política dice con qué listas se compara cada contraparte. Agrega esta lista como fuente en una de sus verificaciones y aplica la política al caso.",
@@ -201,16 +204,16 @@ async fn cases(caller: Caller, Path(list): Path<String>, Query(query): Query<Use
             ))
         } @else {
             (ui::chips("ver", query.ver.map(|which| which.as_str()), &chips))
-            @if uses.items.is_empty() {
+            @if uses.is_empty() {
                 (ui::empty("Ninguno está pendiente", "Todas las comparaciones usan la versión de hoy.", html! {}))
             } @else {
-                (ui::table(["Caso", "Versión usada", "Comparación", "Exigencia"]).caption("Casos comparados con la lista").rows(uses.items.iter().map(|item| vec![
-                    ui::cell(html! { a href={ "/cases/" (item.case_id) "/verificaciones" } { (item.title) } }),
+                (ui::table(["Caso", "Versión usada", "Comparación", "Exigencia"]).caption("Casos comparados con la lista").rows(uses.iter().map(|item| vec![
+                    ui::cell(html! { a href={ "/cases/" (item.case_id) "/verificaciones" } { (item.title) } (changed(item.changed_at)) }),
                     ui::cell(html! { (item.used_version) }),
                     ui::cell(holds(item.state)),
                     (if item.required { "Obligatoria" } else { "Opcional" }).into(),
                 ])))
-                (ui::pager(uses.next_cursor.as_deref()))
+                (ui::pager_for(page, pages))
             }
         }
     }))

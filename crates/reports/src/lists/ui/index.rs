@@ -8,7 +8,7 @@ use traza_web::{
     ui::{self, Choice, Item, Section},
 };
 
-use super::{Short, back, state};
+use super::{Short, back, state, today};
 use crate::lists::{
     commands,
     model::{Basis, CreateList, ListName, ListStatus, Metadata, PrivateList, Purpose, Reason},
@@ -96,7 +96,7 @@ pub(super) fn cadences(current: Option<i64>) -> Vec<Choice> {
 
 /// The fields about the list itself, for a new one or to change them.
 pub(super) fn fields(metadata: Option<&Metadata>, people: Vec<Choice>, me: &str) -> Html {
-    let today = time::today();
+    let today = today();
     let last = today.checked_add_months(chrono::Months::new(120)).unwrap_or(today);
     html! {
         (ui::text("name", "Nombre").maybe(metadata.map(|m| &m.name)).max(120).placeholder("Proveedores excluidos"))
