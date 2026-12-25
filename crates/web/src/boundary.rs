@@ -24,6 +24,7 @@ use crate::{Fault, Flash, Req, Routes, Shared, assets, flash, jobs, limits::Slid
 /// Largest JSON or form body. Upload routes set their own.
 const BODY_LIMIT: usize = 1_100_000;
 
+/// `form-action` goes last, so that [`forms_to`] can add a site to it.
 const CONTENT_SECURITY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
 style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; \
 worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; \
@@ -203,12 +204,17 @@ fn same_site(app: &Shared, parts: &Parts) -> Result<()> {
     let site = parts.headers.get("sec-fetch-site").and_then(|value| value.to_str().ok());
     let allowed = match (site, text(header::ORIGIN)) {
         (Some(site), _) => matches!(site, "same-origin" | "none"),
+        // Another program on the same machine is another site, so the port counts too.
         (None, Some(origin)) => url::Url::parse(origin).is_ok_and(|origin| {
-            origin.host_str() == Some(name.trim_start_matches('[').trim_end_matches(']'))
-                || origin.origin() == app.cfg.origin.origin()
+            let own = format!("{}://{}", origin.scheme(), host.unwrap_or_default());
+            origin.origin() == app.cfg.origin.origin()
+                || app.cfg.local()
+                    && url::Url::parse(&own).is_ok_and(|own| own.origin() == origin.origin())
         }),
         // Not a browser: a command line client or a provider's webhook.
-        (None, None) => flash::cookie(&parts.headers, "__Host-cpdi-session").is_none(),
+        (None, None) => {
+            flash::SESSION_COOKIES.iter().all(|name| flash::cookie(&parts.headers, name).is_none())
+        }
     };
     if allowed {
         return Ok(());
@@ -297,7 +303,10 @@ fn render_fault(response: Response, req: &Req, form: bool) -> Response {
     let mut rendered = if form || Req::is_api(&req.path) {
         (status, axum::Json(error.envelope(&req.trace))).into_response()
     } else if error.kind() == Kind::Unauthorized && req.viewer.is_none() {
-        let back = if req.query.is_empty() {
+        let back = if !req.method.is_safe() {
+            // The destination of a form is not a page anyone can come back to.
+            "/".to_owned()
+        } else if req.query.is_empty() {
             req.path.clone()
         } else {
             format!("{}?{}", req.path, req.query)
@@ -314,6 +323,16 @@ fn render_fault(response: Response, req: &Req, form: bool) -> Response {
     }
     rendered.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     rendered
+}
+
+/// Lets the forms of one page end at another site, such as a sign-in provider of this
+/// installation.
+pub fn forms_to(mut response: Response, site: &url::Url) -> Response {
+    let policy = format!("{CONTENT_SECURITY} {}", site.origin().ascii_serialization());
+    if let Ok(value) = HeaderValue::from_str(&policy) {
+        response.headers_mut().insert(header::CONTENT_SECURITY_POLICY, value);
+    }
+    response
 }
 
 fn is_page(response: &Response) -> bool {

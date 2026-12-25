@@ -1,0 +1,85 @@
+//! Pages about people, keys and payments.
+
+mod enter;
+mod invites;
+mod keys;
+mod legal;
+mod person;
+mod start;
+mod subscription;
+mod team;
+
+use traza_web::{
+    Caller, Html, Page, Routes, Via, html,
+    ui::{self, Section},
+};
+
+use crate::oidc::Provider;
+
+pub use keys::integration_tabs;
+
+pub(crate) fn routes() -> Routes {
+    Routes::new()
+        .merge(enter::routes())
+        .merge(start::routes())
+        .merge(team::routes())
+        .merge(person::routes())
+        .merge(invites::routes())
+        .merge(keys::routes())
+        .merge(subscription::routes())
+        .merge(legal::routes())
+}
+
+/// Whether a text could be the token of an invitation or of an entry link.
+pub(crate) fn is_token(text: &str) -> bool {
+    (40..=128).contains(&text.len())
+        && text.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
+/// The token in what someone pasted: the token itself or a whole link, also one of the links
+/// that earlier versions sent.
+fn token_in(text: &str) -> Option<&str> {
+    let text = text.trim();
+    let last = text.rsplit(['=', '/']).next().unwrap_or(text);
+    is_token(last).then_some(last)
+}
+
+/// How people get into this installation, which decides what can be done for them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Entrance {
+    /// They share this computer and nobody signs in.
+    Computer,
+    /// With one-time links.
+    Link,
+    /// With their own account of the sign-in provider.
+    Account,
+}
+
+impl Entrance {
+    fn of(caller: &Caller) -> Self {
+        if caller.viewer.via == Via::Local {
+            Self::Computer
+        } else if caller.find::<Provider>().is_some() {
+            Self::Account
+        } else {
+            Self::Link
+        }
+    }
+}
+
+fn settings(title: impl Into<String>) -> Page {
+    Page::new(title, Section::Settings).crumb("/ajustes", "Ajustes")
+}
+
+/// A secret that is on screen only this time, ready to be copied.
+fn once(label: &str, value: &str, button: &str) -> Html {
+    html! {
+        div.stack.tight.narrow {
+            label.field {
+                span.name { (label) }
+                input type="text" readonly value=(value) spellcheck="false";
+            }
+            div.row { (ui::copy(value, button)) }
+        }
+    }
+}

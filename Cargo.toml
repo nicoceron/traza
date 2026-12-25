@@ -28,6 +28,7 @@ traza-research = { path = "crates/research" }
 traza-admin = { path = "crates/admin" }
 
 argon2 = "0.6"
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 axum = { version = "0.8", features = ["multipart", "macros"] }
 base64 = "0.23"
 bytes = "1"

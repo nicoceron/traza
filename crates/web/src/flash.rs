@@ -6,6 +6,10 @@ use http::{HeaderMap, HeaderValue, StatusCode, header};
 
 pub(crate) const COOKIE: &str = "traza-flash";
 
+/// Cookies that keep someone signed in. The first one only travels over https; the second is for
+/// installations that answer on a private network without it.
+pub const SESSION_COOKIES: [&str; 2] = ["__Host-cpdi-session", "traza-session"];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Flash(pub String);
 
