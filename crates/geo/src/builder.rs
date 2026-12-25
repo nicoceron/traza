@@ -223,8 +223,10 @@ impl Ready<'_> {
     }
 }
 
-/// Removes what a stopped build of this layer may have left behind. Example tables stay.
+/// Removes what a stopped build of this layer may have left behind. Example tables stay. Only one
+/// layer is built at a time, so every unfinished copy is an orphan.
 pub fn sweep(lake: &Lake, layer: &Layer) -> Result<()> {
+    lake.sweep("geo-")?;
     let mut listed = HashSet::new();
     if let Some(list) = lake.local(REGISTRY)? {
         list.walk(&Select::from(REGISTRY).columns(["dataset"]), |row| {

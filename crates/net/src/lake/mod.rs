@@ -123,6 +123,12 @@ impl Lake {
         local::remove(&self.root, dataset)
     }
 
+    /// Removes what a stopped load left unfinished of the tables whose names begin with `prefix`.
+    /// Only for whoever knows that nobody is loading them now.
+    pub fn sweep(&self, prefix: &str) -> Result<()> {
+        local::sweep(&self.root, prefix)
+    }
+
     /// Answers a question from the downloaded table or from the source.
     pub async fn select(&self, select: &Select) -> Result<Rows> {
         if let Some(table) = self.tables.get(&select.table)? {

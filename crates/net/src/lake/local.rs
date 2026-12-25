@@ -272,6 +272,19 @@ pub(super) fn remove(root: &Path, dataset: &str) -> Result<()> {
     }
 }
 
+/// Removes the copies that nobody finished of the tables whose names begin with `prefix`.
+pub(super) fn sweep(root: &Path, prefix: &str) -> Result<()> {
+    let Ok(entries) = std::fs::read_dir(root) else { return Ok(()) };
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name.to_str().is_some_and(|name| name.starts_with(prefix) && name.ends_with(".part")) {
+            std::fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(())
+}
+
 /// Writes a new copy of a table beside the current one.
 pub struct Loader {
     manifest: Manifest,
