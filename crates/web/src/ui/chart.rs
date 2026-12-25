@@ -33,6 +33,11 @@ pub struct Series {
 
 impl Chart<'_> {
     fn frame(&self, keys: &[&str], plot: Html, data: Html) -> Html {
+        let data = html! { details { summary { "Ver los datos" } (data) } };
+        self.figure(keys, html! { (plot) (data) })
+    }
+
+    fn figure(&self, keys: &[&str], body: Html) -> Html {
         html! {
             figure.chart aria-label=(self.title) {
                 figcaption {
@@ -46,8 +51,7 @@ impl Chart<'_> {
                         }
                     }
                 }
-                (plot)
-                details { summary { "Ver los datos" } (data) }
+                (body)
             }
         }
     }
@@ -151,10 +155,15 @@ impl Chart<'_> {
         self.ranges(["Límite inferior", "Estimación", "Límite superior"], rows)
     }
 
-    /// The same drawing for ranges that are not estimates, with the names of their three values.
-    pub fn ranges(&self, names: [&str; 3], rows: &[(String, f64, f64, f64)]) -> Html {
+    /// The intervals of a table that the page shows right below, so the chart does not repeat
+    /// its data.
+    pub fn intervals_above(&self, rows: &[(String, f64, f64, f64)]) -> Html {
+        self.figure(&[], self.bands(rows))
+    }
+
+    fn bands(&self, rows: &[(String, f64, f64, f64)]) -> Html {
         let scale = Scale::new(rows.iter().flat_map(|row| [row.1, row.3]));
-        let plot = html! {
+        html! {
             div.ranges {
                 @for (name, low, middle, high) in rows {
                     @let tip = format!("{}|{name}|Entre {} y {}", (self.format)(*middle), (self.format)(*low), (self.format)(*high));
@@ -176,7 +185,11 @@ impl Chart<'_> {
                     }
                 }
             }
-        };
+        }
+    }
+
+    /// The same drawing for ranges that are not estimates, with the names of their three values.
+    pub fn ranges(&self, names: [&str; 3], rows: &[(String, f64, f64, f64)]) -> Html {
         let columns = std::iter::once(Column::new(self.axis)).chain(names.map(Column::num));
         let data = table(columns).rows(rows.iter().map(|(name, low, middle, high)| {
             vec![
@@ -186,7 +199,7 @@ impl Chart<'_> {
                 cell((self.format)(*high)),
             ]
         }));
-        self.frame(&[], plot, html! { (data) })
+        self.frame(&[], self.bands(rows), html! { (data) })
     }
 
     /// Parts of one whole. Up to five parts.

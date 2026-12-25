@@ -203,7 +203,7 @@ pub fn build(caller: &Caller, request: &Request) -> Result<DepartmentBrief> {
     let (sealed, _) = seal(
         json!({
             "schema_version": SCHEMA,
-            "tenant_id": tenant(caller)?,
+            "tenant_id": tenant(&caller.viewer)?,
             "principal_id": caller.viewer.principal,
             "request": request,
             "snapshots": snapshots,

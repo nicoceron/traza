@@ -12,12 +12,13 @@ use traza_web::{
 
 use super::{consumer, page};
 use crate::{
+    anda::HOST,
     api::may_read_surveys,
     brief::published::Family,
     estimates,
     measures::survey_period,
     questions::{self, Question},
-    surveys::{self, Catalogue, HOST, Kind, Search, Study, Variable, Within},
+    surveys::{self, Catalogue, Kind, Search, Study, Variable, Within},
 };
 
 const PATH: &str = "/markets/encuestas";
@@ -64,9 +65,9 @@ async fn list(caller: Caller, Query(q): Query<Wanted>) -> Out<Page> {
                     ". Primero están las que ya tienen cifras."
                 }
                 (ui::items(items))
+                (ui::pager_for(q.pagina.max(1), found.total.div_ceil(PAGE)))
             }
         }
-        (ui::pager_for(q.pagina.max(1), found.total.div_ceil(PAGE)))
     };
     let origin = Origin::new("DANE, catálogo de microdatos").href(format!("https://{HOST}"));
     let origin = match catalogue.listed_at {

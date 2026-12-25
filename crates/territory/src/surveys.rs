@@ -4,28 +4,16 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 use traza_kit::{At, Check, Error, Limit, Result, Rule, Str, choice, rule, text::words};
-use traza_net::{
-    Fetch, Net,
-    lake::{Lake, Rec, Select, all, any, eq, has},
-};
+use traza_net::lake::{Lake, Rec, Select, all, any, has};
 use traza_web::App;
-use url::Url;
 
 use crate::{
+    anda::{self, VARIABLES},
     data,
     estimates::{self, Published, REGISTRY, typed},
 };
-
-/// Public catalogue of the microdata the DANE publishes.
-pub const HOST: &str = "microdatos.dane.gov.co";
-/// Tables with a stored copy of that catalogue.
-pub const STUDIES: &str = "dane-anda-studies";
-pub const VARIABLES: &str = "dane-anda-variables";
-const DAY: u64 = 86_400;
-const PAGE: usize = 100;
-const MAX_PAGES: usize = 20;
 
 choice! {
     pub enum Kind {
@@ -151,7 +139,7 @@ pub async fn catalogue(app: &App) -> Catalogue {
         .into_iter()
         .map(|s| (s.study_id.clone(), s))
         .collect();
-    let (listed_at, missing) = match listed(app).await {
+    let (listed_at, missing) = match anda::studies(app.get()).await {
         Ok((rows, at)) => {
             for study in rows.iter().filter_map(study) {
                 let known = studies.get(&study.study_id).and_then(|known| known.family.clone());
@@ -170,50 +158,6 @@ pub async fn catalogue(app: &App) -> Catalogue {
     Catalogue { studies, listed_at, missing }
 }
 
-/// The complete list, from the stored copy or from the DANE at most once a day.
-async fn listed(app: &App) -> Result<(Vec<Rec>, At)> {
-    let lake = app.get::<Lake>();
-    if lake.local(STUDIES)?.is_some() {
-        let answer = lake.select(&Select::from(STUDIES).limit(10_000)).await?;
-        return Ok((answer.rows, answer.evidence.fetched_at));
-    }
-    let mut rows = Vec::new();
-    let mut read_at = At::now();
-    for page in 1..=MAX_PAGES {
-        let address = format!("https://{HOST}/index.php/api/catalog/search?ps={PAGE}&page={page}");
-        let (found, at): (Listed, At) = json(lake.net(), &address).await?;
-        read_at = read_at.min(at);
-        let count = found.result.rows.len();
-        rows.extend(found.result.rows.into_iter().map(Rec::new));
-        if count < PAGE {
-            break;
-        }
-    }
-    Ok((rows, read_at))
-}
-
-#[derive(Deserialize)]
-struct Listed {
-    result: ListedRows,
-}
-
-#[derive(Deserialize)]
-struct ListedRows {
-    rows: Vec<Map<String, Value>>,
-}
-
-#[derive(Deserialize)]
-struct ListedVariables {
-    variables: Vec<Map<String, Value>>,
-}
-
-async fn json<T: serde::de::DeserializeOwned>(net: &Net, address: &str) -> Result<(T, At)> {
-    let url = Url::parse(address).map_err(Error::internal)?;
-    let fetch = Fetch::new(url).header("accept", "application/json").fresh(DAY);
-    let reply = net.get(fetch).await?;
-    Ok((reply.json()?, reply.fetched_at))
-}
-
 fn study(row: &Rec) -> Option<Study> {
     let id = row.string("id")?;
     if id.len() > 8 || !id.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -227,7 +171,7 @@ fn study(row: &Rec) -> Option<Study> {
     Some(Study {
         idno: row.string("idno"),
         family: acronym(&title),
-        study_url: format!("https://{HOST}/index.php/catalog/{id}"),
+        study_url: format!("https://{}/index.php/catalog/{id}", anda::HOST),
         study_id: id,
         title,
         record_type: Kind::Study,
@@ -412,40 +356,24 @@ pub async fn open(app: &App, id: &str, within: &Within) -> Result<(StudyDetail, 
     Ok((detail, study))
 }
 
-/// Every variable of a study in file order. Publications have none, and a study whose list
+/// Every question of a study in file order. Publications have none, and a study whose list
 /// cannot be read now answers with none too.
 async fn variables(app: &App, study: &Study) -> Result<Vec<Variable>> {
-    let lake = app.get::<Lake>();
-    if study.record_type == Kind::Publication {
+    let Some(idno) = study.idno.as_ref().filter(|_| study.record_type == Kind::Study) else {
         return Ok(Vec::new());
-    }
-    let rows = if lake.local(VARIABLES)?.is_some() {
-        let select = Select::from(VARIABLES).filter(eq("study_id", &study.study_id));
-        lake.select(&select.asc("position").limit(50_000)).await?.rows
-    } else {
-        let Some(idno) = &study.idno else { return Ok(Vec::new()) };
-        let mut address = Url::parse(&format!("https://{HOST}/index.php/api/catalog"))
-            .map_err(Error::internal)?;
-        if let Ok(mut path) = address.path_segments_mut() {
-            path.push(idno).push("variables");
-        }
-        match json::<ListedVariables>(lake.net(), address.as_str()).await {
-            Ok((found, _)) => found.variables.into_iter().map(Rec::new).collect(),
-            Err(error) if error.retryable() => Vec::new(),
-            Err(error) => return Err(error),
-        }
     };
-    let first = |row: &Rec, names: [&str; 2]| names.iter().find_map(|name| row.string(name));
+    let rows = match anda::questions(app.get(), &study.study_id, idno).await {
+        Err(error) if error.retryable() => Vec::new(),
+        rows => rows?,
+    };
     let variable = |(position, row): (usize, &Rec)| {
-        let module = first(row, ["file_id", "fid"]);
+        let [module, module_name, definition_id, code, label] = anda::parts(row);
         Variable {
             module_id: module.clone().unwrap_or_else(|| "sin-archivo".into()),
-            module: row.string("file_name").or(module),
-            definition_id: first(row, ["variable_id", "vid"])
-                .or_else(|| row.string("id"))
-                .unwrap_or_else(|| format!("ordinal-{position:08}")),
-            code: first(row, ["name", "var_name"]),
-            label: first(row, ["label", "labl"]),
+            module: module_name.or(module),
+            definition_id: definition_id.unwrap_or_else(|| format!("ordinal-{position:08}")),
+            code,
+            label,
             position,
         }
     };

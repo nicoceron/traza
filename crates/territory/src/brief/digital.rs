@@ -26,6 +26,8 @@ const TERMS: [&str; 10] = [
     "ia",
 ];
 
+const VAGUE: [&str; 2] = ["acceso", "access"];
+
 /// Limits and open questions of the brief. Their text is part of its digest.
 const LIMITS: [&str; 7] = [
     "Fixed published context, not an answer to arbitrary discovery text.",
@@ -129,17 +131,35 @@ pub struct Section {
     pub indicator_ids: Vec<String>,
 }
 
-fn out_of_bounds() -> Error {
-    Error::invalid("SURVEY_BRIEF_BOUNDS", "Escribe hasta 16 palabras y pide hasta 20 cifras.")
-}
-
-pub fn build(query: &str, family: &str, limit: usize) -> Result<DigitalBrief> {
+/// The words typed, when they fit.
+fn typed(query: &str, family: &str, limit: usize) -> Result<Vec<String>> {
     let typed = words(query);
     let long = query.chars().count() > 120 || family.chars().count() > 80 || typed.len() > 16;
     if long || !(1..=MAX_ITEMS).contains(&limit) {
-        return Err(out_of_bounds());
+        return Err(Error::invalid(
+            "SURVEY_BRIEF_BOUNDS",
+            "Escribe hasta 16 palabras y pide hasta 20 cifras.",
+        ));
     }
+    Ok(typed)
+}
+
+/// The context for any search. A search for nothing gets it too.
+pub fn build(query: &str, family: &str, limit: usize) -> Result<DigitalBrief> {
+    let typed = typed(query, family, limit)?;
     let called = query.trim().is_empty() || typed.iter().any(|word| TERMS.contains(&&**word));
+    compose(query, family, limit, called)
+}
+
+/// The context for the product or service of a case. `acceso` is not enough here, because access
+/// control has nothing to do with internet at home.
+pub fn around(query: &str, family: &str) -> Result<DigitalBrief> {
+    let typed = typed(query, family, MAX_ITEMS)?;
+    let called = typed.iter().any(|word| TERMS.contains(&&**word) && !VAGUE.contains(&&**word));
+    compose(query, family, MAX_ITEMS, called)
+}
+
+fn compose(query: &str, family: &str, limit: usize, called: bool) -> Result<DigitalBrief> {
     let topics =
         TOPICS.iter().filter(|topic| called && (family.is_empty() || family == topic.family));
     let mut items = Vec::new();

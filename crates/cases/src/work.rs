@@ -888,6 +888,11 @@ impl Evidence {
                     EvidenceKind::Screening => {
                         crate::screening::source_name(&self.source_identity).to_owned()
                     }
+                    // What surveys say is about the words someone typed when they opened the case.
+                    EvidenceKind::Survey => match self.text("query").filter(|q| !q.is_empty()) {
+                        Some(query) => format!("Encuestas sobre {query}"),
+                        None => "Encuestas del DANE".to_owned(),
+                    },
                     _ => self.source_identity.to_string(),
                 },
                 str::to_owned,

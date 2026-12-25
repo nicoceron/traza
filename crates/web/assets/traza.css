@@ -378,7 +378,7 @@
   .steps li[aria-current] { border-color: var(--boundary); color: var(--ink); font-weight: 640; }
 
   /* Charts */
-  figure.chart { margin: 0; display: grid; gap: .875rem; align-content: start; container-type: inline-size; }
+  figure.chart { display: grid; gap: .875rem; align-content: start; container-type: inline-size; }
   .chart figcaption { display: grid; gap: .125rem; }
   .chart figcaption b { font-size: 1.0625rem; }
   .chart figcaption span { color: var(--ink-2); font-size: .9375rem; max-width: var(--measure); }

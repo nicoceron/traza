@@ -1,5 +1,6 @@
 //! Places, indicators, surveys, briefs and scenarios.
 
+mod anda;
 mod anomalies;
 mod answers;
 mod api;
@@ -7,6 +8,7 @@ mod brief;
 mod dane;
 mod data;
 mod estimates;
+mod hooks;
 mod labels;
 mod measures;
 mod metrics;
@@ -18,8 +20,11 @@ mod scenario;
 mod surveys;
 mod ui;
 
-use traza_cases::{Hook, work::Evidence};
-use traza_web::{App, Html, Routes};
+use std::time::Duration;
+
+use traza_web::{App, Routes};
+
+pub use hooks::Hooks;
 
 /// Made-up rows for the tables this slice reads.
 pub const SAMPLES: &[&str] = &[
@@ -33,21 +38,15 @@ pub fn routes() -> Routes {
     Routes::new().merge(api::routes()).merge(ui::routes())
 }
 
+/// Adds places to the search box and keeps a copy of the catalogue of surveys where complete
+/// downloads are allowed.
 pub fn install(app: App) -> App {
-    app
+    let every = Duration::from_secs(6 * 3600);
+    app.finder(hooks::Places).job("catálogo de encuestas del DANE", every, anda::keep_copy)
 }
 
 /// An address with its parameters written safely.
 pub(crate) fn address(path: &str, pairs: &[(&str, &str)]) -> String {
     let query = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(pairs).finish();
     if query.is_empty() { path.to_owned() } else { format!("{path}?{query}") }
-}
-
-/// What statistics add to a case.
-pub struct Hooks;
-
-impl Hook for Hooks {
-    fn show(&self, evidence: &Evidence) -> Option<Html> {
-        ui::saved::draw(evidence)
-    }
 }

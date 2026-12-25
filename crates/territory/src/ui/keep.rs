@@ -90,7 +90,7 @@ impl Asked {
                 }
             }
             Self::Figures(request) => {
-                let brief = published::build(caller, request)?;
+                let brief = published::build(&caller.viewer, request)?;
                 let rows = saved::figures::rows(
                     brief.snapshot.cells.iter().map(|cell| cell.row_json.as_str()),
                 );

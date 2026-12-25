@@ -2,14 +2,22 @@
 
 use std::collections::BTreeSet;
 
+use traza_kit::text::words;
 use traza_web::{Html, html};
 
-use super::super::figures::{table, title};
-use crate::{
-    brief::digital::{DigitalBrief, Status},
-    estimates::Estimate,
-    questions,
+use super::super::{
+    consumer,
+    figures::{table, title},
 };
+use crate::{
+    address,
+    brief::digital::DigitalBrief,
+    estimates::Estimate,
+    questions::{self, Question},
+};
+
+/// Questions to go on with, beside what a case kept.
+const MORE: usize = 5;
 
 /// Reads kept rows. `None` when one of them is not a survey figure.
 pub fn rows<'a>(texts: impl IntoIterator<Item = &'a str>) -> Option<Vec<Estimate<'a>>> {
@@ -51,24 +59,53 @@ pub fn draw(rows: &[Estimate]) -> Html {
     }
 }
 
-/// What published surveys say around a question that nobody has measured directly.
+/// What published surveys say around a question that nobody has measured directly, and which of
+/// their questions come closer.
 pub fn context(brief: &DigitalBrief, rows: &[Estimate]) -> Html {
+    let kept = questions::group(rows);
+    let family = Some(brief.family.as_str()).filter(|name| !name.is_empty());
+    let found = questions::about(&words(&brief.query), family);
+    let new = |question: &&&Question| kept.iter().all(|own| own.key != question.key);
+    let others: Vec<&Question> = found.questions.iter().filter(new).copied().collect();
+    let asked = html! { "«" (brief.query) "»" };
     html! {
         div.stack {
-            @if brief.status == Status::NoMatch || rows.is_empty() {
-                p {
-                    "Ninguna de las encuestas que Traza tiene revisadas mide "
-                    @if brief.query.is_empty() { "esto" } @else { "«" (brief.query) "»" }
-                    ". Eso no quiere decir que no haya mercado."
-                }
-            } @else {
+            @if !rows.is_empty() {
                 p.muted {
                     "Es contexto publicado. No dice cuántos clientes hay ni cuánto pagarían."
                 }
                 (draw(rows))
+            } @else if others.is_empty() {
+                p {
+                    "Ninguna de las encuestas que Traza tiene revisadas mide " (asked)
+                    ". Eso no quiere decir que no haya mercado."
+                }
+            } @else if found.whole {
+                p { "Este caso no guardó cifras de encuestas, pero hay preguntas que hablan de " (asked) "." }
+            } @else {
+                p {
+                    "Ninguna de las encuestas que Traza tiene revisadas mide " (asked)
+                    ". Estas preguntas hablan de una parte."
+                }
+            }
+            @if !others.is_empty() {
+                section {
+                    h3 { "Preguntas para seguir" }
+                    ul {
+                        @for question in others.iter().take(MORE) {
+                            li {
+                                a href=(consumer::href(question)) { (question.text) }
+                                span.muted { ", " (consumer::origin(question)) }
+                            }
+                        }
+                    }
+                }
             }
             p {
-                a href="/markets/consumo" { "Buscar otras cifras de encuestas" }
+                a href=(address("/markets/consumo", &[("q", &brief.query)])) {
+                    @if others.len() > MORE { "Ver las " (others.len()) " preguntas" }
+                    @else { "Buscar otras cifras de encuestas" }
+                }
             }
         }
     }

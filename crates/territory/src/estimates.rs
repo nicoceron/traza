@@ -30,9 +30,13 @@ pub struct Estimate<'a> {
     pub text: &'a str,
     #[serde(skip)]
     pub selection: Option<Selection>,
-    /// Words that a search looks at, without accents or capitals.
+    /// Words that a search looks at, without accents or capitals. The question of the annex goes
+    /// last, because it may name things that this figure does not count.
     #[serde(skip)]
     folded: String,
+    /// Where the question starts in those words.
+    #[serde(skip)]
+    own: usize,
     #[serde(borrow)]
     pub indicator_id: Words<'a>,
     #[serde(borrow)]
@@ -138,7 +142,15 @@ static ALL: LazyLock<Vec<Published>> = LazyLock::new(|| {
     let rows = TEXT.lines().map(|line| {
         let mut row: Published = data::borrowed(line);
         row.text = line;
-        row.folded = row.searchable();
+        row.folded = folded(&[
+            &row.label,
+            &row.population,
+            &row.geography.label,
+            &row.period,
+            row.topic.as_deref().unwrap_or_default(),
+        ]);
+        row.own = row.folded.len();
+        row.folded += &folded(&[row.question.as_deref().unwrap_or_default()]);
         row.selection = row.select();
         row
     });
@@ -177,22 +189,26 @@ pub fn typed(query: &str) -> Result<Vec<String>> {
     Ok(typed)
 }
 
+/// Words of some texts, each one after a space, to look for how one starts.
+pub fn folded(texts: &[&str]) -> String {
+    words(&texts.join(" ")).iter().map(|word| format!(" {word}")).collect()
+}
+
 impl Estimate<'_> {
-    fn searchable(&self) -> String {
-        let parts = [
-            &*self.label,
-            self.question.as_deref().unwrap_or_default(),
-            self.topic.as_deref().unwrap_or_default(),
-            &self.population,
-            &self.period,
-            &self.geography.label,
-        ];
-        format!(" {}", words(&parts.join(" ")).join(" "))
+    /// Whether some word of the figure, its population, its place or its topic starts like this.
+    pub fn mentions(&self, start: &str) -> bool {
+        self.folded[..self.own].contains(&format!(" {start}"))
     }
 
-    /// Whether every word typed starts some word of the figure.
+    /// Whether every word typed starts some word of the figure or of its question.
     pub fn matches(&self, typed: &[String]) -> bool {
         typed.iter().all(|word| self.folded.contains(&format!(" {word}")))
+    }
+
+    /// Whether what it counts is about every word, whatever its question and its topic say.
+    pub fn counts(&self, starts: &[String]) -> bool {
+        let own = folded(&[&self.label, &self.population, &self.geography.label]);
+        starts.iter().all(|start| own.contains(&format!(" {start}")))
     }
 
     fn two_part(&self) -> bool {

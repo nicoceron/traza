@@ -87,7 +87,7 @@ async fn choose(caller: Caller, Query(wanted): Query<Wanted>) -> Out<Page> {
             (ui::text("pregunta", "Qué quieres decidir").placeholder(question).max(1000))
             @if kind == Kind::Market {
                 (ui::text("mercado", "Producto o servicio").value(&wanted.mercado).max(120)
-                    .hint("Traza busca encuestas, precios e indicadores relacionados."))
+                    .hint("Una o dos palabras, como libros o mascotas. El caso guarda las cifras de encuestas del DANE que hablen de eso."))
                 (ui::hidden("familia", &wanted.familia))
             }
             @if kind == Kind::Relationship {

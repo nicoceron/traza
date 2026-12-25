@@ -195,7 +195,7 @@ fn chart(table: &Table) -> Html {
         axis: table.head,
         format: &move |value| estimate(&unit, value * scale),
     }
-    .intervals(&rows)
+    .intervals_above(&rows)
 }
 
 /// `Personas de 12 años y más` reads `las personas de 12 años y más` inside a sentence.

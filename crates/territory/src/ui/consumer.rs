@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use serde::Deserialize;
-use traza_kit::{Error, Result, Str, Text, fmt, unchecked};
+use traza_kit::{Error, Result, Str, fmt, unchecked};
 use traza_web::{
     Caller, Html, Out, Page, Path, Query, Routes, html, options,
     ui::{self, Item, Origin, Tone},
@@ -19,7 +19,7 @@ use crate::{
     address,
     brief::{
         care::Annex,
-        published::{self, Family, Request},
+        published::{Family, Request},
     },
     estimates::{self, Published, typed},
     measures::survey_period,
@@ -75,19 +75,26 @@ unchecked!(Wanted);
 async fn topics(caller: Caller, Query(q): Query<Wanted>) -> Out<Page> {
     caller.require("entity:read")?;
     let words = typed(&q.q)?;
-    let wanted = |question: &&'static Question<'static>| {
-        q.familia.is_none_or(|family| question.family == family.as_str())
-            && (words.is_empty() || question.figures().any(|row| row.matches(&words)))
+    let (found, whole) = match q.familia {
+        Some(family) if words.is_empty() => (of(family).collect(), true),
+        family => {
+            let found = questions::about(&words, family.map(|family| family.as_str()));
+            (found.questions, found.whole)
+        }
     };
-    let found: Vec<_> = questions::all().iter().filter(wanted).collect();
     let results = html! {
         @if q.familia.is_none() && words.is_empty() { (ui::items(Family::ALL.iter().map(topic))) }
         @else if found.is_empty() { (nothing(&q)) }
         @else {
             div.stack.tight {
                 p.muted {
-                    (fmt::count(found.len() as i64, "pregunta con cifras", "preguntas con cifras"))
-                    @if let Some(family) = q.familia { " de la " (survey(family)) ", " (periods(of(family))) }
+                    @if whole {
+                        (fmt::count(found.len() as i64, "pregunta con cifras", "preguntas con cifras"))
+                    } @else {
+                        "Ninguna pregunta habla de todo eso. "
+                        (fmt::count(found.len() as i64, "habla", "hablan")) " de una parte"
+                    }
+                    @if let Some(family) = q.familia { " en la " (survey(family)) ", " (periods(of(family))) }
                     "."
                 }
                 (ui::items(entries(&found, q.familia.is_none())))
@@ -177,17 +184,19 @@ pub fn entries(found: &[&'static Question<'static>], mixed: bool) -> Vec<Item> {
                 "."
             } @else { (people.join(". ")) "." }
         });
-        let family = Family::parse(main.family).filter(|_| mixed);
-        match family {
-            Some(family) => item.meta(format!("{}, {}", survey(family), periods([main]))),
-            None => item,
-        }
+        if mixed { item.meta(origin(main)) } else { item }
     };
     groups.into_iter().map(entry).collect()
 }
 
-fn href(question: &Question) -> String {
+pub fn href(question: &Question) -> String {
     format!("/markets/consumo/{}", question.key)
+}
+
+/// The survey a question comes from and its periods.
+pub fn origin(question: &Question<'static>) -> String {
+    let survey = Family::parse(question.family).map_or(question.family, survey);
+    format!("{survey}, {}", periods([question]))
 }
 
 #[derive(Deserialize)]
@@ -364,12 +373,6 @@ async fn review(caller: Caller, Query(q): Query<Picked>) -> Out<Page> {
 fn asked(rows: &[&'static Published]) -> Result<Asked> {
     let questions: Vec<String> =
         questions::group(rows.iter().copied()).into_iter().map(|q| q.text).collect();
-    let cells: Vec<_> = rows.iter().filter_map(|row| row.selection.clone()).collect();
-    Ok(Asked::Figures(Request {
-        title: Str::clip(super::listed(&questions)),
-        question: Text::clip("Qué publica el DANE sobre lo que hacen y gastan las personas"),
-        registry_revision: traza_kit::Digest::new(published::revision())
-            .map_err(Error::internal)?,
-        cells: traza_kit::List::new(cells).map_err(Error::internal)?,
-    }))
+    let question = "Qué publica el DANE sobre lo que hacen y gastan las personas";
+    Ok(Asked::Figures(Request::new(&super::listed(&questions), question, rows)?))
 }
