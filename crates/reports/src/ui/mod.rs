@@ -5,6 +5,8 @@ mod compare;
 mod cover;
 mod read;
 mod said;
+mod share;
+mod shared;
 mod tab;
 
 use traza_cases::{Cases, ui as cases};
@@ -13,7 +15,7 @@ use traza_kit::{Result, text::slug};
 use traza_web::{Caller, Page, Routes, ui::Section};
 
 use crate::{
-    issued::{self, COVERED, FileKind, Input, State},
+    issued::{self, FileKind, Input, State},
     paper::{self, Frame, Paper, html},
 };
 
@@ -23,6 +25,8 @@ pub fn routes() -> Routes {
         .merge(read::routes())
         .merge(compare::routes())
         .merge(cover::routes())
+        .merge(share::routes())
+        .merge(shared::routes())
 }
 
 /// Address of one report of a case, or of something about it.
@@ -52,8 +56,8 @@ fn paper(
 }
 
 /// Name of a downloaded file. The one of a covered copy says nothing about the case.
-fn file_name(state: &State, title: &str, revision: i64, kind: FileKind) -> String {
-    let name = if state.template_code == COVERED {
+fn file_name(covered: bool, title: &str, revision: i64, kind: FileKind) -> String {
+    let name = if covered {
         "extracto-de-informe".into()
     } else {
         let title: String = slug(title).replace('_', "-").chars().take(60).collect();

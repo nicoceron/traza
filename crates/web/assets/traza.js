@@ -22,12 +22,22 @@ addEventListener("click", (event) => {
 const alertBox = (text) =>
   Object.assign(document.createElement("p"), { className: "error", role: "alert", textContent: text });
 
+// A box to tick can stand alone, and what is wrong with it goes under its words.
+const alone = (control) => (control.closest(".field, fieldset") ? null : control.closest("label"));
+
+function clear(control) {
+  control.removeAttribute("aria-invalid");
+  const below = alone(control)?.nextElementSibling;
+  if (below) return below.matches(".error") && below.remove();
+  $(".error", control.closest(".field, fieldset") ?? control.parentElement)?.remove();
+}
+
 function mark(control, text) {
-  const place = control.closest(".field, fieldset") ?? control.parentElement;
-  $(".error", place)?.remove();
+  clear(control);
   const box = alertBox(text);
   box.id = `${control.id || control.name}-error`;
-  place.append(box);
+  const label = alone(control);
+  label ? label.after(box) : (control.closest(".field, fieldset") ?? control.parentElement).append(box);
   control.setAttribute("aria-describedby", box.id);
   control.setAttribute("aria-invalid", "true");
 }
@@ -47,12 +57,13 @@ function showError(form, error) {
 }
 
 // The bubbles of the browser follow its language. These follow the page.
-function problem({ validity: is, type, tagName, min, max }) {
+function problem({ validity: is, type, tagName, min, max, minLength }) {
   const day = (value) => value.split("-").reverse().join("/");
   const limit = (value) => (type === "date" ? day(value) : value);
   if (is.valueMissing && type === "file") return "Elige un archivo.";
   if (is.valueMissing && (type === "radio" || tagName === "SELECT")) return "Elige una opción.";
   if (is.valueMissing) return "Completa este campo.";
+  if (is.tooShort) return `Escribe al menos ${minLength} letras.`;
   if (is.typeMismatch && type === "email") return "Escribe el correo completo, como nombre@empresa.com.";
   if (is.typeMismatch) return "Escribe la dirección completa, empezando por https://.";
   if (is.badInput) return type === "date" ? "Escribe la fecha completa." : "Escribe un número.";
@@ -144,10 +155,7 @@ addEventListener("submit", (event) => {
 
 addEventListener("input", (event) => {
   const control = event.target;
-  if (control.getAttribute?.("aria-invalid")) {
-    control.removeAttribute("aria-invalid");
-    control.closest(".field, fieldset")?.querySelector(".error")?.remove();
-  }
+  if (control.getAttribute?.("aria-invalid")) clear(control);
   const live = control.closest?.("form[data-live]");
   if (live && control.type !== "radio" && control.type !== "checkbox") later(live, 260, () => live.requestSubmit());
   const draft = control.closest?.("form[data-autosave]");

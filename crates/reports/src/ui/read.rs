@@ -2,7 +2,7 @@
 
 use http::HeaderMap;
 use traza_cases::{Cases, ui::Sheet, work::Revision};
-use traza_kit::{At, Error, Result, error, time};
+use traza_kit::{At, Error, Result, error, fmt, time};
 use traza_web::{
     Caller, Html, Out, Page, Path, Response, Routes, html,
     ui::{self, Item, Tone},
@@ -13,6 +13,7 @@ use crate::{
     covered::{self, Receipt},
     issued::{self, COVERED, CaseReport, FileKind, Source, State, Status, api::download},
     paper::html as setter,
+    shares::{self, Share},
 };
 
 pub(super) fn routes() -> Routes {
@@ -23,16 +24,16 @@ pub(super) fn routes() -> Routes {
 
 type Report = (String, String);
 
-struct Known {
-    sheet: Sheet,
-    report: CaseReport,
+/// A report with its case today and the version of the case it speaks about.
+pub(super) struct Known {
+    pub sheet: Sheet,
+    pub report: CaseReport,
     asked_at: At,
-    issuer: String,
-    /// The version of the case it speaks about.
-    then: Revision,
+    pub issuer: String,
+    pub then: Revision,
 }
 
-fn known(caller: &Caller, case: &str, report: &str) -> Result<Known> {
+pub(super) fn known(caller: &Caller, case: &str, report: &str) -> Result<Known> {
     let cases = caller.get::<Cases>();
     caller.read(|tx| {
         let sheet = Sheet::open(tx, case, cases)?;
@@ -99,14 +100,15 @@ fn actions(caller: &Caller, case: &str, state: &State) -> Html {
     let to = |part: &str| place(case, &state.report_id, part);
     let original = state.template_code != COVERED;
     html! {
-        a.btn.main href=(to("archivo/pdf")) download { "Descargar PDF" }
+        // Whoever is no longer signed in gets a page, which `download` would save as a file.
+        a.btn.main href=(to("archivo/pdf")) target="_self" { "Descargar PDF" }
         button.btn type="button" data-print { "Imprimir" }
         @if original && caller.can("report:create") { (ui::btn(&to("cubrir"), "Cubrir partes")) }
         @if caller.can("report:share") { (ui::btn(&to("compartir"), "Compartir")) }
         (ui::menu("Otros archivos", html! {
-            a href=(to("archivo/pagina")) download { "Página web" }
-            a href=(to("archivo/datos")) download { "Datos en JSON" }
-            a href=(to("archivo/soportes")) download { "Soportes en JSON" }
+            a href=(to("archivo/pagina")) target="_self" { "Página web" }
+            a href=(to("archivo/datos")) target="_self" { "Datos en JSON" }
+            a href=(to("archivo/soportes")) target="_self" { "Soportes en JSON" }
         }))
     }
 }
@@ -119,6 +121,12 @@ fn flags(caller: &Caller, known: &Known, source: &Source) -> Result<Html> {
     let copy = (state.template_code == COVERED)
         .then(|| caller.read(|tx| covered::receipt(tx, &state.report_id)))
         .transpose()?;
+    let shared: Vec<Share> = if caller.can("report:share") {
+        let open = caller.read(|tx| shares::open_in(tx, case))?;
+        open.into_iter().filter(|share| *share.report_id == *state.report_id).collect()
+    } else {
+        Vec::new()
+    };
     let behind = work.revision > known.report.revision;
     let changed = if behind && copy.is_none() {
         compare::since(caller, &source.input, work, &known.sheet.names)?
@@ -144,6 +152,11 @@ fn flags(caller: &Caller, known: &Known, source: &Source) -> Result<Html> {
         }
         @if lapsed {
             (ui::note(Tone::Warn, "La aprobación de este informe ya venció", "Quien lo lea debe saberlo. Para volver a aprobar, registra una decisión nueva y emite otro informe."))
+        }
+        @if let Some(last) = shared.last() {
+            (ui::note(Tone::Info, "Alguien de afuera lo puede abrir", html! {
+                p { "Hay " (fmt::count(shared.len() as i64, "enlace abierto", "enlaces abiertos")) ", y el último vence el " (time::moment(last.expires_at)) ". " a href=(place(case, &state.report_id, "compartir")) { "Ver los enlaces" } }
+            }))
         }
     })
 }
@@ -222,7 +235,7 @@ async fn file(
     };
     let known = known(&caller, &case, &report)?;
     let copy = issued::open(&caller, &report, kind)?;
-    let state = &known.report.state;
-    let name = file_name(state, &known.then.title, known.report.revision, kind);
+    let covered = known.report.state.template_code == COVERED;
+    let name = file_name(covered, &known.then.title, known.report.revision, kind);
     Ok(download(copy, &name, &headers))
 }

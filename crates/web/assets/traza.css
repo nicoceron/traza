@@ -154,6 +154,7 @@
 
   .plain { min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); }
   .plain main { width: min(100%, 72rem); margin-inline: auto; }
+  .plain .margin { padding-inline: calc(max(0px, 50% - 36rem) + clamp(1rem, 3vw, 3rem)); }
 
   .skip { position: absolute; left: .5rem; top: -4rem; z-index: 40; background: #fff; color: var(--ink); padding: .625rem 1rem; }
   .skip:focus { top: .5rem; }
@@ -452,6 +453,10 @@
 
   .flash { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 40; max-width: min(26rem, calc(100vw - 2.5rem)); padding: .875rem 1.125rem; background: var(--ink); color: #fff; border-radius: 3px; border-left: 5px solid #58c594; box-shadow: 0 1rem 2rem -1rem #14342b99; display: flex; gap: 1rem; align-items: center; }
   .flash button { color: #fff; text-decoration: underline; min-height: 2rem; }
+
+  /* Words of someone else, as they were written */
+  .words { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1.25rem 0; border-block: 1px solid var(--rule); }
+  .words mark a { color: inherit; }
 
   .muted { color: var(--ink-2); }
   .strong { font-weight: 640; }

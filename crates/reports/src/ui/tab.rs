@@ -16,6 +16,7 @@ use super::{genre, paper, place};
 use crate::{
     issued::{self, COVERED, Listed, Status},
     paper::html as setter,
+    shares::{self, Share},
 };
 
 /// Issued reports shown before folding the rest.
@@ -27,17 +28,18 @@ pub(super) fn routes() -> Routes {
 
 async fn tab(caller: Caller, Path(case): Path<String>) -> Out<Page> {
     let cases = caller.get::<Cases>();
-    let (sheet, reports, issuer) = caller.read(|tx| {
+    let (sheet, reports, shared, issuer) = caller.read(|tx| {
         let sheet = Sheet::open(tx, &case, cases)?;
         let reports = issued::list(tx, cases, &case)?;
-        Ok((sheet, reports, issued::issuer(tx, tx.principal_id()?)?))
+        let shared = if tx.can("report:share") { shares::open_in(tx, &case)? } else { Vec::new() };
+        Ok((sheet, reports, shared, issued::issuer(tx, tx.principal_id()?)?))
     })?;
     let input = issued::preview(cases, &sheet.work)?;
     let paper = paper(&caller, &input, &sheet.names, &issuer, None)?;
     let page = sheet.page(html! {
         div.split {
             div.stack { (next(&caller, &sheet, &reports)) }
-            aside { (all(&sheet, &reports)) }
+            aside.stack { (all(&sheet, &reports)) (outside(&case, &shared)) }
         }
         section {
             h2 { "Así saldría hoy" }
@@ -118,6 +120,20 @@ fn all(sheet: &Sheet, reports: &[Listed]) -> Html {
                     (ui::more(&format!("Ver los otros {}", reports.len() - FIRST), ui::items(reports.iter().skip(FIRST).map(row))))
                 }
             }
+        }
+    }
+}
+
+/// Who can read something of this case without being on the team.
+fn outside(case: &str, shared: &[Share]) -> Html {
+    let row = |share: &Share| {
+        Item::new(place(case, &share.report_id, "compartir"), &share.audience)
+            .body(format!("Abre hasta el {}", time::moment(share.expires_at)))
+            .meta(format!("Informe de la versión {}", share.case_revision))
+    };
+    html! {
+        @if !shared.is_empty() {
+            section { h2 { "Enlaces que abren hoy" } (ui::items(shared.iter().map(row))) }
         }
     }
 }
