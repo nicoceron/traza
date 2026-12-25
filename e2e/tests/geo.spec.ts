@@ -213,7 +213,8 @@ test("a place is found by its name or its coordinates", async ({ page }) => {
   const field = page.getByRole("searchbox", { name: "Ir a un lugar" });
   const clinic = facilities.find(({ name }) => name === "Centro de salud La Mirla")!;
   await field.fill("la mirla");
-  await page.getByRole("link", { name: clinic.name }).click();
+  // A person takes a moment to let go of the button, and the list has to be still there.
+  await page.getByRole("link", { name: clinic.name }).click({ delay: 150 });
   await map.says(blocks, { place: [clinic.lon, clinic.lat], radius: 300 }, 1);
   await expect(map.reading.getByRole("heading", { level: 2 }).first()).toBeFocused();
 

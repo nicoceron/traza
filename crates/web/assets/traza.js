@@ -151,19 +151,23 @@ addEventListener("input", (event) => {
     control.closest(".field, fieldset")?.querySelector(".error")?.remove();
   }
   const live = control.closest?.("form[data-live]");
-  if (live && control.type !== "radio" && control.type !== "checkbox") later(live, 260, () => live.requestSubmit());
+  if (live && !ticks(control)) later(live, 260, () => live.requestSubmit());
   const draft = control.closest?.("form[data-autosave]");
   if (draft) later(draft, 900, () => autosave(draft));
 });
+// Leaving a field only hurries what is still waiting. Asking again for what is already there would
+// replace the list under the pointer of whoever is pressing one of its links.
 addEventListener("change", (event) => {
   const live = event.target.closest?.("form[data-live]");
-  if (live) later(live, 0, () => live.requestSubmit());
+  if (live && (ticks(event.target) || timers.has(live))) later(live, 0, () => live.requestSubmit());
 });
+const ticks = ({ type }) => type === "radio" || type === "checkbox";
 
 const timers = new WeakMap();
 function later(owner, delay, work) {
   clearTimeout(timers.get(owner));
-  timers.set(owner, setTimeout(work, delay));
+  const run = () => (timers.delete(owner), work());
+  timers.set(owner, setTimeout(run, delay));
 }
 
 async function autosave(form) {
