@@ -9,6 +9,7 @@ import {
   marta,
   newCase,
   press,
+  refusal,
   reopen,
   said,
   section,
@@ -359,15 +360,14 @@ test("an integration that repeats a request gets the first answer and decides no
       headers,
       data: { expected_revision: now?.revision ?? null, scope: "workspace", metric: "run_attempts", limit: amount, reason: "Límite puesto por una integración." },
     });
-  const code = async (reply: Awaited<ReturnType<typeof set>>) => [reply.status(), ((await reply.json()) as { error: { code: string } }).error.code];
   try {
     const first = await set(70_000);
     expect(first.status(), await first.text()).toBe(200);
     const saved = (await first.json()) as Budget;
     expect(await (await set(70_000)).json()).toEqual(saved);
-    expect(await code(await set(60_000))).toEqual([409, "USAGE_OPERATION_MISMATCH"]);
-    expect(await code(await set(60_000, { "Idempotency-Key": key() }))).toEqual([409, "USAGE_BUDGET_VERSION_CONFLICT"]);
-    expect(await code(await set(60_000, {}))).toEqual([400, "IDEMPOTENCY_KEY_REQUIRED"]);
+    expect(await refusal(await set(60_000))).toEqual([409, "USAGE_OPERATION_MISMATCH"]);
+    expect(await refusal(await set(60_000, { "Idempotency-Key": key() }))).toEqual([409, "USAGE_BUDGET_VERSION_CONFLICT"]);
+    expect(await refusal(await set(60_000, {}))).toEqual([400, "IDEMPOTENCY_KEY_REQUIRED"]);
     const { items: versions } = (await (await request.get(`/v1/usage/budgets/${saved.budget_id}/history`)).json()) as { items: Budget[] };
     expect(versions.filter((one) => one.limit === 70_000 && one.revision >= saved.revision)).toHaveLength(1);
   } finally {

@@ -1,6 +1,6 @@
 /** What the specs of sources, usage and help share: people and the steps that a person repeats. */
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type APIRequestContext, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type APIResponse, type Browser, type Locator, type Page } from "@playwright/test";
 
 /** What a role is called on the team page, and who has it in the servers with sample people. */
 const ROLES = {
@@ -18,9 +18,10 @@ export function unique(text: string): string {
 
 export const key = (): string => unique("spec").replace(/\s/g, "-");
 
-/** Who the page belongs to, as the menu of the account says it. */
+/** Who the page belongs to, as the menu of the account says it. Nobody without that menu. */
 export async function account(page: Page): Promise<string> {
-  return (await page.locator("header details.menu strong").first().textContent()) ?? "";
+  const name = page.locator("header details.menu strong");
+  return (await name.count()) ? ((await name.first().textContent()) ?? "") : "";
 }
 
 /** Opens Traza as someone, in their own browser. `null` when this server does not know them. */
@@ -40,6 +41,11 @@ export async function marta(browser: Browser): Promise<Page> {
   const page = await as(browser, "usr_marta", "Marta Ríos");
   if (!page) throw new Error("Marta Ríos is part of every local installation");
   return page;
+}
+
+/** Someone who has not signed in. `null` when this server lets everybody in. */
+export async function visitor(browser: Browser): Promise<Page | null> {
+  return as(browser, "nadie", "");
 }
 
 /** Someone with a role: a sample person, or one added from the team page. `null` without either. */
@@ -72,6 +78,11 @@ export async function said(page: Page, text: string) {
   const message = page.getByRole("status").filter({ hasText: text }).first();
   await expect(message).toBeVisible();
   await message.getByRole("button", { name: "Cerrar" }).click();
+}
+
+/** Why an integration was refused, with the number and the name that its contract promises. */
+export async function refusal(reply: APIResponse): Promise<[number, string]> {
+  return [reply.status(), ((await reply.json()) as { error: { code: string } }).error.code];
 }
 
 /** The part of the page under a heading. */
