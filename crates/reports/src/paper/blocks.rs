@@ -1,6 +1,8 @@
 //! The content of a part as blocks that can be set on paper. The page and the paper come
 //! from the same HTML, so they cannot say different things.
 
+use std::iter::repeat_n;
+
 use serde::Serialize;
 
 use super::{
@@ -41,8 +43,8 @@ pub struct Column {
 pub struct Table {
     pub caption: String,
     pub columns: Vec<Column>,
-    pub rows: Vec<Vec<Vec<Block>>>,
-    pub foot: Vec<Vec<Vec<Block>>>,
+    pub rows: Vec<Row>,
+    pub foot: Vec<Row>,
 }
 
 /// A name with its value: a fact, a figure or something that happened on a day.
@@ -123,11 +125,19 @@ impl Flow {
     }
 
     fn nodes(&mut self, nodes: &[Node], look: &Span) {
+        let mut beside = false;
         for node in nodes {
             match node {
                 Node::Text(text) => self.write(text, look),
-                Node::Element(item) => self.element(item, look),
+                Node::Element(item) => {
+                    // The page keeps two elements in a row apart with its style sheet.
+                    if beside {
+                        self.write(" ", look);
+                    }
+                    self.element(item, look);
+                }
             }
+            beside = matches!(node, Node::Element(_));
         }
     }
 
@@ -184,7 +194,10 @@ impl Flow {
             "strong" | "b" => self.nodes(&item.children, &styled("strong")),
             "code" => self.nodes(&item.children, &styled("code")),
             "small" if self.cell => self.paragraph(item, "small"),
-            "small" => self.nodes(&item.children, &styled("small")),
+            "small" => {
+                self.write(" ", look);
+                self.nodes(&item.children, &styled("small"));
+            }
             "a" => self.link(item, look),
             "span" => self.span(item, look),
             "br" => self.end("body"),
@@ -216,31 +229,69 @@ impl Flow {
             "p" if item.has("ask") => self.paragraph(item, "ask"),
             "p" if item.has("answer") => self.paragraph(item, "answer"),
             "p" if item.has("source") || item.has("muted") => self.paragraph(item, "source"),
+            "p" if item.has("strong") => self.title(item, 2),
             "p" => self.paragraph(item, "body"),
             "h1" | "h2" | "h3" => self.title(item, 1),
             "h4" | "h5" | "h6" | "summary" | "legend" => self.title(item, 2),
             "ol" if item.has("history") => self.block(timeline(item)),
+            "ul" if item.has("items") => self.records(item),
             "ul" | "ol" => self.block(Some(Block::List {
                 ordered: item.name == "ol",
                 items: item.elements().map(|item| inside(item, false)).collect(),
             })),
             "dl" => self.block(Some(pairs(item))),
-            "table" => self.block(Some(Block::Table(table(item)))),
+            "table" => self.block(Some(table(item)).filter(Table::says).map(Block::Table)),
             "blockquote" => self.block(Some(Block::Quote { blocks: inside(item, false) })),
             "pre" => self.block(Some(Block::Code { text: item.text() })),
-            "figure" if item.has("chart") => {
-                self.block(chart::read(item).map(Box::new).map(Block::Chart));
+            "figure" if item.has("chart") => match chart::read(item) {
+                Some(chart) => self.block(Some(Block::Chart(Box::new(chart)))),
+                None => self.inside(item),
+            },
+            "figcaption" => {
+                for part in item.elements() {
+                    if part.name == "b" {
+                        self.title(part, 2)
+                    } else {
+                        self.paragraph(part, "source")
+                    }
+                }
             }
             _ if item.has("note") => {
                 self.block(Some(Block::Note { tone: tone(item), blocks: inside(item, false) }));
             }
             _ if item.has("rows") => self.block(Some(bars(item))),
-            _ => {
-                self.end("body");
-                let blocks = inside(item, self.cell);
-                self.blocks.extend(blocks);
-            }
+            _ if item.has("meta") => self.sentences(item),
+            _ => self.inside(item),
         }
+    }
+
+    fn inside(&mut self, item: &Element) {
+        self.end("body");
+        self.blocks.extend(Self::of(&item.children, self.cell));
+    }
+
+    /// A list of records. The name of each one is smaller than the title of the list.
+    fn records(&mut self, item: &Element) {
+        self.end("body");
+        for block in item.elements().flat_map(|item| Self::of(&item.children, self.cell)) {
+            self.blocks.push(match block {
+                Block::Title { spans, .. } => Block::Title { level: 2, spans },
+                other => other,
+            });
+        }
+    }
+
+    /// Short facts that the page sets side by side, one after the other.
+    fn sentences(&mut self, item: &Element) {
+        self.end("body");
+        for part in item.elements() {
+            let last = self.spans.last().and_then(|span| span.text.chars().next_back());
+            if last.is_some() {
+                self.write(if last == Some('.') { " " } else { ". " }, &Span::default());
+            }
+            self.element(part, &Span::default());
+        }
+        self.end("source");
     }
 
     fn title(&mut self, item: &Element, level: u8) {
@@ -302,27 +353,59 @@ fn bars(item: &Element) -> Block {
         let track = row.classed("track");
         let track = track.iter().flat_map(|track| track.elements()).next();
         let share = track.and_then(|bar| bar.style("--v")).and_then(|share| share.parse().ok());
-        Bar { name: part("name"), share: share.unwrap_or_default(), value: part("num") }
+        let mut value = part("num");
+        // Its proportion follows in small print.
+        if let Some(rate) = row.named("small").first().map(|rate| rate.text())
+            && let Some(count) = value.strip_suffix(&rate)
+        {
+            value = format!("{} ({rate})", count.trim_end());
+        }
+        Bar { name: part("name"), share: share.unwrap_or_default(), value }
     });
     Block::Bars { rows: rows.collect() }
 }
 
+type Row = Vec<Vec<Block>>;
+
+fn cells(row: &Element) -> Row {
+    let cells = row.elements().flat_map(|cell| {
+        let wide = cell.attribute("colspan").and_then(|wide| wide.parse::<usize>().ok());
+        let rest = wide.unwrap_or(1).clamp(1, 50) - 1;
+        std::iter::once(Flow::of(&cell.children, true)).chain(repeat_n(Vec::new(), rest))
+    });
+    cells.collect()
+}
+
+/// Every row with as many cells as there are columns. A column without a name or any content is
+/// one of buttons, which do not reach the paper.
 pub(super) fn table(item: &Element) -> Table {
-    let cells = |row: &Element| -> Vec<Vec<Block>> {
-        row.elements().map(|cell| Flow::of(&cell.children, true)).collect()
+    let group = |name: &str| -> Vec<&Element> {
+        item.named(name).into_iter().flat_map(Element::elements).collect()
     };
-    let group = |name: &str| -> Vec<Vec<Vec<Block>>> {
-        let groups = item.named(name);
-        groups.iter().flat_map(|group| group.elements()).map(cells).collect()
+    let heads: Vec<&Element> =
+        group("thead").last().map(|row| row.elements().collect()).unwrap_or_default();
+    let read = |name: &str| group(name).into_iter().map(cells).collect::<Vec<Row>>();
+    let (mut rows, mut foot) = (read("tbody"), read("tfoot"));
+    let width = rows.iter().chain(&foot).map(Vec::len).chain([heads.len()]).max();
+    let named = |index: usize| heads.get(index).is_some_and(|head| !head.text().is_empty());
+    let filled = |index: usize| {
+        rows.iter().chain(&foot).filter_map(|row| row.get(index)).any(|cell| !cell.is_empty())
     };
-    let (rows, foot) = (group("tbody"), group("tfoot"));
-    let heads = item.named("thead");
-    let heads: Vec<&Element> = heads.iter().flat_map(|head| head.named("th")).collect();
-    let columns = heads.iter().enumerate().map(|(index, head)| {
-        let own = head.has("num") || head.has("fit");
-        let share =
-            (!own).then(|| share(&head.text(), rows.iter().filter_map(|row| row.get(index))));
-        Column { name: head.text(), number: head.has("num"), share }
+    let kept: Vec<usize> =
+        (0..width.unwrap_or_default()).filter(|index| named(*index) || filled(*index)).collect();
+    for row in rows.iter_mut().chain(&mut foot) {
+        let mut cells = std::mem::take(row);
+        let take = |index: &usize| cells.get_mut(*index).map(std::mem::take).unwrap_or_default();
+        *row = kept.iter().map(take).collect();
+    }
+    let columns = kept.iter().enumerate().map(|(place, index)| {
+        let head = heads.get(*index);
+        let (name, is) =
+            (head.map(|head| head.text()), |class| head.is_some_and(|head| head.has(class)));
+        let name = name.unwrap_or_default();
+        let own = is("num") || is("fit");
+        let share = (!own).then(|| share(&name, rows.iter().filter_map(|row| row.get(place))));
+        Column { number: is("num"), name, share }
     });
     Table {
         caption: item.named("caption").first().map(|caption| caption.text()).unwrap_or_default(),
@@ -392,11 +475,20 @@ impl Block {
 }
 
 impl Table {
+    fn says(&self) -> bool {
+        !self.columns.is_empty()
+    }
+
     pub(super) fn lines(&self) -> Vec<String> {
-        let row = |cells: &Vec<Vec<Block>>| {
+        let row = |cells: &Row| {
             let cells = self.columns.iter().zip(cells).filter_map(|(column, cell)| {
                 let said = told(cell);
-                (!said.is_empty()).then(|| format!("{}: {said}", column.name))
+                let line = if column.name.is_empty() {
+                    said.clone()
+                } else {
+                    format!("{}: {said}", column.name)
+                };
+                (!said.is_empty()).then_some(line)
             });
             cells.collect::<Vec<_>>().join("; ")
         };

@@ -21,7 +21,7 @@ use crate::{
 };
 
 /// Issued reports shown before folding the rest.
-const FIRST: usize = 5;
+const FIRST: usize = 3;
 
 pub(super) fn routes() -> Routes {
     Routes::new().page("/cases/{case}/informes", tab).form("/cases/{case}/informes", issue)
@@ -36,45 +36,66 @@ async fn tab(caller: Caller, Path(case): Path<String>) -> Out<Page> {
         let shared = if tx.can("report:share") { shares::open_in(tx, &case)? } else { Vec::new() };
         Ok((sheet, reports, removed, shared, issued::issuer(tx, tx.principal_id()?)?))
     })?;
-    let input = issued::preview(cases, &sheet.work)?;
-    let paper = paper(&caller, &input, &sheet.names, &issuer, None)?;
-    let page = sheet.page(html! {
-        div.split {
-            div.stack { (next(&caller, &sheet, &reports)) }
-            aside.stack { (all(&caller, &sheet, &reports, removed)) (outside(&case, &shared)) }
-        }
-        section {
-            h2 { "Así saldría hoy" }
-            p.muted { "Es una vista previa de la versión " (sheet.work.revision) " del caso. Todavía no es un informe." }
-        }
-        (setter::article(&paper, false))
-    });
+    let issued = current(&sheet, &reports);
+    let listed = all(&caller, &sheet, &reports, removed);
+    let links = outside(&case, &shared);
+    let page = if let Some(report) = issued {
+        sheet.page(html! {
+            div.split[!shared.is_empty()] {
+                div.stack { (known(&sheet, report)) (listed) }
+                @if !shared.is_empty() { aside.stack { (links) } }
+            }
+        })
+    } else {
+        let input = issued::preview(cases, &sheet.work)?;
+        let paper = paper(&caller, &input, &sheet.names, &issuer, None)?;
+        sheet.page(html! {
+            div.split {
+                div.stack { (next(&caller, &sheet)) }
+                aside.stack { (listed) (links) }
+            }
+            section {
+                h2 { "Así saldría hoy" }
+                p.muted { "Es una vista previa de la versión " (sheet.work.revision) " del caso. Todavía no es un informe." }
+            }
+            (setter::article(&paper, false))
+        })
+    };
     Ok(page.style(setter::STYLE))
 }
 
-/// The one thing to do next: decide, issue, or open what this version already has.
-fn next(caller: &Caller, sheet: &Sheet, reports: &[Listed]) -> Html {
-    let work = &sheet.work;
-    let known = reports.iter().find(|report| {
-        report.revision == work.revision
+/// The report of what the case says today.
+fn current<'a>(sheet: &Sheet, reports: &'a [Listed]) -> Option<&'a Listed> {
+    reports.iter().find(|report| {
+        report.revision == sheet.work.revision
             && report.state.template_code != COVERED
             && report.state.status != Status::Failed
-    });
+    })
+}
+
+fn known(sheet: &Sheet, report: &Listed) -> Html {
+    let ready = report.state.status.done();
+    html! {
+        section {
+            h2 { @if ready { "El informe está al día" } @else { "El informe se está preparando" } }
+            p {
+                "Es de la versión " (report.revision) ", la última del caso. "
+                "No cambia aunque el caso cambie. Cuando eso pase se puede emitir otro."
+            }
+            (ui::main_btn(&place(&sheet.work.case_id, &report.state.report_id, ""), "Abrir el informe"))
+        }
+    }
+}
+
+/// The one thing to do next, while this version has no report: decide or issue.
+fn next(caller: &Caller, sheet: &Sheet) -> Html {
+    let work = &sheet.work;
     if work.content.decision.disposition == Disposition::Pending {
         return html! {
             section {
                 h2 { "Falta la decisión" }
                 p { "El informe cuenta qué se decidió y por qué, y este caso no tiene una decisión registrada. Regístrala y vuelve para emitirlo." }
                 (ui::main_btn(&sheet.href("decision"), "Registrar la decisión"))
-            }
-        };
-    }
-    if let Some(report) = known {
-        return html! {
-            section {
-                h2 { "Esta versión ya tiene informe" }
-                p { "Es de la versión " (work.revision) " y dice lo mismo que ves abajo. Si el caso cambia, podrás emitir otro." }
-                (ui::main_btn(&place(&work.case_id, &report.state.report_id, ""), "Abrir el informe"))
             }
         };
     }

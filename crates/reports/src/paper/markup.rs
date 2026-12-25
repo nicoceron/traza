@@ -3,6 +3,9 @@
 
 use traza_web::Html;
 
+/// Elements that run into the words around them. The rest stand apart from them.
+const RUNNING: [&str; 10] = ["a", "abbr", "b", "bdi", "code", "em", "i", "span", "strong", "time"];
+
 /// Elements that never have content.
 const VOID: [&str; 7] = ["br", "hr", "img", "input", "link", "meta", "wbr"];
 
@@ -99,7 +102,12 @@ fn gather(nodes: &[Node], out: &mut String) {
     for node in nodes {
         match node {
             Node::Text(text) => out.push_str(text),
-            Node::Element(item) => gather(&item.children, out),
+            Node::Element(item) => {
+                let edge = if RUNNING.contains(&item.name.as_str()) { "" } else { " " };
+                out.push_str(edge);
+                gather(&item.children, out);
+                out.push_str(edge);
+            }
         }
     }
 }

@@ -20,6 +20,8 @@
   .informe h4 { margin-top: .5rem; font-size: .9375rem; }
   .informe > section > div > :is(h3, h4):first-child { margin-top: 0; }
   .informe .note h3 { margin-top: 0; }
+  .informe .items h3 { margin-top: 0; font-size: 1rem; }
+  .informe .rows .num small { margin-inline-start: .5rem; }
   .informe h3 + .source { margin-top: -.375rem; }
   .informe figure.chart { margin-block: .75rem; }
   .informe .ask, .informe .answer { font-size: 1.4375rem; line-height: 1.35; letter-spacing: -.008em; }

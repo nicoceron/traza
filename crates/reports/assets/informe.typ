@@ -225,6 +225,7 @@
 // `inner` sets the blocks of a cell or a value. It is passed in because it uses these too.
 #let rows-of(table-data, inner) = {
   let last = table-data.columns.len() - 1
+  let named = table-data.columns.any(column => column.name != "")
   let line(row) = {
     let unbroken = whole(row)
     table-data.columns.zip(row).map(((column, blocks)) => table.cell(
@@ -239,8 +240,10 @@
   table(
     columns: table-data.columns.map(column => if column.share == none { auto } else { column.share * 1fr }),
     inset: (x, y) => (top: 5pt, bottom: 5.2pt, left: if x == 0 { 0pt } else { 6pt }, right: if x == last { 0pt } else { 6pt }),
-    stroke: (x, y) => (bottom: if y == 0 { .7pt + ink } else { .5pt + hair }),
-    table.header(..table-data.columns.map(column => table.cell(align: bottom + if column.number { right } else { left }, text(size: 7.8pt, weight: 620, fill: ink-2, column.name)))),
+    stroke: (x, y) => (bottom: if named and y == 0 { .7pt + ink } else { .5pt + hair }),
+    ..if named {
+      (table.header(..table-data.columns.map(column => table.cell(align: bottom + if column.number { right } else { left }, text(size: 7.8pt, weight: 620, fill: ink-2, column.name)))),)
+    } else { () },
     ..table-data.rows.map(line).flatten(),
     ..table-data.foot.map(row => line(row).map(it => strong(it))).flatten(),
   )

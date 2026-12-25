@@ -38,7 +38,7 @@ impl Contents {
             if let Some(name) = field.field_id.strip_prefix("scope.") {
                 all.scope.insert(name.into(), field.value.clone());
             } else if !all.typed(field) {
-                all.other.push((field.label.clone(), field.value.clone()));
+                all.other.push((field.name(), field.value.clone()));
             }
         }
         all

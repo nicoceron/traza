@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use traza_cases::work::Evidence;
+use traza_cases::work::{Evidence, EvidenceKind};
 use traza_kit::{Error, Result, digest, text::excerpt};
 
 use super::{
@@ -35,7 +35,9 @@ impl Field {
     /// What a person calls this part. Reports of the earlier application keep a code as the
     /// label of some evidence.
     pub fn name(&self) -> String {
-        self.evidence().map_or_else(|| self.label.clone(), |item| item.title())
+        let coded = || EvidenceKind::parse(&self.label).map(|kind| kind.label().to_owned());
+        let title = self.evidence().map(|item| item.title()).or_else(coded);
+        title.unwrap_or_else(|| self.label.clone())
     }
 
     pub fn evidence(&self) -> Option<Evidence> {

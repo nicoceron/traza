@@ -79,7 +79,7 @@ async fn read(caller: Caller, Path((case, report)): Path<Report>) -> Out<Page> {
     let page = page(&title, &case, &known.sheet.work.title).no_heading();
     Ok(page.body(html! {
         (path(&known))
-        div.row { (actions(&caller, &case, state)) }
+        div.row.actions { (actions(&caller, &case, state)) }
         (flags(&caller, &known, &source)?)
         (copies(&caller, &known)?)
         @if old {

@@ -183,10 +183,10 @@ fn entry(known: &Known, link: &Link) -> Html {
 
 fn opened(link: &Link) -> String {
     match link.last {
-        Some(last) if link.opened == 1 => format!("Se abrió una vez, {}", time::moment(last)),
+        Some(last) if link.opened == 1 => format!("Se abrió una vez, el {}", time::moment(last)),
         Some(last) => {
             let times = fmt::int(link.opened);
-            format!("Se abrió {times} veces, la última {}", time::moment(last))
+            format!("Se abrió {times} veces, la última el {}", time::moment(last))
         }
         None => "Nadie lo ha abierto".into(),
     }

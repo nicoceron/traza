@@ -17,7 +17,7 @@ use traza_kit::{At, Error, Identifier, Result, digest, fmt, unchecked};
 use traza_web::{
     App, Caller, Created, Form, Html, Key, Out, Path, Response, html, redirect_with,
     ui::{
-        self, Line, Tone,
+        self, Column, Line, Mark, Tone,
         chart::{Chart, Series},
     },
 };
@@ -68,7 +68,7 @@ fn figures() -> Html {
             .map(String::from)
             .into();
     let money = |value: f64| fmt::cop_short((value as i64).into());
-    let chart = |title, note| Chart { title, note, axis: "Mes", format: &money };
+    let chart = |title, note, axis| Chart { title, note, axis, format: &money };
     let some =
         |values: [f64; 12]| values.into_iter().map(|value| Some(value * 1e6)).collect::<Vec<_>>();
     let bought = [
@@ -98,18 +98,48 @@ fn figures() -> Html {
     html! {
         (ui::figures([("$ 692 M", "Compras de papelería en 2025"), ("48", "Contratos"), ("17", "Entidades")]))
         p { (ui::line_with(Line::Inferred, "La serie une contratos con descripciones parecidas")) }
-        (chart("Compras públicas de papelería en Bogotá", "Valor de los contratos firmados cada mes de 2025").lines(&months, &bought))
-        (chart("Cambio frente al mes anterior", "").columns(&months, &change))
-        (chart("Precio de una resma", "Estimación con intervalo del 90 %").intervals(&[
+        (chart("Compras públicas de papelería en Bogotá", "Valor de los contratos firmados cada mes de 2025", "Mes").lines(&months, &bought))
+        (chart("Cambio frente al mes anterior", "", "Mes").columns(&months, &change))
+        (chart("Precio de una resma", "Estimación con intervalo del 90 %", "Ciudad").intervals(&[
             ("Bogotá".into(), 14e3, 17e3, 21e3), ("Medellín".into(), 15e3, 18.5e3, 20e3), ("Cali y su área metropolitana".into(), 12e3, 16e3, 23e3),
         ]))
-        (chart("Quién compra", "Parte del valor total").parts(&[("Alcaldías".into(), 410e6), ("Hospitales".into(), 180e6), ("Colegios".into(), 72e6), ("Otros".into(), 30e6)]))
+        (chart("Quién compra", "Parte del valor total", "Comprador").parts(&[("Alcaldías".into(), 410e6), ("Hospitales".into(), 180e6), ("Colegios".into(), 72e6), ("Otros".into(), 30e6)]))
         (ui::figure_list(&[
             ("Alcaldía de Ejemplo".into(), Some("/buyers/999000201".into()), 100.0, "$ 210 M".into()),
             ("Hospital San Ejemplo ESE".into(), None, 61.0, "$ 128 M".into()),
             ("Gobernación de Muestra".into(), None, 34.5, "$ 72 M".into()),
         ]))
         (ui::more("Contratos que no entraron", html! { ul { li { "Tres contratos sin valor publicado." } li { "Un contrato repetido en la fuente." } } }))
+        (records())
+    }
+}
+
+/// Lists of records, bars with their proportion and a table with a column of buttons.
+fn records() -> Html {
+    let part = |name: &str, share: f64, count: &str, rate: &str| {
+        html! {
+            div {
+                span.name { (name) }
+                span.track { i style=(format!("--v:{share:.2}")) {} }
+                span.num { (count) small { (rate) } }
+            }
+        }
+    };
+    let row = |name: &str, value: &str| {
+        let open = html! { button.btn.small type="button" { "Abrir" } };
+        vec![ui::cell(name), ui::cell(value), ui::cell(open)]
+    };
+    html! {
+        p.strong { "Contratos de ejemplo" }
+        (ui::items([
+            ui::Item::new("/purchases/1", "Papelería para la Alcaldía de Ejemplo").body("Suministro de resmas y carpetas.").meta("Firmado el 3 mar 2025").meta("$ 48 millones").meta(ui::mark(Mark::Full, "Terminado")),
+            ui::Item::new("https://example.org/contrato/2", "Tóner para el Hospital San Ejemplo ESE").meta("Firmado el 9 jun 2025").meta("$ 21 millones"),
+        ]))
+        figure.chart aria-label="Tamaño de los compradores" {
+            figcaption { b { "Tamaño de los compradores" } span { "Tres sin dato." } }
+            div.rows { (part("Municipios pequeños", 100.0, "1.234", "61 %")) (part("Ciudades", 64.0, "789", "39 %")) }
+        }
+        (ui::table([Column::new("Modalidad"), Column::num("Contratos"), Column::new("")]).caption("Cómo se contrató").rows([row("Mínima cuantía", "31"), row("Selección abreviada", "17")]))
     }
 }
 
