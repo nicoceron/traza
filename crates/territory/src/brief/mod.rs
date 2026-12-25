@@ -12,10 +12,10 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use traza_cases::{
     Cases, Draft, request_hash, same_version,
-    work::{Content, CreateWork, Decision, Evidence, EvidenceKind, Kind, Revision, Scope},
+    work::{CreateWork, Decision, Evidence, EvidenceKind, Kind, Revision},
 };
 use traza_db::{Key, Tx};
-use traza_kit::{At, Check, Digest, Error, Identifier, Result, Str, Text, canonical, time::today};
+use traza_kit::{At, Check, Digest, Error, Result, canonical};
 use traza_source::capability;
 use traza_web::Caller;
 
@@ -96,36 +96,9 @@ macro_rules! save_body {
                 Ok(())
             }
         }
-
-        impl $name {
-            /// The body a page sends after the person reviewed `preview`.
-            pub fn new(
-                owner: traza_kit::Identifier,
-                geography: &str,
-                brief: $brief,
-                preview: traza_kit::Digest,
-            ) -> Self {
-                use crate::brief::Brief as _;
-                Self {
-                    kind: traza_cases::work::Kind::Market,
-                    title: traza_kit::Str::clip(brief.title()),
-                    content: crate::brief::content(owner, brief.question(), geography),
-                    opportunity_case_id: None,
-                    candidate_ids: traza_kit::List::default(),
-                    market_query: traza_kit::Str::default(),
-                    market_family: traza_kit::Str::default(),
-                    $field: brief,
-                    preview_sha256: preview,
-                }
-            }
-        }
     };
 }
 pub(crate) use save_body;
-
-pub(crate) fn content(owner: Identifier, question: &str, geography: &str) -> Content {
-    Content::new(owner, Scope::new(Text::clip(question), Str::clip(geography), today()))
-}
 
 /// A brief as it would be saved right now.
 pub struct Ready {
@@ -226,36 +199,56 @@ pub async fn save<S: Save>(
     })
 }
 
-/// Adds a brief the person reviewed to a case that already exists.
-pub async fn keep(
-    caller: &Caller,
-    terms: &Terms,
-    into: (&str, i64),
-    reviewed: &str,
-    key: &Key,
-    read: impl Future<Output = Result<Ready>>,
-) -> Result<Revision> {
-    let (case, expected) = into;
-    let cases = caller.get::<Cases>();
-    if let Some(done) = caller.read(|tx| cases.repeated(tx, key, case, expected))? {
-        return Ok(done);
+/// Where a page keeps what a person reviewed.
+pub enum Destination {
+    New(Box<CreateWork>),
+    /// The next version of a case that already exists.
+    Case {
+        id: String,
+        revision: i64,
+    },
+}
+
+impl Destination {
+    pub const fn permission(&self) -> &'static str {
+        match self {
+            Self::New(_) => OPEN,
+            Self::Case { .. } => ADD,
+        }
     }
-    terms.check(caller, ADD)?;
-    let ready = read.await?;
-    same_preview(terms, &ready, reviewed)?;
+}
+
+/// Keeps several briefs at once, either all of them or none.
+pub fn keep(
+    caller: &Caller,
+    terms: &[&Terms],
+    into: &Destination,
+    evidence: Vec<Evidence>,
+    key: &Key,
+) -> Result<Revision> {
+    let cases = caller.get::<Cases>();
     caller.write(|tx| {
-        terms.check_within(tx, ADD)?;
-        add(cases, tx, into, ready.evidence, key)
+        for terms in terms {
+            terms.check_within(tx, into.permission())?;
+        }
+        match into {
+            Destination::New(work) => {
+                let ids: Vec<&str> = evidence.iter().map(|item| &*item.evidence_id).collect();
+                let request = request_hash("create", &json!({"work": work, "evidence_ids": ids}));
+                cases.create_for(tx, work, evidence, key, &request)
+            }
+            Destination::Case { id, revision } => add(cases, tx, (id, *revision), evidence, key),
+        }
     })
 }
 
-/// Saves the next version of a case with one more piece of evidence. A decision already made
-/// goes back to pending, because it was made without it.
+/// Saves the next version of a case with more evidence. A decision already made goes back to
+/// pending, because it was made without it.
 pub fn add(
     cases: &Cases,
     tx: &Tx,
     (case, expected): (&str, i64),
-    evidence: Evidence,
+    evidence: Vec<Evidence>,
     key: &Key,
 ) -> Result<Revision> {
     tx.require(ADD)?;
@@ -264,22 +257,28 @@ pub fn add(
     }
     let prior = cases.get(tx, case, None)?;
     same_version(prior.revision, expected)?;
-    if prior.evidence.iter().any(|kept| kept.evidence_id == evidence.evidence_id) {
+    let known =
+        |new: &Evidence| prior.evidence.iter().any(|old| old.evidence_id == new.evidence_id);
+    let evidence: Vec<Evidence> = evidence.into_iter().filter(|new| !known(new)).collect();
+    if evidence.is_empty() {
         return Err(Error::conflict(
             "EVIDENCE_ALREADY_KEPT",
             "Ese caso ya tiene guardadas estas mismas cifras.",
         ));
     }
+    let ids: Vec<&str> = evidence.iter().map(|item| &*item.evidence_id).collect();
     let request = request_hash(
         &format!("evidence:{case}"),
-        &json!({"expected_revision": expected, "evidence_id": evidence.evidence_id}),
+        &json!({"expected_revision": expected, "evidence_ids": ids}),
     );
     let mut draft = Draft::from(&prior);
     if draft.content.decision != Decision::default() {
         draft.content.decision = Decision::default();
         draft.reopened = Some("EVIDENCE_ADDED".into());
     }
-    draft.keep(evidence);
+    for item in evidence {
+        draft.keep(item);
+    }
     cases.append(tx, &prior, draft, key, &request)
 }
 

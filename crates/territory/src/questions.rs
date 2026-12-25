@@ -40,6 +40,8 @@ pub struct Table<'a> {
     pub unit: &'a str,
     pub period: &'a str,
     pub split: Split,
+    /// What each row is.
+    pub head: &'static str,
     /// The only answer of the table, when its rows are ages or places.
     pub answer: Option<String>,
     pub columns: Vec<String>,
@@ -52,6 +54,25 @@ pub struct Line<'a> {
     pub name: String,
     /// One figure per column. `None` when it was not published or not kept.
     pub cells: Vec<Option<&'a Estimate<'a>>>,
+}
+
+impl<'a> Question<'a> {
+    pub fn figures(&self) -> impl Iterator<Item = &'a Estimate<'a>> + '_ {
+        self.tables.iter().flat_map(Table::figures)
+    }
+
+    /// The sheet of the annex with most of its figures. Activities that are part of a larger
+    /// one share its sheet.
+    pub fn sheet(&self) -> &'a str {
+        let mut sheets: Vec<(&str, usize)> = Vec::new();
+        for figure in self.figures() {
+            match sheets.iter_mut().find(|(sheet, _)| *sheet == figure.sheet()) {
+                Some((_, count)) => *count += 1,
+                None => sheets.push((figure.sheet(), 1)),
+            }
+        }
+        sheets.into_iter().max_by_key(|(_, count)| *count).map_or("", |(sheet, _)| sheet)
+    }
 }
 
 impl<'a> Table<'a> {
@@ -134,7 +155,7 @@ fn tables<'a>(reads: &[Read<'a>]) -> Vec<Table<'a>> {
     groups.iter().flat_map(|(_, reads)| split(reads)).collect()
 }
 
-/// One population seen by sex, by age and by place, as far as each was published.
+/// One population seen by sex, by place and by age, as far as each was published.
 fn split<'a>(reads: &[&Read<'a>]) -> Vec<Table<'a>> {
     let names = Names::new(reads);
     let kept: Vec<&Read> = reads.iter().copied().filter(|read| !names.opposite(read)).collect();
@@ -169,6 +190,7 @@ fn split<'a>(reads: &[&Read<'a>]) -> Vec<Table<'a>> {
             unit: &first.row.unit,
             period: &first.row.period,
             split,
+            head: "Respuesta",
             answer: None,
             columns,
             rows,
@@ -188,12 +210,12 @@ fn split<'a>(reads: &[&Read<'a>]) -> Vec<Table<'a>> {
     let all_ages = if single { "Todas las edades" } else { TOTAL };
     let age = |read: &Read| read.age.clone().unwrap_or_else(|| all_ages.into());
     let place = |read: &Read| read.place.clone();
-    for (split, published, group) in [
-        (Split::Age, aged, &age as &dyn Fn(&Read) -> String),
-        (Split::Place, placed, &place as &dyn Fn(&Read) -> String),
+    for (split, published, head, group) in [
+        (Split::Place, placed, "Lugar", &place as &dyn Fn(&Read) -> String),
+        (Split::Age, aged, "Edad", &age as &dyn Fn(&Read) -> String),
     ] {
         if published && single {
-            tables.push(Table { answer: answer.clone(), ..make(split, group, &by_sex) });
+            tables.push(Table { answer: answer.clone(), head, ..make(split, group, &by_sex) });
         } else if published {
             tables.push(make(split, &|read| names.of(read), group));
         }
@@ -374,25 +396,81 @@ fn renamed(question: &str) -> String {
 /// `Participación en actividades de limpieza` and `Tiempo promedio por participante en
 /// actividades de limpieza` are two figures of the same activity.
 fn activity(question: &str) -> String {
-    const ENDS: [&str; 2] = [" (participación) (%)", " (tiempo por participante) (hh:mm)"];
+    const ENDS: [&str; 2] = ["(participación) (%)", "(tiempo por participante) (hh:mm)"];
     const STARTS: [&str; 3] = [
         "Participación en ",
         "Tiempo promedio por participante en ",
         "Tiempo por participante en ",
     ];
+    // The annex writes one of them with a typing error.
+    const FILLERS: [&str; 3] = ["actividades en ", "actividades de ", "actidades de "];
     let mut text = question;
     for end in ENDS {
-        text = text.strip_suffix(end).unwrap_or(text);
+        text = text.strip_suffix(end).unwrap_or(text).trim_end();
     }
     if let Some(rest) = STARTS.iter().find_map(|start| text.strip_prefix(start)) {
         text = rest;
-        while let Some(rest) =
-            text.strip_prefix("actividades en ").or_else(|| text.strip_prefix("actividades de "))
-        {
+        while let Some(rest) = FILLERS.iter().find_map(|filler| text.strip_prefix(filler)) {
             text = rest;
         }
     }
-    plain(text)
+    named(&plain(text)).into()
+}
+
+/// Activities of the time use survey whose name only makes sense to a statistician, or that are
+/// written in two ways.
+fn named(activity: &str) -> &str {
+    match activity {
+        "Trabajo remunerado y sus actividades conexas" => {
+            "Trabajo remunerado, con traslados y búsqueda de empleo"
+        }
+        "Trabajo remunerado (excepto producción de bienes para uso final propio)" => {
+            "Trabajo remunerado"
+        }
+        "Trabajo en producción de bienes para uso final propio de los hogares" => {
+            "Producir bienes para el propio hogar"
+        }
+        "Conexas a las actividades de trabajo remunerado"
+        | "Actividades conexas a las actividades de trabajo remunerado" => {
+            "Traslados al trabajo y búsqueda de empleo"
+        }
+        "Trabajo no remunerado y sus actividades conexas" => "Trabajo no remunerado, con traslados",
+        "Actividades conexas al trabajo no remunerado" => {
+            "Traslados y otras tareas del trabajo no remunerado"
+        }
+        "Actividades de trabajo no remunerado no clasificadas" => "Otro trabajo no remunerado",
+        "Traslados relacionados con el trabajo no remunerado" => {
+            "Traslados por el trabajo no remunerado"
+        }
+        "Carga global (total) de trabajo" => "Trabajo pago y no pago en total",
+        "Suministro de alimentos para el hogar" => {
+            "Comida del hogar, de cocinar a lavar los platos"
+        }
+        "Preparar y/o servir alimentos para el hogar" => "Preparar o servir la comida",
+        "Levantar platos, lavar la loza" | "Levantar platos, lavar loza" => "Lavar los platos",
+        "Mantenimiento de vestuario para el hogar" => "Ropa del hogar, de lavarla a repararla",
+        "Limpieza y mantenimiento para el hogar" => "Limpieza y mantenimiento del hogar",
+        "Compras y administración del hogar (no incluye traslados)" => {
+            "Compras y administración del hogar, sin traslados"
+        }
+        "Cuidado a menores de 5 años pertenecientes al hogar" => {
+            "Cuidado de menores de 5 años del hogar"
+        }
+        "Jugar con menores de 5 años pertenecientes al hogar" => {
+            "Jugar con menores de 5 años del hogar"
+        }
+        "Suministrar medicamentos, terapias o rehabilitaciones"
+        | "Suministrar medicamentos, terapias o rehabilitación" => {
+            "Dar medicamentos, terapias o rehabilitación"
+        }
+        "Apoyo no remunerado a personas del hogar" => "Apoyo a personas del hogar",
+        "Actividades de voluntariado" => "Voluntariado",
+        "Actividades de cuidado personal" => "Cuidado personal, dormir y comer",
+        "Actividades conexas a las actividades personales" => {
+            "Traslados de las actividades personales"
+        }
+        other => other,
+    }
 }
 
 /// Whom the figures describe, without the group or place each one adds.

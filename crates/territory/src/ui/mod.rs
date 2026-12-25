@@ -1,11 +1,16 @@
 //! Pages about places, the people who live in them and what could be sold there.
 
 mod compare;
+mod consumer;
 mod facts;
+mod figures;
+mod keep;
 mod map;
 mod nation;
 mod pick;
 mod place;
+pub mod saved;
+mod saving;
 mod start;
 
 use std::collections::BTreeSet;
@@ -27,6 +32,9 @@ pub fn routes() -> Routes {
         .merge(place::routes())
         .merge(nation::routes())
         .merge(compare::routes())
+        .merge(saving::routes())
+        .merge(keep::routes())
+        .merge(consumer::routes())
 }
 
 /// A page below the start of the section.

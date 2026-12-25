@@ -19,9 +19,7 @@ use super::{
 };
 use crate::{
     dane::{self, ACTIVITY, BUSINESSES, CITY_PRICES, GDP, POPULATION, POVERTY, VALUE_ADDED},
-    measures::{
-        self, INDICATORS, Reading, brief, brief_unit, dated, difference, reading, series, writer,
-    },
+    measures::{self, INDICATORS, Reading, dated, difference, reading, scaled, series},
     places::{self, Level, Place},
 };
 
@@ -370,9 +368,8 @@ fn chart(group: &Group, id: &str, field: &str, title: &str, note: &str, until: &
     if lines.iter().filter(|line| line.values.iter().any(Option::is_some)).count() < 2 {
         return html! {};
     }
-    let big = matches!(unit, "COP_per_person_current_prices" | "projected_people");
-    let note = if big { format!("{}. {note}", brief_unit(unit)) } else { note.to_owned() };
-    let write = |value: f64| if big { brief(unit, value) } else { writer(unit)(value) };
+    let (scale, write) = scaled(unit);
+    let note = scale.map_or_else(|| note.to_owned(), |scale| format!("{scale}. {note}"));
     Chart { title, note: &note, axis: "Año", format: &write }.lines(&periods, &lines)
 }
 

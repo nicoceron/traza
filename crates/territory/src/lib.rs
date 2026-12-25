@@ -18,8 +18,8 @@ mod scenario;
 mod surveys;
 mod ui;
 
-use traza_cases::Hook;
-use traza_web::{App, Routes};
+use traza_cases::{Hook, work::Evidence};
+use traza_web::{App, Html, Routes};
 
 /// Made-up rows for the tables this slice reads.
 pub const SAMPLES: &[&str] = &[
@@ -46,4 +46,8 @@ pub(crate) fn address(path: &str, pairs: &[(&str, &str)]) -> String {
 /// What statistics add to a case.
 pub struct Hooks;
 
-impl Hook for Hooks {}
+impl Hook for Hooks {
+    fn show(&self, evidence: &Evidence) -> Option<Html> {
+        ui::saved::draw(evidence)
+    }
+}

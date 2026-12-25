@@ -1,6 +1,9 @@
 CONSUMER_BRIEF_COHORT_REQUIRED	Elige al menos un grupo de personas.
 CONSUMER_BRIEF_SCOPE_INVALID	Elegiste el mismo grupo dos veces.
 CONSUMER_BRIEF_WORK_SCOPE_INVALID	El caso debe usar el mismo título y la misma pregunta que revisaste.
+KEEP_QUESTION	Escribe qué quieres decidir con estas cifras.
+KEEP_TITLE	Escribe un nombre para el caso.
+KEEP_TOPIC_REQUIRED	Elige al menos un tema.
 PROFILE_BRIEF_PLACE_REQUIRED	Elige al menos un lugar.
 PROFILE_BRIEF_SELECTION_INVALID	Esa combinación de lugares, temas y periodos no se puede comparar.
 PROFILE_BRIEF_TABLE_REQUIRED	Elige al menos un tema para comparar.

@@ -142,7 +142,7 @@ impl Indicator {
     /// The only period used for every department, so that two figures are never of two years.
     pub fn period(&self) -> String {
         match self.when {
-            When::ThisYear => time::today().year().to_string(),
+            When::ThisYear => this_year(),
             When::Latest => {
                 let periods = self.source().map(|table| table.periods(None)).unwrap_or_default();
                 periods.last().cloned().unwrap_or_default()
@@ -176,6 +176,11 @@ impl Indicator {
             .collect();
         Some((1 + others.iter().filter(|other| **other > own).count(), others.len()))
     }
+}
+
+/// The current year in Colombia, as the DANE writes a period.
+pub fn this_year() -> String {
+    time::today().year().to_string()
 }
 
 fn unit_of(table: &'static Table, field: &str) -> &'static str {
@@ -263,12 +268,19 @@ pub fn bare(unit: &str, value: Decimal) -> String {
 }
 
 /// [`bare`] for the numbers of a chart.
-pub fn writer(unit: &'static str) -> impl Fn(f64) -> String {
+pub fn writer(unit: &str) -> impl Fn(f64) -> String {
     move |value| Decimal::from_f64_retain(value).map_or_else(String::new, |value| bare(unit, value))
 }
 
+/// How a chart writes its values, and in what they are when they are shortened to fit.
+pub fn scaled(unit: &str) -> (Option<&'static str>, impl Fn(f64) -> String) {
+    let big = matches!(unit, "COP_per_person_current_prices" | "projected_people");
+    let words = big.then(|| brief_unit(unit));
+    (words, move |value| if big { brief(unit, value) } else { writer(unit)(value) })
+}
+
 /// A figure short enough for the legend of a map. [`brief_unit`] says in what it is.
-pub fn brief(unit: &'static str, value: f64) -> String {
+pub fn brief(unit: &str, value: f64) -> String {
     match unit {
         "COP_per_person_current_prices" => float(value / 1_000_000.0, 1),
         "projected_people" | "economic_units" => float(value / 1_000.0, 0),
@@ -346,6 +358,23 @@ pub fn field_name(table: &str, field: &str) -> &'static str {
     }
 }
 
+/// The figure that sums up a table when there is room for only one.
+pub fn main_field(table: &str) -> &'static str {
+    match table {
+        GDP => "current_price_per_capita_cop",
+        ACTIVITY => "department_gdp_share_percent",
+        POPULATION => "total_population",
+        BUSINESSES => "business_units_per_1000_people",
+        POVERTY => "monetary_poverty_percent",
+        CAPITAL_PRICES | CITY_PRICES | PRICES => "monthly_variation_percent",
+        VALUE_ADDED => "current_price_cop_billions",
+        WORK => "unemployment_rate_percent",
+        PRICES_NOW | PRICES_BY_DIVISION => "annual_variation_percent",
+        WHOLESALE => "median_market_change_percent",
+        _ => "",
+    }
+}
+
 /// What a table is about, for someone choosing what to compare.
 pub fn topic(table: &str) -> &'static str {
     match table {
@@ -385,9 +414,19 @@ pub fn activity(code: &str) -> &'static str {
     }
 }
 
+/// What the rows of a table are within a period.
+pub fn part_name(table: &str) -> &'static str {
+    match table {
+        ACTIVITY => "Actividad",
+        PRICES_BY_DIVISION => "Tipo de gasto",
+        WHOLESALE => "Producto",
+        _ => "Grupo",
+    }
+}
+
 /// Name of one row of a table within its period, such as an activity or a product.
-pub fn part(table: &Table, value: &str) -> String {
-    match table.id {
+pub fn part(table: &str, value: &str) -> String {
+    match table {
         ACTIVITY => activity(value).into(),
         PRICES_BY_DIVISION => sentence(value),
         _ => value.into(),
@@ -423,9 +462,10 @@ pub fn estimate(unit: &str, value: f64) -> String {
         "percent" => format!("{} %", float(value, 1)),
         "minutes_per_participant_day" => {
             let minutes = value.round() as i64;
-            match minutes / 60 {
-                0 => format!("{minutes} min"),
-                hours => format!("{hours} h {} min", minutes % 60),
+            match (minutes / 60, minutes % 60) {
+                (0, minutes) => format!("{minutes} min"),
+                (hours, 0) => format!("{hours} h"),
+                (hours, minutes) => format!("{hours} h {minutes} min"),
             }
         }
         "thousand_COP_per_acquiring_household_month" => thousands().map_or_else(String::new, cop),
