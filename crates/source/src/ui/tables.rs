@@ -43,9 +43,18 @@ pub(super) fn looked(tx: &Tx, lake: &Lake, table: &'static Table) -> Result<Look
 
 /// Columns that readers miss in the place they read a table from.
 pub(super) fn breaking(looked: &Looked) -> Vec<(&'static Table, Change)> {
-    let seen = looked.copy.as_ref().map(|copy| &copy.seen).or(looked.published.as_ref());
-    let changes = seen.map(|seen| looked.table.compare(&seen.columns).breaking);
-    changes.into_iter().flatten().map(|change| (looked.table, change)).collect()
+    let copy = looked.copy.as_ref().map(|copy| &copy.seen);
+    lost(looked.table, copy.or(looked.published.as_ref()))
+}
+
+/// Columns that readers would miss in what the source publishes now.
+pub(super) fn unpublished(looked: &Looked) -> Vec<(&'static Table, Change)> {
+    lost(looked.table, looked.published.as_ref())
+}
+
+fn lost(table: &'static Table, seen: Option<&Seen>) -> Vec<(&'static Table, Change)> {
+    let changes = seen.map(|seen| table.compare(&seen.columns).breaking);
+    changes.into_iter().flatten().map(|change| (table, change)).collect()
 }
 
 pub(super) fn kind(kind: Kind) -> &'static str {

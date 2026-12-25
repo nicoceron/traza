@@ -148,13 +148,15 @@ fn consequences(step: Step, detail: &Detail, live: bool) -> Html {
 
 /// What Traza looks at again before opening a source that it closed on its own.
 fn checks(detail: &Detail, live: bool) -> Html {
-    let open = &detail.schema_incidents;
-    let damaged = open.iter().any(|item| item.incident.first_observation.is_damage());
+    let (damaged, changed): (Vec<_>, Vec<_>) = detail
+        .schema_incidents
+        .iter()
+        .partition(|item| item.incident.first_observation.is_damage());
     let asks = !reader::tables(&detail.impact.capability_id).is_empty();
     html! {
-        @if damaged { li { "Antes de abrirla, Traza lee el archivo guardado completo. Si sigue dañado, no la abre." } }
-        @else if !open.is_empty() { li { "Antes de abrirla, Traza comprueba que estén todas las columnas que necesita. Si falta alguna, no la abre." } }
-        @if !open.is_empty() && !damaged && asks && !live {
+        @if !damaged.is_empty() { li { "Antes de abrirla, Traza lee el archivo guardado completo. Si sigue dañado, no la abre." } }
+        @if !changed.is_empty() { li { "Antes de abrirla, Traza comprueba que estén todas las columnas que necesita. Si falta alguna, no la abre." } }
+        @if !changed.is_empty() && asks && !live {
             li {
                 "Las consultas en vivo están apagadas. Si esta instalación no guarda una copia de la tabla, no se podrá comprobar. "
                 a href=(DATA) { "Ver cómo se leen los datos" }
