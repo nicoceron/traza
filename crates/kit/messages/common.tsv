@@ -1,5 +1,6 @@
 AMOUNT_INVALID	Escribe un valor válido, sin letras.
 DATE_INVALID	Escribe una fecha válida.
+DATE_PAST	Elige una fecha desde hoy.
 FIELD_REQUIRED	Completa este campo.
 FILE_REQUIRED	Elige un archivo.
 LIMIT_INVALID	Pide una cantidad dentro del límite.

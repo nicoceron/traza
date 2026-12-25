@@ -1,33 +1,50 @@
-//! What the hosted service costs, where the subscription of this workspace stands, and the way
-//! to pay for it or to cancel it.
+//! Where the plan of this workspace stands, and the way to pay for one, to change it or to
+//! cancel it.
 
 use serde::Deserialize;
-use traza_kit::{Result, time, unchecked};
+use traza_kit::{Result, fmt, time, unchecked};
 use traza_web::{
-    Caller, Form, Html, Out, Page, Query, Response, Routes, Shared, Via,
+    Caller, Fault, Form, Html, Out, Page, Query, Response, Routes, Shared, Via,
     axum::{extract::State, response::IntoResponse},
-    forms_to, html, redirect,
-    ui::{self, Mark, Section, Tone},
+    html, redirect, redirect_with,
+    ui::{self, Mark, Tone},
     viewer,
 };
 
-use super::settings;
-use crate::{
-    billing::{Account, Billing, Standing, Status},
-    checkout,
-    oidc::Provider,
+use super::{
+    plan_uses,
+    plans::{columns, comparison, conditions, dollars, rhythm},
+    settings, to_provider,
 };
+use crate::{
+    billing::{Account, Billing, Card, Standing, Status},
+    checkout::{self, Choice, Wanted},
+    members::Identity,
+    plan::{
+        self, Every, Plan, plans,
+        term::{self, Basis, State as Alive, Term, Tier},
+    },
+};
+
+const HERE: &str = "/suscripcion";
 
 pub(super) fn routes() -> Routes {
     Routes::new()
-        .page("/suscripcion", show)
+        .page(HERE, show)
+        .page("/suscripcion/cambiar", confirm)
+        .form("/suscripcion/cambiar", change)
+        .form("/suscripcion/probar", try_out)
         .form("/suscripcion/pagar", pay)
         .form("/suscripcion/gestionar", manage)
+        .form("/suscripcion/seguir", stay)
+        .form("/suscripcion/renovar", resume)
 }
 
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Asked {
+    #[serde(default)]
+    interval: Every,
     /// Set when Polar sends someone back after paying.
     retorno: Option<u8>,
 }
@@ -37,52 +54,73 @@ struct Asked {
 struct Nothing {}
 unchecked!(Asked, Nothing);
 
-const INCLUDES: [&str; 6] = [
-    "Guardar casos con su evidencia, sus tareas y sus responsables",
-    "Verificar empresas con las políticas de tu equipo",
-    "Pedir documentos a proveedores y revisarlos",
-    "Informes para descargar o compartir",
-    "Todas las personas que necesites, cada una con su rol",
-    "Claves para conectar otros programas",
-];
+/// Everything that decides what this page offers.
+struct Scene {
+    standing: Standing,
+    /// What the workspace had last, when nothing is alive.
+    last: Option<Term>,
+    /// It can still try the service without paying.
+    fresh: bool,
+    owner: bool,
+    /// Email of who pays.
+    payer: String,
+    sells: bool,
+    returning: bool,
+}
 
 async fn show(
     State(app): State<Shared>,
-    caller: std::result::Result<Caller, traza_web::Fault>,
+    caller: std::result::Result<Caller, Fault>,
     Query(asked): Query<Asked>,
 ) -> Out<Response> {
-    let caller = caller.ok();
-    let billing = app.find::<Billing>();
-    let alone = caller.as_ref().is_some_and(|caller| caller.viewer.via != Via::Session);
-    let Some(billing) = billing.filter(|_| !alone) else { return Ok(included().into_response()) };
-    let account = caller.as_ref().map(checkout::own_account).transpose()?;
-    if matches!(account, Some(None)) {
-        return Ok(covered().into_response());
-    }
-    let sells = billing.sells(false).await;
-    // Whoever is inside comes for the state of their workspace, and a visitor for the offer.
-    let (page, first, then) = match caller.zip(account.flatten()) {
-        Some((caller, account)) => {
-            let own = own(&caller, &account, sells, asked.retorno.is_some()).await?;
-            (settings("Suscripción"), own, offer())
-        }
-        None => (Page::new("Suscripción", Section::Settings), offer(), visitor(&app, sells)),
+    let caller = match (caller, app.find::<Billing>()) {
+        (Ok(caller), Some(_)) if caller.viewer.via == Via::Session => caller,
+        (Err(_), Some(_)) => return Ok(redirect("/planes")),
+        (_, _) => return Ok(included().into_response()),
     };
-    let page = page
-        .description("Traza para equipos cuesta 99 dólares al mes por organización.")
-        .lead("Consultar es gratis. La suscripción es para guardar trabajo y hacerlo en equipo.")
-        .body(html! {
-            @if billing.cfg().sandbox { (ui::note(Tone::Info, "", "Este es un ambiente de prueba. Ningún pago es real.")) }
-            div.split {
-                div.stack { (first) }
-                aside.stack { (then) }
+    let Some(account) = checkout::own_account(&caller)? else {
+        return Ok(covered().into_response());
+    };
+    let page = settings("Suscripción");
+    let billing = checkout::configured(&caller)?;
+    // Whoever is back from paying wants to know now, not what was true a minute ago.
+    let returning = asked.retorno.is_some();
+    let Ok(standing) = billing.standing(&account, returning).await else {
+        return Ok(page.body(silent()).into_response());
+    };
+    let (last, fresh, used) = caller.read(|tx| {
+        let last = term::last(tx, &account.tenant)?;
+        let identity = Identity::of(tx, &account.owner)?;
+        let fresh =
+            last.is_none() && identity.is_some_and(|one| term::untried(tx, &one).unwrap_or(false));
+        Ok((last, fresh, plan::uses(tx)?))
+    })?;
+    let scene = Scene {
+        owner: checkout::manages(&caller, &account),
+        payer: account.email,
+        sells: billing.sells(false).await,
+        standing,
+        last,
+        fresh,
+        returning,
+    };
+    let page = page.body(html! {
+        @if billing.cfg().sandbox { (ui::note(Tone::Info, "", "Este es un ambiente de prueba. Ningún pago es real.")) }
+        (state(&scene))
+        div.stack.sections id="planes" {
+            (plan_uses(&used))
+            section {
+                h2 { "Planes" }
+                (rhythm(asked.interval))
+                (columns(asked.interval, scene.own(), |plan| scene.act(plan, asked.interval)))
             }
-        });
-    let page = page.into_response();
-    Ok(match app.find::<Provider>() {
-        Some(provider) => forms_to(page, &provider.site()),
-        None => page,
-    })
+        }
+        section {
+            (ui::more("Qué trae cada plan", comparison()))
+            (ui::more("Antes de pagar", conditions()))
+        }
+    });
+    Ok(to_provider(&app, page.into_response()))
 }
 
 /// Installations that nobody charges for.
@@ -94,97 +132,21 @@ fn included() -> Page {
 
 /// Workspaces of the hosted service that its operator pays for.
 fn covered() -> Page {
-    settings("Suscripción").body(state(
-        "Acceso completo",
-        Mark::Full,
-        html! {
-            p { "Quien administra esta instalación se encarga del pago. Aquí no tienes nada que pagar." }
-        },
-    ))
-}
-
-fn offer() -> Html {
-    html! {
-        section {
-            h2 { "Traza para equipos" }
-            (ui::figures([("US$ 99", "al mes por organización")]))
-            ul { @for item in INCLUDES { li { (item) } } }
-            p { "Se renueva cada mes hasta que canceles. Polar cobra, muestra los impuestos antes de pagar y entrega el recibo. Traza no ve el número de tu tarjeta." }
-        }
-        section {
-            h2 { "Lo que no incluye" }
-            p { "Los datos son de las entidades que los publican y siguen siendo públicos. Traza no garantiza que estén completos ni al día. Comprueba en la fuente los plazos y los valores antes de presentar una oferta." }
-            p { a href="/terminos" { "Términos, cancelaciones y devoluciones" } }
-        }
-    }
-}
-
-/// For someone who has not come in.
-fn visitor(app: &Shared, sells: bool) -> Html {
-    let provider = app.find::<Provider>().map_or("tu cuenta", |provider| provider.name());
-    html! {
-        section {
-            h2 { "Empieza sin pagar" }
-            p { "Entras con " (provider) ", le pones nombre a tu espacio y lo recorres. Pagas cuando quieras guardar trabajo." }
-            @if !sells { p.muted { "Por ahora no se puede pagar. El espacio sí lo puedes abrir." } }
-            (ui::form("/entrar", html! { (ui::hidden("crear", true)) (ui::submit("Crear un espacio")) }))
-            p { a href="/entrar?volver=/suscripcion" { "Ya tengo una cuenta" } }
-        }
-    }
-}
-
-/// Where the workspace of the caller stands.
-async fn own(caller: &Caller, account: &Account, sells: bool, returning: bool) -> Result<Html> {
-    let manages = checkout::manages(caller, account);
-    let billing = checkout::configured(caller)?;
-    // Whoever is back from paying wants to know now, not what was true a minute ago.
-    let standing = match billing.standing(&account.external, returning).await {
-        Ok(standing) => standing,
-        Err(_) => {
-            return Ok(state(
-                "No se pudo consultar",
-                Mark::Due,
-                html! {
-                    p { "Polar no respondió. Si acabas de pagar, no pagues otra vez. Vuelve a mirar en unos minutos." }
-                    div.row { (ui::btn("/suscripcion", "Volver a consultar")) }
-                },
-            ));
-        }
+    let body = html! {
+        p { "Quien administra esta instalación se encarga del pago. Aquí no tienes nada que pagar." }
     };
-    Ok(if !manages {
-        state(
-            standing.status.label(),
-            mark(&standing),
-            html! {
-                p { (term(&standing)) }
-                p.muted { "Los pagos los gestiona quien abrió el espacio." }
-            },
-        )
-    } else if returning && !standing.access {
-        waiting()
-    } else {
-        state(
-            standing.status.label(),
-            mark(&standing),
-            html! {
-                p { (term(&standing)) }
-                @if standing.status == Status::Inactive && sells {
-                    (ui::form("/suscripcion/pagar", ui::submit("Suscribir este espacio")))
-                    p.muted { "Pagas en la página de Polar y vuelves aquí." }
-                } @else if standing.status == Status::Inactive {
-                    p { "Por ahora no se puede pagar. Intenta más tarde." }
-                }
-                @if standing.portal {
-                    (ui::form("/suscripcion/gestionar", html! {
-                        div.row { button.btn type="submit" { "Pagos, recibos y cancelación" } }
-                    }))
-                }
-            },
-        )
-    })
+    settings("Suscripción").body(section(Mark::Full, "Acceso completo", body))
 }
 
-fn state(title: &str, mark: Mark, body: Html) -> Html {
+fn silent() -> Html {
+    let body = html! {
+        p { "Polar no respondió. Si acabas de pagar, no pagues otra vez. Vuelve a mirar en unos minutos." }
+        div.row { (ui::btn(HERE, "Volver a consultar")) }
+    };
+    section(Mark::Due, "No se pudo consultar", body)
+}
+
+fn section(mark: Mark, title: &str, body: Html) -> Html {
     let name = viewer().map(|viewer| viewer.workspace).unwrap_or_default();
     html! {
         section id="estado" {
@@ -195,45 +157,262 @@ fn state(title: &str, mark: Mark, body: Html) -> Html {
     }
 }
 
-const fn mark(standing: &Standing) -> Mark {
-    match (standing.access, standing.canceling) {
-        (true, false) => Mark::Full,
-        (true, true) => Mark::Half,
-        _ => Mark::Due,
-    }
-}
-
-fn term(standing: &Standing) -> String {
-    let end = standing.period_end.map(|end| time::date(end.local_date())).unwrap_or_default();
-    match standing.status {
-        Status::Active if standing.canceling => {
-            format!("Ya no se renueva. Pueden guardar trabajo hasta el {end}.")
-        }
-        Status::Active => format!("Se renueva el {end}."),
-        Status::PaymentRequired => {
-            "El último pago no pasó. Actualiza la tarjeta para volver a guardar trabajo.".into()
-        }
-        Status::Inactive => {
-            "Pueden consultar todo. Para guardar trabajo falta suscribir el espacio.".into()
-        }
-    }
-}
-
 /// Polar confirms a payment a few seconds after sending the person back.
 fn waiting() -> Html {
     html! {
-        section id="estado" data-poll="4000" {
+        section id="estado" data-poll="4000" data-also="planes" {
             h2 { "Confirmando el pago" }
             p role="status" { "Polar está terminando de procesarlo. Esta parte se actualiza sola." }
-            p { "No pagues otra vez. Si en unos minutos sigue igual, revisa tu correo o " a href="/suscripcion" { "consulta el estado" } "." }
+            p { "No pagues otra vez. Si en unos minutos sigue igual, revisa tu correo o " a href=(HERE) { "consulta el estado" } "." }
         }
     }
 }
 
-async fn pay(caller: Caller, _: Form<Nothing>) -> Out<Response> {
-    Ok(redirect(checkout::checkout(&caller).await?))
+fn state(scene: &Scene) -> Html {
+    let standing = &scene.standing;
+    let status = standing.status();
+    if scene.waits() {
+        return waiting();
+    }
+    let mark = match (&standing.term, status) {
+        (_, Status::PaymentRequired) | (None, _) => Mark::Due,
+        (Some(term), _) if term.canceling || term.basis == Basis::Trial => Mark::Half,
+        _ => Mark::Full,
+    };
+    section(
+        mark,
+        status.label(),
+        html! {
+            @for line in scene.lines() { p { (line) } }
+            @if scene.owner { (scene.ways()) }
+            @else { p { "Los pagos los gestiona " (scene.payer) "." } }
+        },
+    )
+}
+
+/// `Equipo por US$ 99 al mes`
+fn paid(tier: Tier, every: Every) -> String {
+    format!("{} por {} {}", tier.plan().name, dollars(tier.usd(every)), every.label())
+}
+
+impl Scene {
+    /// Whoever pays is back from Polar, which has not confirmed the payment yet.
+    fn waits(&self) -> bool {
+        let card = self.standing.term.as_ref().is_some_and(|term| term.basis == Basis::Card);
+        self.owner && self.returning && !card && !self.standing.pending
+    }
+
+    fn own(&self) -> Option<&'static Plan> {
+        let term = self.standing.term.as_ref().filter(|term| term.basis != Basis::Trial);
+        term.and_then(|term| match term.tier {
+            Tier::Plan(plan) => Some(plan),
+            Tier::Before => None,
+        })
+    }
+
+    /// What the workspace has and until when, one sentence for each thing.
+    fn lines(&self) -> Vec<String> {
+        let Some(term) = &self.standing.term else { return vec![self.nothing()] };
+        let day = |at: traza_kit::At| time::date(at.local_date());
+        let ends = day(term.ends);
+        let name = &term.tier.plan().name;
+        let every = term.every.unwrap_or_default();
+        let mut lines = match (term.basis, term.state) {
+            (Basis::Trial, _) => vec![format!(
+                "Prueban el plan {name} hasta el {ends}. Después pueden seguir leyendo todo lo que guardaron."
+            )],
+            (Basis::Invoice, _) => {
+                vec![format!("Plan {name} hasta el {ends}, pagado con factura.")]
+            }
+            (Basis::Card, Alive::Late) => vec![format!(
+                "El último pago de {} no pasó. Actualiza la tarjeta antes del {} para que puedan seguir guardando trabajo.",
+                paid(term.tier, every),
+                day(term.until()),
+            )],
+            (Basis::Card, _) if term.canceling => vec![format!(
+                "{}. Ya no se renueva y pueden guardar trabajo hasta el {ends}.",
+                paid(term.tier, every)
+            )],
+            (Basis::Card, _) if term.next.is_some() => vec![format!("{}.", paid(term.tier, every))],
+            (Basis::Card, _) => {
+                vec![format!("{}. Se renueva el {ends}.", paid(term.tier, every))]
+            }
+        };
+        if matches!(term.tier, Tier::Before) {
+            lines.push(
+                "Es el precio de antes de los planes. Incluye todo y no tiene límites.".into(),
+            );
+        }
+        if let Some(next) = &term.next
+            && let Some(tier) = Tier::parse(&next.plan)
+        {
+            lines.push(format!("Desde el {} pasan a {}.", day(next.at), paid(tier, next.every)));
+        }
+        lines
+    }
+
+    /// Why a workspace has nothing today.
+    fn nothing(&self) -> String {
+        let kept = "Todo lo guardado se puede leer y descargar.";
+        if self.standing.pending {
+            return format!(
+                "Hay un pago pendiente. Actualiza la tarjeta para volver a guardar trabajo. {kept}"
+            );
+        }
+        match &self.last {
+            Some(term) if term.basis == Basis::Trial => format!(
+                "La prueba terminó el {}. {kept} Para guardar trabajo, elige un plan.",
+                time::date(term.ends.local_date())
+            ),
+            Some(term) => format!(
+                "El plan terminó el {}. {kept} Para guardar trabajo, elige uno.",
+                time::date(term.ends.local_date())
+            ),
+            None => "Pueden consultar todo. Para guardar trabajo, elige un plan.".into(),
+        }
+    }
+
+    /// What whoever pays can do with what they already have.
+    fn ways(&self) -> Html {
+        let term = self.standing.term.as_ref();
+        let (trial, days) = plans().trial();
+        let way = |action: &str, text: String, main: bool| {
+            html! {
+                form method="post" action=(action) { button.btn.main[main] type="submit" { (text) } }
+            }
+        };
+        html! {
+            div.row {
+                @if self.fresh { (way("/suscripcion/probar", format!("Probar {} {days} días", trial.name), true)) }
+                @if term.is_some_and(|term| term.canceling) { (way("/suscripcion/renovar", "Renovar de nuevo".into(), true)) }
+                @if let Some(term) = term.filter(|term| term.next.is_some()) {
+                    (way("/suscripcion/seguir", format!("Seguir con {}", term.tier.plan().name), false))
+                }
+                @if self.standing.portal { (way("/suscripcion/gestionar", "Pagos y recibos".into(), false)) }
+            }
+            @if !self.sells && !self.standing.pending && !self.standing.portal {
+                p { "Por ahora no se puede pagar. Intenta más tarde." }
+            }
+        }
+    }
+
+    /// What can be done with one of the plans.
+    fn act(&self, plan: &'static Plan, every: Every) -> Html {
+        let term = self.standing.term.as_ref();
+        if !self.owner || self.waits() || term.is_some_and(|term| term.basis == Basis::Invoice) {
+            return html! {};
+        }
+        let Some(term) = term.filter(|term| term.basis == Basis::Card) else {
+            if self.standing.pending || !self.sells {
+                return html! {};
+            }
+            return html! {
+                form method="post" action="/suscripcion/pagar" {
+                    (ui::hidden("plan", &plan.id))
+                    (ui::hidden("interval", every))
+                    button.btn.main[plan.id == plans().trial().0.id] type="submit" { "Pagar " (plan.name) }
+                }
+            };
+        };
+        let same = matches!(term.tier, Tier::Plan(own) if own.id == plan.id);
+        let waits =
+            term.next.as_ref().is_some_and(|next| next.plan == plan.id && next.every == every);
+        if term.state == Alive::Late || term.canceling || waits || same && term.every == Some(every)
+        {
+            return html! {};
+        }
+        let text = match (same, every) {
+            (true, Every::Year) => "Pagar por año".into(),
+            (true, Every::Month) => "Pagar por mes".into(),
+            (false, _) => format!("Cambiar a {}", plan.name),
+        };
+        ui::btn(&format!("/suscripcion/cambiar?plan={}&interval={every}", plan.id), &text)
+    }
+}
+
+/// Says what a change of plan costs before it happens.
+async fn confirm(caller: Caller, Query(wanted): Query<Wanted>) -> Out<Page> {
+    let choice = wanted.choice();
+    let (_, card) = checkout::changeable(&caller).await?;
+    let new = paid(Tier::Plan(choice.plan), choice.every);
+    Ok(settings(format!("Pasar a {}", choice.plan.name))
+        .crumb(HERE, "Suscripción")
+        .lead(format!("Hoy pagan {}.", paid(card.tier, card.every)))
+        .body(html! {
+            div.stack.narrow {
+                p { (effect(&card, choice, &new)) }
+                @if matches!(card.tier, Tier::Before) {
+                    (ui::note(Tone::Warn, "", "Pierden el precio de antes, que incluye todo sin límites. No se puede volver a él."))
+                }
+                @let fewer = plans().rank(choice.plan) < plans().rank(card.tier.plan());
+                @if fewer { p { "Lo que ya guardaron se queda, aunque pase de lo que incluye " (choice.plan.name) "." } }
+                (ui::form("/suscripcion/cambiar", html! {
+                    (ui::hidden("plan", &choice.plan.id))
+                    (ui::hidden("interval", choice.every))
+                    div.row {
+                        button.btn.main type="submit" { "Pasar a " (choice.plan.name) }
+                        (ui::btn(HERE, "Dejarlo como está"))
+                    }
+                }))
+            }
+        }))
+}
+
+fn effect(card: &Card, choice: Choice, new: &str) -> String {
+    if checkout::starts_today(card, choice) {
+        format!(
+            "El cambio es hoy. Se cobra a la misma tarjeta la diferencia con lo que ya pagaron, y desde ahí siguen con {new}."
+        )
+    } else {
+        let day = time::date(card.ends.local_date());
+        format!(
+            "Siguen con lo que tienen hasta el {day}, que ya está pago. Desde ese día pasan a {new}."
+        )
+    }
+}
+
+async fn change(caller: Caller, Form(_, wanted): Form<Wanted>) -> Out<Response> {
+    let choice = wanted.choice();
+    let (_, card) = checkout::changeable(&caller).await?;
+    let today = checkout::starts_today(&card, choice);
+    checkout::change(&caller, choice).await?;
+    let day = time::date(card.ends.local_date());
+    let told = if today {
+        format!("Listo. Ya tienen el plan {}.", choice.plan.name)
+    } else {
+        format!("Listo. El {day} pasan al plan {}.", choice.plan.name)
+    };
+    Ok(redirect_with(HERE, &told))
+}
+
+/// Starts the days without paying in a workspace that never had them.
+async fn try_out(caller: Caller, _: Form<Nothing>) -> Out<Response> {
+    let account = checkout::paying_account(&caller)?;
+    caller.write(|tx| begin(tx, &account))?;
+    let days = fmt::count(plans().trial().1, "día", "días");
+    Ok(redirect_with(HERE, format!("Listo. Tienen {days} para probar.")))
+}
+
+fn begin(tx: &traza_db::Tx, account: &Account) -> Result<()> {
+    let used = term::last(tx, &account.tenant)?.is_some();
+    let identity = Identity::of(tx, &account.owner)?.filter(|_| !used).ok_or_else(term::used)?;
+    term::begin_trial(tx, &account.tenant, &identity)
+}
+
+async fn pay(caller: Caller, Form(_, wanted): Form<Wanted>) -> Out<Response> {
+    Ok(redirect(checkout::checkout(&caller, wanted.choice()).await?))
 }
 
 async fn manage(caller: Caller, _: Form<Nothing>) -> Out<Response> {
     Ok(redirect(checkout::portal(&caller).await?))
+}
+
+async fn stay(caller: Caller, _: Form<Nothing>) -> Out<Response> {
+    checkout::stay(&caller).await?;
+    Ok(redirect_with(HERE, "Listo. El plan sigue como estaba."))
+}
+
+async fn resume(caller: Caller, _: Form<Nothing>) -> Out<Response> {
+    checkout::resume(&caller).await?;
+    Ok(redirect_with(HERE, "Listo. El plan se vuelve a renovar."))
 }

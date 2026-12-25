@@ -1,6 +1,7 @@
 //! Messages about every case of a workspace, for whoever does not want to choose them one by
 //! one. A rule subscribes each case the first time that something happens to it.
 
+use traza_access::plan;
 use traza_db::{Key, Tx};
 use traza_kit::{At, Error, Result, rusqlite::Row};
 
@@ -83,6 +84,7 @@ pub fn create(
             "Ese secreto ya se mostró una vez. Si no lo guardaste, retira el aviso y crea otro.",
         ));
     }
+    plan::notices(tx)?;
     let live = tx.count(
         "SELECT COUNT(*) FROM webhook_rule WHERE tenant_id = ? AND revoked_at IS NULL",
         [tenant],

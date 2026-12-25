@@ -3,6 +3,7 @@
 use std::io;
 
 use http::header;
+use traza_access::plan;
 use traza_kit::{Result, text, time};
 use traza_web::{
     Caller, Out, Response,
@@ -36,18 +37,18 @@ pub async fn csv(caller: Caller, RawQuery(query): RawQuery) -> Out<Response> {
     let layer = known(asked.one("layer").unwrap_or_default())?;
     let offers = Offers::read(&caller)?;
     let scene = Scene::read(&caller, &offers, View::read(&asked, layer)).await?;
+    let rows = rows(&scene);
+    caller.write(|tx| plan::download(tx, rows.len()))?;
     let place = text::slug(&pick::whereabouts(layer.city, scene.zone.as_deref()));
     let name = format!("attachment; filename=\"traza-{}-{place}.csv\"", layer.id);
     let kind = "text/csv; charset=utf-8".to_owned();
     let headers = [(header::CONTENT_TYPE, kind), (header::CONTENT_DISPOSITION, name)];
-    Ok((headers, write(&scene)?).into_response())
+    Ok((headers, write(&scene, rows)?).into_response())
 }
 
-/// Columns separated with a semicolon and decimals with a comma, as spreadsheets in Spanish
-/// expect. The mark at the beginning tells them that the text is UTF-8.
-fn write(scene: &Scene) -> Result<Vec<u8>> {
-    let mut lines = vec![HEADER.map(str::to_owned)];
-    about(scene, &mut lines);
+/// Every figure of the view.
+fn rows(scene: &Scene) -> Vec<Line> {
+    let mut lines = Vec::new();
     let [first, second] = reading::places(scene);
     match &scene.first {
         Some((found, _)) => {
@@ -61,6 +62,15 @@ fn write(scene: &Scene) -> Result<Vec<u8>> {
         let value = decimal(metres.round());
         lines.push([place, named.kind.clone(), named.name.clone(), value, "m".into()]);
     }
+    lines
+}
+
+/// Columns separated with a semicolon and decimals with a comma, as spreadsheets in Spanish
+/// expect. The mark at the beginning tells them that the text is UTF-8.
+fn write(scene: &Scene, rows: Vec<Line>) -> Result<Vec<u8>> {
+    let mut lines = vec![HEADER.map(str::to_owned)];
+    about(scene, &mut lines);
+    lines.extend(rows);
     let mut out = csv::WriterBuilder::new().delimiter(b';').from_writer(Vec::from("\u{feff}"));
     for line in lines {
         out.write_record(line.map(|cell| text::harmless(&cell))).map_err(io::Error::from)?;

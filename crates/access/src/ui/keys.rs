@@ -11,7 +11,10 @@ use traza_web::{
 };
 
 use super::{once, settings};
-use crate::accounts::{self, Blocked, CreateAccount, RevokeAccount, Scope, ServiceAccount};
+use crate::{
+    accounts::{self, Blocked, CreateAccount, RevokeAccount, Scope, ServiceAccount},
+    plan::programs,
+};
 
 pub(super) fn routes() -> Routes {
     Routes::new()
@@ -128,6 +131,7 @@ fn reason(label: &str) -> ui::Field {
 
 async fn new(caller: Caller) -> Out<Page> {
     caller.require("service_account:manage")?;
+    caller.read(programs)?;
     let choices: Vec<_> = Scope::ALL
         .iter()
         .filter(|scope| caller.can(scope.as_str()))

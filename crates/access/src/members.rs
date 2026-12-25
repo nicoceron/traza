@@ -6,7 +6,12 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use traza_db::{Row, Tx, permissions_for, rusqlite};
 use traza_kit::{At, Check, Error, Result, Rule, canonical, choice, rule};
 
-use crate::{invites, link, local::OWNER, session};
+use crate::{
+    invites, link,
+    local::OWNER,
+    plan::{self, Measure},
+    session,
+};
 
 choice! {
     /// What a person may do in a workspace.
@@ -75,6 +80,20 @@ pub(crate) struct Identity {
     pub subject: String,
     pub email: String,
     pub name: Option<String>,
+}
+
+impl Identity {
+    /// Who a member is for the sign-in provider.
+    pub fn of(tx: &Tx, principal: &str) -> Result<Option<Self>> {
+        tx.one(
+            "SELECT issuer, subject, email FROM identity_membership WHERE principal_id = ?",
+            [principal],
+            |row| {
+                let (issuer, subject) = (row.get(0)?, row.get(1)?);
+                Ok(Self { issuer, subject, email: row.get(2)?, name: None })
+            },
+        )
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -202,6 +221,9 @@ pub fn update(tx: &Tx, principal: &str, body: &UpdateMember) -> Result<Member> {
     if steps_down {
         keeps_owner(tx, principal)?;
         keeps_admin(tx, principal)?;
+    }
+    if body.active && !member.active {
+        plan::admit(tx, Measure::People, 1)?;
     }
     set(tx, &member, body.role, body.active)
 }

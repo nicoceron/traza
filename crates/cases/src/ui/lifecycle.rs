@@ -1,6 +1,6 @@
 //! Until when each case is kept, who may open it and what must not be deleted.
 
-use chrono::{NaiveDate, NaiveTime, TimeDelta};
+use chrono::{NaiveDate, TimeDelta};
 use serde::Deserialize;
 use traza_db::{AuditEvent, Names};
 use traza_kit::{At, Error, Str, choice, fmt, time, unchecked};
@@ -44,11 +44,6 @@ pub fn lifecycle_tabs() -> Html {
 /// Last day, in Colombia, that something kept until `at` can still be opened.
 fn last_day(at: At) -> NaiveDate {
     (at - TimeDelta::seconds(1)).local_date()
-}
-
-/// The instant when `day` ends in Colombia.
-fn end_of(day: NaiveDate) -> At {
-    At::new(day.and_time(NaiveTime::MIN).and_utc()) + TimeDelta::hours(24 + 5)
 }
 
 /// `Hasta el 24 dic 2026`, and whether that day has passed.
@@ -470,7 +465,7 @@ async fn change(
         let body = ChangeLifecycle {
             expected_version: form.version,
             access: form.access,
-            retain_until: if same { kept } else { form.until.map(end_of) },
+            retain_until: if same { kept } else { form.until.map(At::end_of) },
             reason: form.reason,
         };
         lifecycle::update(tx, &case, &body, &key)

@@ -82,9 +82,7 @@ export async function readNow(page: Page, watch: string) {
   const readings = page.locator("details.more", { hasText: /lectura/ }).locator("tbody tr");
   const before = await readings.count();
   await press(page, "Leer ahora");
-  await expect.poll(async () => {
-    await page.goto(watch);
-    return readings.count();
-  }, { timeout: 45_000 }).toBeGreaterThan(before);
+  // The page looks for the result by itself while the lists are read.
+  await expect.poll(() => readings.count(), { timeout: 45_000 }).toBeGreaterThan(before);
   await read(page);
 }

@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use http::header;
 use serde::Deserialize;
 use serde_json::Value;
+use traza_access::plan;
 use traza_db::Key;
 use traza_kit::{Error, Result, time, unchecked};
 use traza_net::{Lake, lake::sql};
@@ -140,6 +141,7 @@ async fn file(caller: Caller, Form(_, asked): Form<Asked>) -> Out<Response> {
         ..Limits::default()
     };
     let answer = query::execute(&caller, &asked.request(limits)).await?;
+    caller.write(|tx| plan::download(tx, answer.rows.len()))?;
     let name = format!("attachment; filename=\"traza-consulta-{}.{format}\"", time::today());
     let headers = [
         (header::CONTENT_TYPE, format.media_type().to_owned()),
@@ -283,7 +285,7 @@ impl Desk {
             section {
                 (answer::draw(answer, tables))
                 @if !answer.rows.is_empty() {
-                    form.row method="post" action={ (PATH) "/archivo" } data-native {
+                    form.row method="post" action={ (PATH) "/archivo" } {
                         (ui::hidden("sql", &self.sql))
                         @for name in &self.wanted {
                             (ui::hidden("dato[]", name))

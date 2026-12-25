@@ -1,12 +1,13 @@
 //! What Traza would do with each company, before anything starts.
 
+use traza_access::plan::Compared;
 use traza_cases::{policy::Policy, ui::href};
 use traza_kit::{Result, error::explain, fmt, nit};
 use traza_market::{
     companies::{Company, place_of},
     names,
 };
-use traza_source::budget::{Admission, admission};
+use traza_source::budget::{Admission, admission_of};
 use traza_web::{
     Caller, Html, Page, html,
     ui::{self, Choice, Tone},
@@ -32,8 +33,7 @@ pub fn page(
     policies: &[Policy],
     moved: bool,
 ) -> Result<Page> {
-    let goes = plan.count(Fate::goes);
-    let quota = caller.read(|tx| admission(tx, goes.max(1) as i64))?;
+    let quota = caller.read(|tx| admission_of(tx, &compared(plan)))?;
     let written = fmt::count(plan.rows.len() as i64, "empresa", "empresas");
     let lead = if form.file.is_empty() { written } else { format!("{}, {written}", form.file) };
     Ok(inner("Revisa antes de empezar", BATCHES).crumb(NEW, "Revisar varias").lead(lead).body(html! {
@@ -59,6 +59,13 @@ pub fn page(
             (confirm(form, plan, policies, &quota))
         }
     }))
+}
+
+/// The companies that would be compared, as the plan of the workspace counts them.
+fn compared(plan: &Plan) -> Vec<Compared> {
+    let rows = plan.rows.iter().filter(|row| row.fate.goes());
+    rows.map(|row| Compared::new(row.name.as_deref().unwrap_or_default(), row.nit.as_deref()))
+        .collect()
 }
 
 /// A directory that did not answer may be why a company is missing.
@@ -242,7 +249,9 @@ fn confirm(form: &Asked, plan: &Plan, policies: &[Policy], quota: &Admission) ->
 /// Says beforehand that the limit of the month is not enough.
 fn limit(quota: &Admission, goes: usize) -> Html {
     let Some(refusal) = &quota.refusal else { return html! {} };
-    let left = (refusal.limit - refusal.consumed - refusal.reserved).max(0);
+    // Companies that the plan already counted this month are not among the required ones.
+    let left = (refusal.limit - refusal.consumed - refusal.reserved).max(0)
+        + (goes as i64 - refusal.required).max(0);
     ui::note(
         Tone::Warn,
         "El límite de consumo de este mes no alcanza",

@@ -1,11 +1,11 @@
 //! Limits a workspace sets on what it spends each month.
 
 use serde::{Deserialize, Serialize};
+use traza_access::plan::{self, Compared, Measure, Use};
 use traza_db::{Event, Key, Tx, sealed};
-use traza_kit::{At, Check, Error, Identifier, Page, Result, Rule, Str, choice, rule};
+use traza_kit::{At, Check, Error, Identifier, Month, Page, Result, Rule, Str, choice, rule};
 
 use crate::{
-    month::Month,
     record::{self, Sealed},
     usage::{Payer, Refusal, Workflow},
 };
@@ -16,6 +16,8 @@ pub(crate) const MOST: i64 = 1_000_000;
 
 /// What a refused run says about itself.
 pub(crate) const EXHAUSTED: &str = "USAGE_BUDGET_EXHAUSTED";
+/// The limit that comes with the plan of the workspace, beside the ones that it sets itself.
+pub(crate) const PLAN: &str = "budget:plan:billable_units";
 
 choice! {
     pub enum Scope {
@@ -169,7 +171,26 @@ pub(crate) fn statuses(tx: &Tx, month: Month) -> Result<Vec<Status>> {
 }
 
 fn status(tx: &Tx, budget: Budget, month: Month, except: &str) -> Result<Status> {
-    let (tenant, credential) = (tx.tenant()?, budget.credential_id.as_deref());
+    let credential = budget.credential_id.as_deref();
+    let (consumed, reserved) = spent(tx, credential, budget.metric, month, except)?;
+    let remaining = budget.limit.map(|limit| (limit - consumed - reserved).max(0));
+    let state = match remaining {
+        None => Standing::Open,
+        Some(0) => Standing::Exhausted,
+        Some(_) => Standing::Within,
+    };
+    Ok(Status { budget, period: month.to_string(), consumed, reserved, remaining, state })
+}
+
+/// What a month has used, and what the runs that have not finished may still use.
+fn spent(
+    tx: &Tx,
+    credential: Option<&str>,
+    metric: Metric,
+    month: Month,
+    except: &str,
+) -> Result<(i64, i64)> {
+    let tenant = tx.tenant()?;
     let used = tx.one(
         "SELECT COALESCE(SUM(units), 0), COALESCE(SUM(outcome <> 'refused'), 0)
          FROM usage_attempt
@@ -178,21 +199,31 @@ fn status(tx: &Tx, budget: Budget, month: Month, except: &str) -> Result<Status>
         |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
     )?;
     let (units, attempts) = used.unwrap_or_default();
-    let consumed = if budget.metric == Metric::Units { units } else { attempts };
+    let consumed = if metric == Metric::Units { units } else { attempts };
     // A run that never reported still was an attempt, but it will not cost a unit.
     let reserved = tx.count(
         "SELECT COUNT(*) FROM usage_reservation
          WHERE tenant_id = ?1 AND (expires_key > ?2 OR ?5) AND logical_key <> ?3
            AND (?4 IS NULL OR credential_id = ?4)",
-        (tenant, tx.now(), except, credential, budget.metric == Metric::Attempts),
+        (tenant, tx.now(), except, credential, metric == Metric::Attempts),
     )?;
-    let remaining = budget.limit.map(|limit| (limit - consumed - reserved).max(0));
-    let state = match remaining {
-        None => Standing::Open,
-        Some(0) => Standing::Exhausted,
-        Some(_) => Standing::Within,
-    };
-    Ok(Status { budget, period: month.to_string(), consumed, reserved, remaining, state })
+    Ok((consumed, reserved))
+}
+
+/// Why `required` companies more do not fit in the plan of the workspace.
+pub(crate) fn beyond_plan(tx: &Tx, checks: &Use, required: i64) -> Refusal {
+    Refusal {
+        code: EXHAUSTED.into(),
+        budget_id: PLAN.into(),
+        scope: Scope::Workspace.as_str().into(),
+        credential_id: None,
+        metric: Metric::Units.as_str().into(),
+        period: Month::of(tx.now()).to_string(),
+        limit: checks.most.unwrap_or_default(),
+        consumed: checks.used,
+        reserved: 0,
+        required,
+    }
 }
 
 /// The first budget that does not have room for `required` more.
@@ -216,10 +247,22 @@ pub(crate) fn refusal(budgets: &[Status], required: i64) -> Option<Refusal> {
 
 /// Whether `units` runs of this person would fit now. Each run is checked again when it starts.
 pub fn admission(tx: &Tx, units: i64) -> Result<Admission> {
+    admitted(tx, units, units)
+}
+
+/// The same for these companies, of which the plan only counts the new ones of the month.
+pub fn admission_of(tx: &Tx, companies: &[Compared]) -> Result<Admission> {
+    admitted(tx, companies.len() as i64, plan::uncounted(tx, companies)?)
+}
+
+fn admitted(tx: &Tx, units: i64, new: i64) -> Result<Admission> {
     tx.require("case:write")?;
     let by = Payer::of(tx, Workflow::Interactive)?;
     let mut budgets = applicable(tx, by.credential.as_deref(), "")?;
-    let refusal = refusal(&budgets, units);
+    let checks = plan::room(tx, Measure::Checks)?;
+    let plan = checks.filter(|checks| checks.left().is_some_and(|left| new > left));
+    let refusal =
+        refusal(&budgets, units).or_else(|| plan.map(|checks| beyond_plan(tx, &checks, new)));
     budgets.truncate(10);
     Ok(Admission {
         period: Month::of(tx.now()).to_string(),

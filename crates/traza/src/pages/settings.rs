@@ -18,10 +18,12 @@ struct Entry {
     title: &'static str,
     about: &'static str,
     permission: Option<&'static str>,
+    /// It only means something where the workspaces pay for themselves.
+    sold: bool,
 }
 
 const fn entry(href: &'static str, title: &'static str, about: &'static str) -> Entry {
-    Entry { href, title, about, permission: None }
+    Entry { href, title, about, permission: None, sold: false }
 }
 
 const fn guarded(
@@ -30,7 +32,11 @@ const fn guarded(
     about: &'static str,
     permission: &'static str,
 ) -> Entry {
-    Entry { href, title, about, permission: Some(permission) }
+    Entry { href, title, about, permission: Some(permission), sold: false }
+}
+
+const fn sold(entry: Entry) -> Entry {
+    Entry { sold: true, ..entry }
 }
 
 const GROUPS: &[(&str, &[Entry])] = &[
@@ -38,13 +44,19 @@ const GROUPS: &[(&str, &[Entry])] = &[
         "Tu espacio",
         &[
             entry("/team", "Equipo", "Quién entra y qué puede hacer cada persona."),
-            entry("/suscripcion", "Suscripción", "Tu plan, tus facturas y cómo cancelarlo."),
+            sold(entry("/suscripcion", "Suscripción", "Tu plan, tus recibos y cómo cancelarlo.")),
             guarded(
                 "/usage",
                 "Uso",
                 "Cuánto ha consumido tu equipo y cuánto le queda.",
                 "usage:read",
             ),
+            sold(guarded(
+                "/ajustes/clientes",
+                "Clientes",
+                "Quién abrió un espacio, qué plan tiene y hasta cuándo.",
+                "organization:create",
+            )),
             guarded(
                 "/integrations",
                 "Integraciones",
@@ -125,7 +137,10 @@ const GROUPS: &[(&str, &[Entry])] = &[
 
 async fn settings(caller: Caller) -> Out<Page> {
     let local = caller.cfg.mode == Mode::Local;
-    let shown = |entry: &&Entry| entry.permission.is_none_or(|needed| caller.can(needed));
+    let sells = traza_access::sells(&caller);
+    let shown = |entry: &&Entry| {
+        entry.permission.is_none_or(|needed| caller.can(needed)) && (sells || !entry.sold)
+    };
     Ok(Page::new("Ajustes", Section::Settings).body(html! {
         @for (title, entries) in GROUPS {
             @if entries.iter().any(|entry| shown(&entry)) {

@@ -1,6 +1,7 @@
 //! What the official lists say about a company. A list that could not be read is kept as such,
 //! because it never means that the company is not in it.
 
+use traza_db::Actor;
 use traza_kit::{At, Error, Result, digest, error::explain};
 use traza_market::{
     Subject,
@@ -16,9 +17,9 @@ use crate::{
     run::turn::Outcome,
 };
 
-pub async fn read(app: &App, ask: &Ask) -> Result<Outcome> {
+pub async fn read(app: &App, actor: &Actor, ask: &Ask) -> Result<Outcome> {
     let subject = subject(app, ask).await?;
-    let screened = screen(app, &subject).await?;
+    let screened = screen(app, actor, &subject).await?;
     let asked: Vec<&Answer> =
         screened.lists.iter().filter(|answer| answer.state != State::Other).collect();
     let unread = asked.iter().filter(|answer| answer.state == State::Unread).count();

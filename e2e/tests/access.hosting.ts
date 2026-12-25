@@ -3,9 +3,10 @@
  * in it. Each spec calls `hosting()` and gets an installation of its own.
  */
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
-import { CLIENT, paymentService, SELLER, signInService } from "./access.providers.js";
+import { paymentService, SELLER, selling } from "./access.payments.js";
+import { CLIENT, signInService } from "./access.providers.js";
 import { installation, type Installation } from "./access.servers.js";
-import { button, heading, role, unique } from "./access.steps.js";
+import { button, heading, note, role, unique } from "./access.steps.js";
 
 export let signIn: Awaited<ReturnType<typeof signInService>>;
 export let payments: Awaited<ReturnType<typeof paymentService>>;
@@ -31,8 +32,8 @@ export const test = base.extend<{ visitor: () => Promise<Page> }>({
   },
 });
 
-/** Starts the installation of a spec and stops it at the end. */
-export function hosting() {
+/** Starts the installation of a spec, with what it adds to the usual one, and stops it at the end. */
+export function hosting(more: { settings?: Record<string, string>; samples?: boolean } = {}) {
   test.beforeAll(async () => {
     test.setTimeout(300_000);
     signIn = await signInService();
@@ -42,13 +43,10 @@ export function hosting() {
       TRAZA_OIDC_CLIENT_ID: CLIENT.id,
       TRAZA_OIDC_CLIENT_SECRET: CLIENT.secret,
       TRAZA_OIDC_NAME: "Prueba",
-      TRAZA_POLAR_ENVIRONMENT: "sandbox",
-      TRAZA_POLAR_URL: `${payments.origin}/v1/`,
-      TRAZA_POLAR_ORGANIZATION: SELLER.organization,
-      TRAZA_POLAR_PRODUCT: SELLER.product,
-      TRAZA_POLAR_TOKEN: SELLER.token,
-      TRAZA_POLAR_WEBHOOK: SELLER.webhook,
+      ...selling(payments.origin),
+      ...more.settings,
     });
+    if (more.samples) await traza.supply("ejemplo");
   });
 
   test.afterAll(async () => {
@@ -61,6 +59,7 @@ export function hosting() {
     signIn.honest();
     signIn.answers(true);
     payments.answers(true);
+    payments.pays(true);
   });
 }
 
@@ -87,7 +86,7 @@ export async function enter(page: Page, account: string) {
   await confirm(page, account);
 }
 
-/** Opens a workspace that has not paid and leaves its owner inside. */
+/** Opens a workspace with its days of trial and leaves its owner inside. */
 export async function openSpace(page: Page, name = "Ana Gómez") {
   const account = email("ana");
   const workspace = `Papeles ${unique()}`;
@@ -97,18 +96,29 @@ export async function openSpace(page: Page, name = "Ana Gómez") {
   await page.getByLabel("Nombre del espacio").fill(workspace);
   await page.getByRole("checkbox").check();
   await button(page, "Crear el espacio").click();
-  await expect(heading(page, workspace)).toBeVisible();
+  await expect(note(page, "Tienes 14 días del plan Equipo para probar.")).toBeVisible();
   return { account, workspace };
 }
 
-export async function pay(page: Page) {
+/** Pays for a plan and waits until Traza knows. */
+export async function pay(page: Page, plan = "Equipo", every = "Por mes") {
   await page.goto("/suscripcion");
-  await button(page, "Suscribir este espacio").click();
+  if (every !== "Por mes") await page.getByRole("link", { name: every }).click();
+  await button(page, `Pagar ${plan}`).click();
   await expect(heading(page, "Pagar Traza")).toBeVisible();
   await button(page, "Pagar").click();
   await expect(heading(page, "Confirmando el pago")).toBeVisible();
   expect(await payments.approve()).toBe(200);
   await expect(page.getByText("Activa", { exact: true })).toBeVisible({ timeout: 20_000 });
+}
+
+/** The trial and what was paid ended long ago, and nobody paid again. */
+export async function lapse(page: Page) {
+  payments.stop();
+  traza.pass(60);
+  expect(await payments.tell()).toBe(200);
+  await page.goto("/suscripcion");
+  await expect(page.getByText("Sin plan", { exact: true })).toBeVisible();
 }
 
 export async function paidSpace(page: Page, name = "Ana Gómez") {

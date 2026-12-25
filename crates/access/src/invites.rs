@@ -8,6 +8,7 @@ use traza_kit::{At, Check, Error, Result, Rule, rule, sha256};
 
 use crate::{
     members::{self, Email, Identity, Role},
+    plan::{self, Measure},
     session::event,
     workspace,
 };
@@ -124,6 +125,7 @@ pub(crate) fn write(tx: &Tx, tenant: &str, body: &InviteMember) -> Result<Invite
         )
         .on("email"));
     }
+    plan::admit_in(tx, tenant, Measure::People, 1).map_err(|error| error.on("email"))?;
     let token = Pepper::token();
     let id = tx.id("invite");
     tx.run(
@@ -250,6 +252,13 @@ pub(crate) fn accept(tx: &Tx, digest: &str, identity: &Identity) -> Result<(Stri
         ));
     }
     let tenant = invite.tenant_id;
+    // Whoever comes was already counted when they were invited, but the plan may be smaller now.
+    plan::admit_in(tx, &tenant, Measure::People, 0).map_err(|_| {
+        Error::forbidden(
+            "INVITATION_WITHOUT_ROOM",
+            "El plan de ese espacio ya no alcanza para más personas. Avísale a quien te invitó.",
+        )
+    })?;
     let principal = match members::of(tx, &tenant, identity)? {
         Some(member) if member.active => member.principal_id,
         Some(member) => {

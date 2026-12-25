@@ -4,7 +4,8 @@ use std::fmt;
 
 use chrono::{Datelike, Months, NaiveDate, TimeDelta, TimeZone, Utc};
 use serde::{Deserialize, Serialize};
-use traza_kit::{At, time};
+
+use crate::{At, time};
 
 /// A month such as `2026-12`, from its first midnight in Colombia to the next one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

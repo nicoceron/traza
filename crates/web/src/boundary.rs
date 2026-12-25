@@ -20,7 +20,8 @@ use tokio::{net::TcpListener, sync::Semaphore};
 use traza_kit::{Error, Identifier, Kind, Result};
 
 use crate::{
-    Fault, Flash, Req, Routes, Shared, assets, failures, flash, jobs, limits::SlidingWindow, ui,
+    Fault, Flash, Req, Routes, Shared, Via, assets, failures, flash, jobs, limits::SlidingWindow,
+    ui,
 };
 
 /// Largest JSON or form body. Upload routes set their own.
@@ -181,10 +182,13 @@ async fn admit<'a>(
     }
     context.flash = Flash::read(&parts.headers);
     context.viewer = app.identify(parts, &context.trace)?;
-    if !parts.method.is_safe()
-        && let Some(viewer) = &context.viewer
-    {
-        app.admits(viewer, &context.path)?;
+    if let Some(viewer) = &context.viewer {
+        if !parts.method.is_safe() {
+            app.admits(viewer, &context.path)?;
+        }
+        if viewer.via == Via::Bearer {
+            app.counts(viewer, &context.path)?;
+        }
     }
     Ok(slot)
 }

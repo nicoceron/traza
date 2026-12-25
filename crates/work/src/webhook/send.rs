@@ -7,6 +7,7 @@ use futures::{StreamExt, stream};
 use hmac::{Hmac, KeyInit, Mac};
 use serde_json::json;
 use sha2::Sha256;
+use traza_access::plan;
 use traza_db::{Actor, Tx};
 use traza_kit::{At, Error, Result, canonical, sha256};
 use traza_net::{Delivery as Answer, Failure};
@@ -203,6 +204,9 @@ fn claim(tx: &Tx, id: &str) -> Result<Option<Turn>> {
         && authorized(tx, &owner.created_by, &owner.case_id).is_ok();
     if !allowed {
         return stop(tx, id, State::Cancelled, "WEBHOOK_AUTHORITY_REVOKED").map(|()| None);
+    }
+    if !plan::allowance(tx)?.notices() {
+        return stop(tx, id, State::Cancelled, "PLAN_WITHOUT_NOTICES").map(|()| None);
     }
     let turn = Turn {
         delivery: id.to_owned(),

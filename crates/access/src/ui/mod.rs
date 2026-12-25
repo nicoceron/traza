@@ -1,22 +1,26 @@
 //! Pages about people, keys and payments.
 
+mod clients;
 mod enter;
 mod invites;
 mod keys;
 mod legal;
 mod person;
+mod plans;
 mod start;
 mod subscription;
 mod team;
+mod uses;
 
 use traza_web::{
-    Caller, Html, Page, Routes, Via, html,
+    App, Caller, Html, Page, Response, Routes, Via, forms_to, html,
     ui::{self, Section},
 };
 
 use crate::oidc::Provider;
 
 pub use keys::integration_tabs;
+pub use uses::plan_uses;
 
 pub(crate) fn routes() -> Routes {
     Routes::new()
@@ -26,7 +30,9 @@ pub(crate) fn routes() -> Routes {
         .merge(person::routes())
         .merge(invites::routes())
         .merge(keys::routes())
+        .merge(plans::routes())
         .merge(subscription::routes())
+        .merge(clients::routes())
         .merge(legal::routes())
 }
 
@@ -64,6 +70,14 @@ impl Entrance {
         } else {
             Self::Link
         }
+    }
+}
+
+/// Lets the forms of a page end at the sign-in provider of this installation.
+fn to_provider(app: &App, page: Response) -> Response {
+    match app.find::<Provider>() {
+        Some(provider) => forms_to(page, &provider.site()),
+        None => page,
     }
 }
 

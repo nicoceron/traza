@@ -1,7 +1,7 @@
 //! A new notice: which program hears about what, and the secret that it keeps.
 
 use serde::Deserialize;
-use traza_access::ui::once;
+use traza_access::{plan, ui::once};
 use traza_cases::Cases;
 use traza_kit::{Str, unchecked};
 use traza_web::{
@@ -48,6 +48,7 @@ pub(super) async fn new(caller: Caller, Query(about): Query<About>) -> Out<Page>
     caller.require(MANAGE)?;
     let (cases, courier) = (caller.get::<Cases>(), caller.get::<Courier>());
     let (addresses, work) = caller.read(|tx| {
+        plan::notices(tx)?;
         let work = about.caso.as_deref().map(|case| cases.get(tx, case, None)).transpose()?;
         Ok((courier.addresses(tx)?, work))
     })?;

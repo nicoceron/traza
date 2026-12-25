@@ -8,6 +8,7 @@ use traza_web::{App, Gate, Req, Via, Viewer};
 use crate::{
     bearer,
     billing::Billing,
+    plan,
     session::{self, Jar, Session},
     workspace,
 };
@@ -22,12 +23,15 @@ pub struct LinkGate;
 
 impl Gate for HostedGate {
     fn identify(&self, app: &App, request: &Parts, trace: &str) -> Result<Option<Viewer>> {
-        let viewer = identify(app, request, trace)?;
-        Ok(viewer.map(|viewer| Viewer { suspended: Billing::suspended(app, &viewer), ..viewer }))
+        Ok(identify(app, request, trace)?.map(|viewer| Billing::look(app, viewer)))
     }
 
     fn admits(&self, app: &App, viewer: &Viewer, path: &str) -> Result<()> {
         Billing::admits(app, viewer, path)
+    }
+
+    fn counts(&self, app: &App, viewer: &Viewer, path: &str) -> Result<()> {
+        plan::count_call(app, viewer, path)
     }
 
     fn works(&self, app: &App, tenant: &str) -> bool {
@@ -94,5 +98,6 @@ fn viewer(tx: &Tx, session: &Session) -> Result<Viewer> {
         via: Via::Session,
         csrf: Some(session.csrf.clone()),
         suspended: false,
+        news: None,
     })
 }

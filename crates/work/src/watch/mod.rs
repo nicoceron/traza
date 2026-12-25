@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use chrono::TimeDelta;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use traza_access::plan::{self, Measure};
 use traza_cases::{
     Cases,
     folder::VISIBLE,
@@ -315,6 +316,9 @@ pub fn board(tx: &Tx, limit: usize) -> Result<Vec<Watch>> {
 
 fn open(tx: &Tx, content: Content, next_due: At) -> Result<Watch> {
     let tenant = tx.tenant()?;
+    if content.enabled {
+        plan::admit(tx, Measure::Watched, 1)?;
+    }
     let watch = Watch {
         content,
         watch_id: tx.id("watch"),
@@ -364,6 +368,9 @@ pub fn update(tx: &Tx, cases: &Cases, id: &str, body: &Update, key: &Key) -> Res
             "WATCH_SUBJECT_IMMUTABLE",
             "Un seguimiento no cambia de caso. Crea uno nuevo para la otra empresa.",
         ));
+    }
+    if body.content.enabled && !before.watch.content.enabled {
+        plan::admit(tx, Measure::Watched, 1)?;
     }
     let watch = replace(tx, before, |watch| {
         watch.content = body.content.clone();

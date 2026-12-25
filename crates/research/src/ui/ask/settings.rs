@@ -1,9 +1,8 @@
 //! Turns the assistant on and off, and says how much it may spend.
 
 use serde::Deserialize;
-use traza_kit::{Check, Error, Result, Rule, Str, fmt, unchecked};
+use traza_kit::{Check, Error, Month, Result, Rule, Str, fmt, unchecked};
 use traza_net::Lake;
-use traza_source::month::Month;
 use traza_web::{
     Caller, Form, Html, Out, Page, Response, Routes, html, redirect_with,
     ui::{self, Choice, Section},

@@ -18,6 +18,7 @@ pub mod local;
 mod login;
 mod members;
 mod oidc;
+pub mod plan;
 mod session;
 mod settings;
 mod team;
@@ -33,6 +34,11 @@ pub use api::routes;
 pub use hosted::{HostedGate, LinkGate};
 pub use local::LocalGate;
 pub use settings::{Settings, settings};
+
+/// Whether the workspaces of this installation pay for themselves.
+pub fn sells(app: &App) -> bool {
+    app.find::<billing::Billing>().is_some()
+}
 
 /// Adds the services of this crate. The [`Settings`] of the installation, when it has any, are
 /// already registered in `app`.
@@ -52,7 +58,12 @@ pub fn install(app: App) -> App {
         app = app.with(oidc::Provider::new(cfg).expect("encrypted connections are available"));
     }
     if let Some(cfg) = polar {
-        app = app.with(billing::Billing::new(cfg).expect("encrypted connections are available"));
+        let billing = billing::Billing::new(cfg, app.db.clone());
+        app = app.with(billing.expect("encrypted connections are available")).job(
+            "subscriptions",
+            Duration::from_secs(900),
+            billing::renew,
+        );
     }
     match (alone, provider) {
         (true, _) => app.gate(LocalGate),

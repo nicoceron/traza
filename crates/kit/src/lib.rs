@@ -4,6 +4,7 @@ pub mod canon;
 pub mod env;
 pub mod error;
 pub mod fmt;
+mod month;
 pub mod nit;
 pub mod page;
 mod sql;
@@ -12,6 +13,7 @@ pub mod time;
 
 pub use canon::{canonical, digest, sha256};
 pub use error::{Error, Kind, Result, Rule};
+pub use month::Month;
 pub use page::{Limit, Page, cursor_decode, cursor_encode};
 pub use rusqlite;
 pub use text::{CheckRef, Digest, Identifier, List, Note, Str, Text};

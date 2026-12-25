@@ -1,6 +1,7 @@
 //! Runs hold a lease while they ask the sources, so that nobody does the same twice.
 
 use chrono::TimeDelta;
+use traza_access::plan::Compared;
 use traza_db::{Lease, Tx};
 use traza_kit::{At, Error, Result};
 use traza_source::usage::{self, Outcome, Refusal, Unit};
@@ -30,17 +31,14 @@ pub fn holds(lease: &Lease, held: Option<&Lease>, now: At) -> Result<()> {
 }
 
 /// Reserves the unit of a run. What a program that stopped had reserved is closed first.
-pub fn admit(tx: &Tx, unit: &Unit, lease: &Lease) -> Result<Option<Refusal>> {
+pub fn admit(tx: &Tx, unit: &Unit, who: &Compared, lease: &Lease) -> Result<Option<Refusal>> {
     usage::release(tx, unit.logical_key, Outcome::Interrupted)?;
-    usage::admit(tx, unit, lease.until)
+    usage::admit(tx, unit, who, lease.until)
 }
 
 /// Why a run did not start, for whoever asked for it.
 pub fn refused(refusal: &Refusal) -> Error {
-    let mut error = Error::policy(
-        refusal.code.clone(),
-        "El espacio ya usó su cupo de consultas. Pide más o espera al próximo periodo.",
-    );
+    let mut error = Error::policy(refusal.code.clone(), refusal.told());
     if let Ok(serde_json::Value::Object(details)) = serde_json::to_value(refusal) {
         for (name, value) in details {
             error = error.with(&name, value);

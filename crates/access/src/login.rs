@@ -13,6 +13,7 @@ use crate::{
     invites,
     members::{self, Identity, Member},
     oidc::{self, Provider, Return},
+    plan::term,
     session::{self, Door, Jar},
     team,
     workspace::{self, Open},
@@ -53,6 +54,8 @@ pub(crate) struct Confirmed {
 pub(crate) enum Arrival {
     /// A new session and the page to open.
     Inside { token: String, back: String },
+    /// The same in a workspace that this person has just opened, with days of trial or without.
+    Opened { token: String, trial: bool },
     /// Confirmed, with something left to choose. The secret goes to the browser.
     Choosing(String),
 }
@@ -189,14 +192,24 @@ fn place(tx: &Tx, identity: &Identity, wish: &Wish) -> Result<Option<(String, St
     })
 }
 
-/// Opens the session and ends the one this browser had.
 fn inside(
     tx: &Tx,
     identity: &Identity,
-    (principal, tenant): (&str, &str),
+    who: (&str, &str),
     back: Option<String>,
     earlier: Option<&str>,
 ) -> Result<Arrival> {
+    let token = session(tx, identity, who, earlier)?;
+    Ok(Arrival::Inside { token, back: back.unwrap_or_else(|| "/".into()) })
+}
+
+/// Opens the session and ends the one this browser had.
+fn session(
+    tx: &Tx,
+    identity: &Identity,
+    (principal, tenant): (&str, &str),
+    earlier: Option<&str>,
+) -> Result<String> {
     if let Some(earlier) = earlier {
         session::end(tx, earlier)?;
     }
@@ -208,8 +221,7 @@ fn inside(
     {
         own.rename_person(principal, name)?;
     }
-    let token = session::open(&own, Door::Provider)?;
-    Ok(Arrival::Inside { token, back: back.unwrap_or_else(|| "/".into()) })
+    session::open(&own, Door::Provider)
 }
 
 /// Who is choosing a workspace in this browser, and the ones that let them in.
@@ -291,8 +303,9 @@ pub(crate) fn switch(tx: &Tx, token: Option<&str>, tenant: &str) -> Result<Arriv
 pub(crate) fn open(tx: &Tx, secret: &str, form: &Open, earlier: Option<&str>) -> Result<Arrival> {
     let confirmed: Confirmed = take(tx, secret, "verified")?.ok_or_else(expired)?;
     let (principal, tenant) = workspace::open(tx, &confirmed.identity, form)?;
-    let back = Some("/suscripcion".into());
-    inside(tx, &confirmed.identity, (&principal, &tenant), back, earlier)
+    let trial = term::best(tx, &tenant)?.is_some();
+    let token = session(tx, &confirmed.identity, (&principal, &tenant), earlier)?;
+    Ok(Arrival::Opened { token, trial })
 }
 
 fn key(secret: &str) -> String {

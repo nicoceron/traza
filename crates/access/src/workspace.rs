@@ -9,12 +9,13 @@ use crate::{
     invites::{self, InviteMember, Invited},
     local::TENANT,
     members::{self, Identity, Role},
+    plan::term,
     session::event,
     team,
 };
 
 /// Version of the terms that someone accepts when they open a workspace.
-pub(crate) const TERMS: &str = "2026-12-13";
+pub(crate) const TERMS: &str = "2026-12-25";
 
 /// The name people gave a workspace.
 pub(crate) fn given(tx: &Tx, tenant: &str) -> Result<Option<String>> {
@@ -93,6 +94,9 @@ pub(crate) fn open(tx: &Tx, identity: &Identity, form: &Open) -> Result<(String,
          VALUES (?, ?, ?, ?)",
         (&tenant, &principal, format!("traza_{}", random(32)), tx.now()),
     )?;
+    if term::untried(tx, identity)? {
+        term::begin_trial(tx, &tenant, identity)?;
+    }
     let own = tx.as_person(&principal, &tenant)?;
     team::free(&own, &form.name, &principal)?;
     own.rename_person(&principal, &form.name)?;

@@ -1,0 +1,82 @@
+# What the hosted service sells. Its pages and its limits read these numbers.
+# Limits are per workspace, and those that end in _month start again on the first day.
+# Reaching one stops new uses of that kind. It never hides saved work nor adds a charge.
+
+pesos = false             # true shows the prices in pesos, for whoever can send a Colombian invoice
+
+[trial]                   # what a new workspace has from its first day, without a card
+plan = "equipo"
+days = 14
+
+[free]                    # what stays when a trial or a subscription ends, besides reading it all
+rows = 200                # rows of each download, also for a visitor without an account
+watched = 1               # public bodies followed by email
+
+[before]                  # whoever subscribed before there were plans keeps the price and has no limits
+plan = "integracion"
+usd_month = 99
+
+[products]                # false: it appears nowhere, whatever a plan lists
+entidad = true            # how a public body buys, changes its contracts and pays
+mercado = true            # purchase plans, open processes, offers and winners
+contrato = true           # what was recorded about a contract after it was signed
+municipio = true          # public money, contracts and projects of a municipality
+empresa = false           # one file with everything published about a company
+estado = false            # one company asked to every mapped table
+
+[[plan]]
+id = "persona"
+name = "Persona"
+line = "Para quien prepara ofertas por su cuenta y quiere conocer a la entidad antes de presentarse."
+usd_month = 29
+usd_year = 290
+cop_month = 99000
+cop_year = 990000
+people = 1
+watched = 10              # public bodies, contracts, companies and searches
+checks_month = 30         # companies compared with lists
+rows_month = 5000         # rows downloaded to a file
+calls_month = 0           # answers to other programs and to assistants connected to the account
+questions_month = 5       # questions to the assistant of Traza
+files_gb = 1
+assistant = false         # connect an assistant of their own
+notices = false           # send signed notices to another program
+products = ["entidad", "mercado", "contrato"]
+
+[[plan]]
+id = "equipo"
+name = "Equipo"
+line = "Para la empresa que le vende al Estado y decide en grupo, con casos, responsables y seguimiento."
+usd_month = 99
+usd_year = 990
+cop_month = 340000
+cop_year = 3400000
+people = 10
+watched = 100
+checks_month = 500
+rows_month = 100000
+calls_month = 2000
+questions_month = 40
+files_gb = 20
+assistant = true
+notices = false
+products = ["entidad", "mercado", "contrato", "municipio", "empresa"]
+
+[[plan]]
+id = "integracion"
+name = "Integración"
+line = "Para llevar los datos a tus propios sistemas, con más volumen y avisos automáticos."
+usd_month = 299
+usd_year = 2990
+cop_month = 1020000
+cop_year = 10200000
+people = 30
+watched = 2000
+checks_month = 5000
+rows_month = 1000000
+calls_month = 100000
+questions_month = 120
+files_gb = 100
+assistant = true
+notices = true
+products = ["entidad", "mercado", "contrato", "municipio", "empresa", "estado"]

@@ -1,13 +1,18 @@
 //! Everything this crate reads from the environment. A half-written configuration stops the
 //! start, so nobody discovers it by failing to sign in or to pay.
 
+use std::path::Path;
+
 use base64::{Engine, engine::general_purpose::STANDARD};
+use traza_db::{Actor, Db};
 use traza_kit::{
     Error, Result,
     env::{Secret, secret, text},
 };
 use traza_net::Partner;
 use url::Url;
+
+use crate::plan::{self, Every, Plan, plans, term::Tier};
 
 /// The service that proves who people are, with OpenID Connect.
 #[derive(Debug, Clone)]
@@ -20,18 +25,42 @@ pub struct SignIn {
     pub name: String,
 }
 
+/// A product of the seller account, and what it gives.
+#[derive(Debug, Clone)]
+pub struct Offer {
+    pub product: String,
+    pub tier: Tier,
+    pub every: Every,
+}
+
 /// The payment service of the hosted installation.
 #[derive(Debug, Clone)]
 pub struct Polar {
     /// Address of its API, ending in `/`.
     pub base: Url,
     pub sandbox: bool,
-    pub product: String,
+    pub offers: Vec<Offer>,
     pub organization: String,
     pub token: Secret,
     pub webhook: Secret<Vec<u8>>,
     /// Accepts events forwarded by Polar's command line tool, which carry no version.
     pub forwarded: bool,
+}
+
+impl Polar {
+    /// What a product gives, when it is one of ours.
+    pub(crate) fn sold(&self, product: &str) -> Option<(Tier, Every)> {
+        let offer = self.offers.iter().find(|offer| offer.product == product)?;
+        Some((offer.tier, offer.every))
+    }
+
+    /// The product with which a plan is paid, when it is for sale.
+    pub(crate) fn product(&self, plan: &Plan, every: Every) -> Option<&str> {
+        let same = |offer: &&Offer| {
+            offer.every == every && matches!(offer.tier, Tier::Plan(own) if own.id == plan.id)
+        };
+        self.offers.iter().find(same).map(|offer| offer.product.as_str())
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -40,8 +69,33 @@ pub struct Settings {
     pub polar: Option<Polar>,
 }
 
+impl Settings {
+    /// Fails when somebody still has a plan that this installation no longer sells, because it
+    /// would leave them without what they pay for.
+    pub fn agree(&self, db: &Db) -> Result<()> {
+        if self.polar.is_none() {
+            return Ok(());
+        }
+        let used: Vec<String> = db.read(&Actor::system("plans"), |tx| {
+            tx.values("SELECT DISTINCT plan FROM billing_term WHERE state <> 'ended'", [])
+        })?;
+        match used.iter().find(|id| Tier::parse(id).is_none()) {
+            None => Ok(()),
+            Some(id) => Err(wrong(
+                "PLANS_INVALID",
+                format!(
+                    "Hay espacios con el plan {id}, y no está entre los planes. Devuélvelo antes de abrir Traza."
+                ),
+            )),
+        }
+    }
+}
+
 /// Reads and checks the configuration of an installation that people open at `origin`.
 pub fn settings(origin: &Url) -> Result<Settings> {
+    if let Some(path) = text("TRAZA_PLANS") {
+        plan::from_file(Path::new(&path))?;
+    }
     let sign_in = sign_in(origin)?;
     let polar = polar()?;
     if polar.is_some() && sign_in.is_none() {
@@ -126,7 +180,7 @@ fn polar() -> Result<Option<Polar>> {
     Ok(Some(Polar {
         base,
         sandbox,
-        product: uuid("TRAZA_POLAR_PRODUCT")?,
+        offers: offers()?,
         organization: uuid("TRAZA_POLAR_ORGANIZATION")?,
         token: required_secret("TRAZA_POLAR_TOKEN")?,
         webhook: Secret::new(key),
@@ -134,6 +188,43 @@ fn polar() -> Result<Option<Polar>> {
             && text("TRAZA_ENVIRONMENT").as_deref() == Some("development")
             && text("TRAZA_POLAR_CLI").as_deref() == Some("1"),
     }))
+}
+
+/// The products of the seller account, written as `equipo.month=<id>,equipo.year=<id>`. A plan
+/// that is not written cannot be paid. `TRAZA_POLAR_PRODUCT` names the only product that existed
+/// before there were plans, so that whoever has it keeps it.
+fn offers() -> Result<Vec<Offer>> {
+    let missing = "Falta TRAZA_POLAR_PRODUCTS con el producto de Polar de cada plan, como \
+                   equipo.month=<identificador>,equipo.year=<identificador>.";
+    let written =
+        text("TRAZA_POLAR_PRODUCTS").ok_or_else(|| wrong("BILLING_CONFIG_INVALID", missing))?;
+    let mut offers = Vec::new();
+    for one in written.split(',').map(str::trim).filter(|one| !one.is_empty()) {
+        offers.push(offer(one).ok_or_else(|| {
+            let message = format!("TRAZA_POLAR_PRODUCTS no se entiende en «{one}». Escribe plan.month=<identificador> o plan.year=<identificador>.");
+            wrong("BILLING_CONFIG_INVALID", message)
+        })?);
+    }
+    if text("TRAZA_POLAR_PRODUCT").is_some() {
+        let product = uuid("TRAZA_POLAR_PRODUCT")?;
+        offers.push(Offer { product, tier: Tier::Before, every: Every::Month });
+    }
+    let repeated = offers
+        .iter()
+        .enumerate()
+        .any(|(place, one)| offers[..place].iter().any(|other| other.product == one.product));
+    if repeated || offers.is_empty() {
+        let message = "TRAZA_POLAR_PRODUCTS necesita un producto distinto para cada plan.";
+        return Err(wrong("BILLING_CONFIG_INVALID", message));
+    }
+    Ok(offers)
+}
+
+fn offer(written: &str) -> Option<Offer> {
+    let (name, product) = written.split_once('=')?;
+    let (plan, every) = name.trim().split_once('.')?;
+    let product = uuid::Uuid::parse_str(product.trim()).ok()?.to_string();
+    Some(Offer { product, tier: Tier::Plan(plans().find(plan)?), every: Every::parse(every)? })
 }
 
 fn wrong(code: &'static str, message: impl Into<std::borrow::Cow<'static, str>>) -> Error {

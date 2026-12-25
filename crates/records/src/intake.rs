@@ -3,6 +3,7 @@
 use axum::body::Bytes;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use traza_access::plan::{self, Measure};
 use traza_cases::{folder, request_hash};
 use traza_db::{Event, Key, Tx};
 use traza_kit::{Error, Identifier, Result, canonical, sha256, unchecked};
@@ -176,6 +177,16 @@ fn reserve(tx: &Tx, records: &Records, place: &Place, file: &Incoming) -> Result
             "Este caso ya tiene 200 documentos, que es el máximo.",
         ));
     }
+    plan::admit(tx, Measure::Files, file.bytes.len() as i64).map_err(|full| {
+        // An outside company does not know nor care about the plan of whoever asks for files.
+        match place.origin {
+            Origin::Team => full,
+            _ => Error::too_large(
+                "PORTAL_WITHOUT_ROOM",
+                "Quien te pidió este archivo no puede recibir más por ahora. Avísale.",
+            ),
+        }
+    })?;
     let document_id = traza_cases::ident(&tx.id("document"))?;
     let key = format!(
         "tenant-documents/{}/{}/{}.bin",

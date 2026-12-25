@@ -1,16 +1,15 @@
 /**
- * The two outside services that a hosted installation talks to, played by this computer: the one
- * that says who people are and the one that charges. They follow the same published protocols, so
- * Traza runs exactly the code it runs in production, and they can also lie on purpose.
+ * The service that says who people are, played by this computer. It follows the same published
+ * protocol, so Traza runs exactly the code it runs in production, and it can also lie on purpose.
  */
-import { createHash, createHmac, generateKeyPairSync, randomBytes, randomUUID, sign, type KeyObject } from "node:crypto";
+import { createHash, createHmac, generateKeyPairSync, randomBytes, sign, type KeyObject } from "node:crypto";
 import type { ServerResponse } from "node:http";
-import { json, listen, type Asked, type Json } from "../support/server.js";
+import { json, listen, type Json } from "../support/server.js";
 
 const base64 = (value: string | Buffer) => Buffer.from(value).toString("base64url");
-const token = () => randomBytes(24).toString("base64url");
+export const token = () => randomBytes(24).toString("base64url");
 
-function page(response: ServerResponse, title: string, body: string) {
+export function page(response: ServerResponse, title: string, body: string) {
   response
     .writeHead(200, { "content-type": "text/html; charset=utf-8" })
     .end(`<!doctype html><html lang="es"><title>${title}</title><main><h1>${title}</h1>${body}</main></html>`);
@@ -19,8 +18,6 @@ function page(response: ServerResponse, title: string, body: string) {
 const escape = (text: string) => text.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
 const hidden = (fields: Record<string, string>) =>
   Object.entries(fields).map(([name, value]) => `<input type="hidden" name="${name}" value="${escape(value)}">`).join("");
-
-/* Who people are ------------------------------------------------------------------------------ */
 
 export const CLIENT = { id: "traza-prueba", secret: `secreto-${token()}` };
 
@@ -157,184 +154,5 @@ export async function signInService() {
     answers: (yes: boolean) => (answering = yes),
     /** Providers change their keys from time to time. */
     changeKey: () => (key = newKey(`otra-${token()}`)),
-  };
-}
-
-/* Who pays --------------------------------------------------------------------------------------- */
-
-const VERSION = "2026-10";
-const secret = randomBytes(24);
-
-export const SELLER = {
-  organization: randomUUID(),
-  product: randomUUID(),
-  token: `polar_prueba_${token()}`,
-  webhook: `whsec_${secret.toString("base64")}`,
-};
-
-interface Checkout {
-  id: string;
-  status: "open" | "confirmed" | "succeeded" | "expired";
-  url: string;
-  external_customer_id: string;
-  organization_id: string;
-  product_id: string;
-  amount: number;
-  currency: string;
-  success_url: string;
-}
-
-interface Subscription {
-  id: string;
-  status: string;
-  customer: string;
-  end: Date;
-  canceling: boolean;
-}
-
-/** What to change of a notice before or after signing it. */
-export interface Notice {
-  id?: string;
-  /** Seconds away from now. */
-  away?: number;
-  password?: Buffer;
-  version?: string;
-}
-
-export async function paymentService(notices: () => string) {
-  const checkouts = new Map<string, Checkout>();
-  const subscriptions = new Map<string, Subscription>();
-  const customers = new Set<string>();
-  let answering = true;
-  let selling = true;
-
-  /** Tells Traza that something changed, signed as the standard says. */
-  async function tell(change: Notice = {}): Promise<number> {
-    const body = JSON.stringify({ type: "customer.state_changed", data: {} });
-    const id = change.id ?? `aviso_${randomUUID()}`;
-    const stamp = String(Math.floor(Date.now() / 1000) + (change.away ?? 0));
-    const signature = createHmac("sha256", change.password ?? secret).update(`${id}.${stamp}.${body}`).digest("base64");
-    const reply = await fetch(notices(), {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "webhook-id": id,
-        "webhook-timestamp": stamp,
-        "webhook-signature": `v1,${signature}`,
-        "webhook-api-version": change.version ?? VERSION,
-      },
-      body,
-    });
-    return reply.status;
-  }
-
-  const state = (external: string) => ({
-    id: randomUUID(),
-    external_id: external,
-    organization_id: SELLER.organization,
-    deleted_at: null,
-    active_subscriptions: [...subscriptions.values()]
-      .filter((one) => one.customer === external && one.status !== "canceled")
-      .map((one) => ({
-        id: one.id,
-        product_id: SELLER.product,
-        status: one.status,
-        current_period_end: one.end.toISOString(),
-        ends_at: one.canceling ? one.end.toISOString() : null,
-        cancel_at_period_end: one.canceling,
-        recurring_interval: "month",
-        currency: "usd",
-      })),
-  });
-
-  /** The part that programs use. */
-  function api({ method, url, headers, body }: Asked, response: ServerResponse) {
-    const answer = (status: number, value: unknown) => json(response, status, value, { "polar-version": VERSION });
-    if (!answering) return answer(503, { error: "Unavailable" });
-    if (headers.authorization !== `Bearer ${SELLER.token}` || headers["polar-version"] !== VERSION) {
-      return answer(401, { error: "Unauthorized" });
-    }
-    const asked = `${method} ${url.pathname.replace("/v1/", "")}`;
-    const [, external] = /^GET customers\/external\/([^/]+)\/state$/.exec(asked) ?? [];
-    if (external) return customers.has(external) ? answer(200, state(external)) : answer(404, { error: "NotFound" });
-    if (asked === "GET organizations/") {
-      const capabilities = { checkout_payments: selling, subscription_renewals: selling };
-      return answer(200, { items: [{ id: SELLER.organization, capabilities }] });
-    }
-    if (asked === "POST checkouts/") {
-      const order = JSON.parse(body) as Json & { products: string[] };
-      const id = randomUUID();
-      checkouts.set(id, {
-        id,
-        status: "open",
-        url: `${service.origin}/pagar/${id}`,
-        external_customer_id: String(order.external_customer_id),
-        organization_id: SELLER.organization,
-        product_id: order.products[0],
-        amount: 9900,
-        currency: "usd",
-        success_url: String(order.success_url),
-      });
-      return answer(201, checkouts.get(id));
-    }
-    if (asked === "GET checkouts/") return answer(200, { items: [...checkouts.values()] });
-    const [, checkout] = /^GET checkouts\/([^/]+)$/.exec(asked) ?? [];
-    if (checkout) return answer(checkouts.has(checkout) ? 200 : 404, checkouts.get(checkout) ?? {});
-    if (asked === "GET subscriptions/") {
-      const customer = url.searchParams.get("external_customer_id");
-      return answer(200, { items: [...subscriptions.values()].filter((one) => one.customer === customer) });
-    }
-    if (asked === "POST customer-sessions/") {
-      const { external_customer_id, return_url } = JSON.parse(body) as Record<string, string>;
-      const query = new URLSearchParams({ cliente: external_customer_id, volver: return_url });
-      return answer(201, { customer_portal_url: `${service.origin}/portal?${query}` });
-    }
-    return answer(404, { error: "NotFound" });
-  }
-
-  const service = await listen(async (request, response) => {
-    const { method, url, body } = request;
-    if (url.pathname.startsWith("/v1/")) return api(request, response);
-    const go = (address: string) => response.writeHead(303, { location: address }).end();
-    const [, id] = /^\/pagar\/([^/]+)$/.exec(url.pathname) ?? [];
-    const checkout = checkouts.get(id ?? "");
-    if (checkout && method === "GET") {
-      return page(response, "Pagar Traza", `<p>US$ 99 al mes</p><form method="post"><button>Pagar</button></form>`);
-    }
-    if (checkout) {
-      checkout.status = "succeeded";
-      customers.add(checkout.external_customer_id);
-      return go(checkout.success_url);
-    }
-    if (url.pathname === "/portal") {
-      const customer = url.searchParams.get("cliente") ?? "";
-      const back = url.searchParams.get("volver") ?? "/";
-      if (method === "GET") {
-        return page(response, "Tus pagos", `<form method="post"><button>Cancelar la suscripción</button></form>`);
-      }
-      for (const one of subscriptions.values()) if (one.customer === customer) one.canceling = true;
-      await tell();
-      return go(back);
-    }
-    return response.writeHead(404).end(body);
-  });
-
-  return {
-    ...service,
-    tell,
-    /** The bank approves the last payment and Polar tells Traza. */
-    async approve() {
-      const paid = [...checkouts.values()].filter((one) => one.status === "succeeded").at(-1);
-      if (!paid) throw new Error("nobody has paid");
-      const end = new Date(Date.now() + 30 * 86_400_000);
-      const id = randomUUID();
-      subscriptions.set(id, { id, status: "active", customer: paid.external_customer_id, end, canceling: false });
-      return tell();
-    },
-    /** Every subscription stops working, and nobody says so. */
-    stop: (status = "canceled") => subscriptions.forEach((one) => (one.status = status)),
-    resume: () => subscriptions.forEach((one) => (one.status = "active")),
-    answers: (yes: boolean) => (answering = yes),
-    sells: (yes: boolean) => (selling = yes),
   };
 }

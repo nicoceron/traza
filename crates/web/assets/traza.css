@@ -144,6 +144,7 @@
 
   .stack { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr); align-content: start; }
   .stack.tight { gap: .75rem; }
+  .stack.sections { gap: 2.75rem; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
   .row.end { align-items: end; }
   .row.between { justify-content: space-between; }
@@ -322,6 +323,23 @@
   .starts a:hover strong { text-decoration: underline; }
   .starts strong { font-size: 1.25rem; font-stretch: 112%; line-height: 1.2; letter-spacing: -.01em; }
   .starts span { color: var(--ink-2); }
+  /* Plans side by side. Each part of one lines up with the same part of the others. */
+  .plans { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); border: solid var(--edge); border-width: 1px 0 0 1px; }
+  .plans > li { margin: 0; padding: 1.25rem 1.5rem 1.5rem; border: solid var(--edge); border-width: 0 1px 1px 0; display: grid; grid-row: span 4; grid-template-rows: subgrid; gap: .75rem; }
+  .plans h3 { font-size: 1.25rem; font-stretch: 112%; }
+  .plans .price { font-size: 1.875rem; line-height: 1.15; letter-spacing: -.02em; }
+  .plans > li > div { display: grid; gap: .75rem; align-content: end; justify-items: start; }
+  .plans > li > div:empty { display: none; }
+  /* What each plan has. On a phone every question takes a line and the answers go under it. */
+  .compare :is(th, td):not(:first-child) { width: calc(60% / var(--n)); }
+  @media (max-width: 44rem) {
+    .compare :is(table, thead, tbody) { display: block; }
+    .compare tr { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: .125rem .75rem; padding-block: .625rem; border-bottom: 1px solid var(--rule); }
+    .compare :is(th, td) { width: auto !important; padding: 0; border: 0; }
+    .compare td:first-child { grid-column: 1 / -1; }
+    .compare thead td { display: none; }
+    .compare thead tr { border-color: var(--ink); }
+  }
   .first { padding: 1.5rem; background: var(--mist); border-left: 4px solid var(--boundary); }
 
   /* How sure we are: the line convention */

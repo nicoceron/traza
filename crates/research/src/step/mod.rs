@@ -33,18 +33,18 @@ pub struct Ask {
 pub async fn read(app: &App, actor: &Actor, claim: &Claim) -> Result<Outcome> {
     match claim.ask.capability {
         Capability::Comparison => comparison::read(app, actor, claim),
-        _ => ask(app, &claim.ask).await,
+        _ => ask(app, actor, &claim.ask).await,
     }
 }
 
 /// Asks the sources of one reader.
-pub async fn ask(app: &App, ask: &Ask) -> Result<Outcome> {
+pub async fn ask(app: &App, actor: &Actor, ask: &Ask) -> Result<Outcome> {
     if let Some(group) = ask.capability.group() {
         capability::require(app, group)?;
     }
     match ask.capability {
         Capability::Directory => directory::read(app, ask).await,
-        Capability::Screening => screening::read(app, ask).await,
+        Capability::Screening => screening::read(app, actor, ask).await,
         Capability::Purchases if ask.parameters.contains_key("supplier") => {
             supplier::read(app, ask).await
         }

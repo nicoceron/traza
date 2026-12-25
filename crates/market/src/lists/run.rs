@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use chrono::TimeDelta;
 use serde_json::{Value, json};
+use traza_access::plan::Compared;
 use traza_cases::{
     Cases,
     policy::{Collection, Requirement},
@@ -55,6 +56,12 @@ fn subject(work: &Revision) -> Result<&Evidence> {
         (Kind::Relationship, Some(company), None) if company.text("name").is_some() => Ok(company),
         _ => Err(not_a_counterparty()),
     }
+}
+
+/// The company of a case, as the plan of the workspace counts it.
+pub fn compared(work: &Revision) -> Result<Compared> {
+    let company = subject(work)?;
+    Ok(Compared::new(company.text("name").unwrap_or_default(), company.text("tax_id")))
 }
 
 /// The lists a case has to be checked against. A policy decides when the case has one, and it may
@@ -239,7 +246,7 @@ fn begin(
         result_sha256: None,
         key_hash,
     };
-    if usage::admit(tx, &next.unit(None), until)?.is_some() {
+    if usage::admit(tx, &next.unit(None), &compared(work)?, until)?.is_some() {
         next.state = Progress::Refused;
         next.attempt_id = tx.value(
             "SELECT attempt_id FROM usage_attempt WHERE tenant_id = ? AND logical_key = ?
@@ -341,10 +348,7 @@ fn outcome(caller: &Caller, operation: Operation) -> Result<Revision> {
 /// Why an execution has no answer for the request that started it.
 fn stopped(operation: &Operation) -> Result<Error> {
     if let Some(refusal) = operation.usage.as_ref().and_then(|usage| usage.refusal.as_ref()) {
-        let mut error = Error::policy(
-            refusal.code.clone(),
-            "El espacio ya usó su cupo de consultas. Pide más o espera al próximo periodo.",
-        );
+        let mut error = Error::policy(refusal.code.clone(), refusal.told());
         if let Value::Object(details) = serde_json::to_value(refusal)? {
             for (name, value) in details {
                 error = error.with(&name, value);

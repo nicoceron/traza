@@ -8,18 +8,19 @@ use traza_kit::{At, Check, Error, Limit, Result, Rule, rule};
 use traza_web::{
     Body, Caller, Created, Fault, Json, Key, Out, Path, Query, Req, Response, Routes, Shared,
     axum::{self, response::IntoResponse, routing},
-    redirect,
+    redirect, redirect_with,
 };
 
 use crate::{
     accounts::{self, CreateAccount, Receipt, RevokeAccount, ServiceAccount},
     billing::{self, Billing},
-    checkout,
+    checkout::{self, Wanted},
     health::Health,
     invites::{self, Invite, InviteMember, Invited},
     login::{self, Answer, Arrival, Motive, Start},
     members::{self, Member, UpdateMember},
     oidc::Provider,
+    plan::plans,
     session::{self, Jar},
     ui,
     workspace::{self, Onboard},
@@ -168,16 +169,26 @@ async fn callback(State(app): State<Shared>, headers: HeaderMap) -> Response {
 /// Leaves someone inside, or in front of the choice that is missing.
 pub(crate) fn arrive(app: &Shared, arrival: Arrival) -> Response {
     let origin = &app.cfg.origin;
-    let (to, cookies) = match arrival {
-        Arrival::Inside { token, back } => (
-            back,
-            vec![Jar::Session.keep(origin, &token, session::SECONDS), Jar::SignIn.clear(origin)],
-        ),
+    let mut response = match &arrival {
+        Arrival::Inside { back, .. } => redirect(back),
+        Arrival::Opened { trial: true, .. } => {
+            let (plan, days) = plans().trial();
+            redirect_with(
+                "/",
+                format!("Listo. Tienes {days} días del plan {} para probar.", plan.name),
+            )
+        }
+        Arrival::Opened { .. } => redirect("/suscripcion"),
+        Arrival::Choosing(_) => redirect("/empezar"),
+    };
+    let cookies = match arrival {
+        Arrival::Inside { token, .. } | Arrival::Opened { token, .. } => {
+            vec![Jar::Session.keep(origin, &token, session::SECONDS), Jar::SignIn.clear(origin)]
+        }
         Arrival::Choosing(secret) => {
-            ("/empezar".into(), vec![Jar::SignIn.keep(origin, &secret, login::CHOOSING * 60)])
+            vec![Jar::SignIn.keep(origin, &secret, login::CHOOSING * 60)]
         }
     };
-    let mut response = redirect(to);
     for cookie in cookies {
         response.headers_mut().append(header::SET_COOKIE, cookie);
     }
@@ -316,7 +327,7 @@ async fn account_operation(caller: Caller, Path(key): Path<String>) -> Out<Json<
 }
 
 async fn plan(State(app): State<Shared>) -> Json<Value> {
-    Json(billing::plan(&app).await)
+    Json(billing::offer(&app).await)
 }
 
 async fn billing_status(caller: Caller) -> Out<Json<Value>> {
@@ -324,13 +335,13 @@ async fn billing_status(caller: Caller) -> Out<Json<Value>> {
     let Some(account) = checkout::own_account(&caller)? else {
         return Ok(Json(json!({"status": "managed", "access": true, "owner": false})));
     };
-    let mut answer = json!(billing.standing(&account.external, false).await?);
+    let mut answer = billing.standing(&account, false).await?.json();
     answer["owner"] = json!(checkout::manages(&caller, &account));
     Ok(Json(answer))
 }
 
-async fn pay(caller: Caller, _: Key) -> Out<Json<Value>> {
-    Ok(Json(json!({"url": checkout::checkout(&caller).await?})))
+async fn pay(caller: Caller, _: Key, Query(wanted): Query<Wanted>) -> Out<Json<Value>> {
+    Ok(Json(json!({"url": checkout::checkout(&caller, wanted.choice()).await?})))
 }
 
 async fn portal(caller: Caller, _: Key) -> Out<Json<Value>> {

@@ -44,6 +44,11 @@ impl At {
         self.local().date_naive()
     }
 
+    /// The instant when a day ends in Colombia.
+    pub fn end_of(day: NaiveDate) -> Self {
+        Self(day.and_time(chrono::NaiveTime::MIN).and_utc()) + TimeDelta::hours(24 + 5)
+    }
+
     /// Calendar date in UTC, used by rules that were defined that way.
     pub fn date(self) -> NaiveDate {
         self.0.date_naive()

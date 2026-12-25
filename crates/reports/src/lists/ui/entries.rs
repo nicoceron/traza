@@ -200,7 +200,7 @@ pub(super) fn until(day: Option<chrono::NaiveDate>) -> Html {
 fn downloads(frame: &Frame, version: Option<i64>) -> Html {
     let button = |format: Format, text: &str| {
         html! {
-            form method="post" action=(frame.href("descargar")) data-native {
+            form method="post" action=(frame.href("descargar")) {
                 (ui::hidden("format", format))
                 @if let Some(version) = version { (ui::hidden("version", version)) }
                 button.btn.small type="submit" { (text) }

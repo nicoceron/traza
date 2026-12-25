@@ -103,5 +103,6 @@ fn viewer(tx: &Tx, client: &str) -> Result<Viewer> {
         via: Via::Bearer,
         csrf: None,
         suspended: false,
+        news: None,
     })
 }

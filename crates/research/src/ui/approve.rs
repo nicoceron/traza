@@ -2,6 +2,7 @@
 //! answer. Nothing is asked until a person says so.
 
 use serde::Deserialize;
+use traza_access::plan::{Product, opens};
 use traza_atlas::browse::{self, Filters};
 use traza_db::{Key, Tx};
 use traza_kit::{Digest, Error, Result, Str, fmt, text::excerpt, unchecked};
@@ -128,7 +129,7 @@ impl Desk {
             }
             @if !plan.unsupported.is_empty() { (self.left_out(plan)) }
             (self.button(caller, plan))
-            (tables(&plan.input))
+            (tables(caller, &plan.input))
         }
     }
 
@@ -190,12 +191,14 @@ impl Desk {
 }
 
 /// Tables that nobody reads for the plan and that may help whoever asks.
-fn tables(input: &Input) -> Html {
+fn tables(caller: &Caller, input: &Input) -> Html {
     if input.subject().is_some() && input.procurement_term.is_none() {
         // The words of a question about one company do not find tables, and its number does.
         let nit = input.subject_nit.as_deref().unwrap_or_default();
         return html! {
-            p { a href=(address("/sources/rastro", [("nit", nit)])) { "Ver qué tablas del Estado nombran una empresa" } }
+            @if opens(caller, Product::Everything) {
+                p { a href=(address("/sources/rastro", [("nit", nit)])) { "Ver qué tablas del Estado nombran una empresa" } }
+            }
         };
     }
     let about = input.procurement_term.as_deref().unwrap_or(&input.question);

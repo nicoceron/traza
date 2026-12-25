@@ -1,10 +1,10 @@
 //! What is kept of a question: how it stands, what it read, what it cost and its answer.
 
 use rust_decimal::Decimal;
+use traza_access::plan::{self, Measure};
 use traza_cases::folder::{self, VISIBLE};
 use traza_db::{Event, Key, Tx};
-use traza_kit::{At, Error, Page, Result, canonical, cursor_decode, digest, sha256};
-use traza_source::month::Month;
+use traza_kit::{At, Error, Month, Page, Result, canonical, cursor_decode, digest, sha256};
 
 use super::{
     Answer, Ending, PROMPT, Question, READ, RUN, State, Status, Wants,
@@ -45,6 +45,7 @@ pub fn begin(tx: &Tx, key: &Key, question: &Question) -> Result<State> {
         tx.require("case:read")?;
         folder::visible(tx, case)?;
     }
+    plan::spend(tx, Measure::Questions, 1)?;
     let state = State {
         agent_run_id: tx.id("agent_run"),
         created_at: tx.now(),

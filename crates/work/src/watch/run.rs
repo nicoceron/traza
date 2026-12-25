@@ -5,6 +5,7 @@ use chrono::TimeDelta;
 use traza_cases::{Cases, work::Revision};
 use traza_db::{Actor, Lease, Tx};
 use traza_kit::{Error, Result, canonical, digest};
+use traza_market::lists::compared;
 use traza_source::usage::{self, Ending, Outcome, Refusal, Unit, Workflow};
 use traza_web::{Caller, Shared};
 
@@ -61,7 +62,8 @@ pub fn claim(tx: &Tx, cases: &Cases, id: &str) -> Result<Claim> {
     });
     let claimed = Claimed { watch: id.to_owned(), lease: lease::new(tx), run, work };
     let unit = claimed.unit(claimed.work.revision);
-    if let Some(refusal) = lease::admit(tx, &unit, &claimed.lease)? {
+    let who = compared(&claimed.work)?;
+    if let Some(refusal) = lease::admit(tx, &unit, &who, &claimed.lease)? {
         watch.last_error = Some(refusal.code.clone());
         watch.next_due = now + TimeDelta::hours(watch.content.interval_hours.min(TOMORROW));
         close(tx, watch, None)?;

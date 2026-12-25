@@ -34,7 +34,7 @@ pub(crate) use explain::{gap, unread};
 pub use keep::{Copy, Part, held, ready, refresh_old};
 pub use published::Record;
 pub use read::closed;
-pub use run::{Reach, asked, check_case, ending, of_case};
+pub use run::{Reach, asked, check_case, compared, ending, of_case};
 pub use screen::{Answer, Hit, Link, Screened, State, Subject, Trouble, screen};
 
 /// Hosts the lists are read from when live reading is on, besides the open data portal.

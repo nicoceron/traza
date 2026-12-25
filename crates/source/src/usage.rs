@@ -8,11 +8,12 @@
 //! should act as that person (`Actor::person`), so their name and their quota apply.
 
 use serde::{Deserialize, Serialize};
+use traza_access::plan::{self, AGAIN, Compared};
 use traza_db::{Actor, Event, Row, Tx, rusqlite, sealed};
-use traza_kit::{At, Error, Result, choice, digest, error::explain};
+use traza_kit::{At, Error, Month, Result, choice, digest, error::explain, fmt, time};
 use traza_web::Req;
 
-use crate::{budget, ledger, month::Month};
+use crate::{budget, ledger};
 
 /// Questions to sources and names of sources that one stored attempt has room for.
 const CALLS: i64 = 2;
@@ -84,6 +85,26 @@ pub struct Refusal {
     pub consumed: i64,
     pub reserved: i64,
     pub required: i64,
+}
+
+impl Refusal {
+    /// Why nothing started and what can be done, for whoever asked.
+    pub fn told(&self) -> String {
+        let next = Month::try_from(self.period.clone())
+            .map(|month| time::date(month.ends().local_date()))
+            .unwrap_or_else(|_| "próximo mes".into());
+        if self.budget_id == budget::PLAN {
+            return format!(
+                "El plan incluye {} al mes y no queda más. {AGAIN} Vuelve a empezar el {next}.",
+                fmt::count(
+                    self.limit,
+                    "empresa comparada con listas",
+                    "empresas comparadas con listas"
+                ),
+            );
+        }
+        format!("El espacio ya usó su cupo de consultas. Pide más o espera al {next}.")
+    }
 }
 
 /// One attempt to run something, as it is stored and published.
@@ -229,12 +250,13 @@ fn free(tx: &Tx, key: &str) -> Result<()> {
     Ok(())
 }
 
-/// Reserves one unit until `until`, or saves why it cannot run and returns the reason.
+/// Reserves one unit until `until`, or saves why it cannot run and returns the reason. The plan
+/// of the workspace counts the company once a month, not each unit.
 ///
 /// The refusal is already saved when it comes back, so keep the transaction and end the work
 /// there: returning an error would erase the record of it. A unit that is still running answers
 /// `USAGE_RESERVATION_ACTIVE`. One whose time passed is closed as interrupted and starts again.
-pub fn admit(tx: &Tx, unit: &Unit, until: At) -> Result<Option<Refusal>> {
+pub fn admit(tx: &Tx, unit: &Unit, who: &Compared, until: At) -> Result<Option<Refusal>> {
     let key = unit.logical_key;
     if let Some(held) = Held::find(tx, key)? {
         if held.until > tx.now() {
@@ -247,7 +269,11 @@ pub fn admit(tx: &Tx, unit: &Unit, until: At) -> Result<Option<Refusal>> {
     }
     let by = Payer::of(tx, unit.workflow)?;
     let budgets = budget::applicable(tx, by.credential.as_deref(), key)?;
-    if let Some(refusal) = budget::refusal(&budgets, 1) {
+    let refusal = match budget::refusal(&budgets, 1) {
+        None => plan::compare(tx, who, key)?.map(|checks| budget::beyond_plan(tx, &checks, 1)),
+        own => own,
+    };
+    if let Some(refusal) = refusal {
         let ending = Ending {
             outcome: Outcome::Refused,
             source_calls: Some(0),
@@ -384,6 +410,9 @@ fn append(
     let (payload, sha256) = sealed(&attempt, "sha256")?;
     attempt.sha256 = sha256;
     store(tx, &attempt, &payload)?;
+    if matches!(attempt.outcome, Outcome::Failed | Outcome::Cancelled | Outcome::Interrupted) {
+        plan::give_back(tx, &attempt.logical_key)?;
+    }
     Ok(attempt)
 }
 

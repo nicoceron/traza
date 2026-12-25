@@ -3,6 +3,7 @@
 
 use rust_decimal::Decimal;
 use serde::Deserialize;
+use traza_access::plan::{self, Product};
 use traza_kit::{Str, fmt, nit, text::fold, unchecked};
 use traza_net::{
     Access, Expr, Lake, Select,
@@ -58,6 +59,7 @@ enum Rows {
 }
 
 pub async fn trace(caller: Caller, Query(ask): Query<Ask>) -> Out<Page> {
+    caller.read(|tx| plan::product(tx, Product::Everything))?;
     let atlas = atlas()?;
     let tables: Vec<usize> = atlas
         .with_key("nit")

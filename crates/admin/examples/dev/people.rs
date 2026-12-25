@@ -60,6 +60,7 @@ impl Gate for Doors {
                 via: Via::Local,
                 csrf: None,
                 suspended: false,
+                news: None,
             })),
             _ => LocalGate.identify(app, request, trace),
         }

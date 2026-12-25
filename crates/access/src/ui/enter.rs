@@ -19,6 +19,7 @@ use crate::{
     invites, link,
     login::{self, Arrival, Motive, Start, safe_back},
     oidc::Provider,
+    plan::plans,
     session::{self, Door, Jar},
 };
 
@@ -132,15 +133,16 @@ fn go(provider: &Provider, invite: Option<&str>, back: Option<&str>, text: &str)
 }
 
 fn sign_up() -> Html {
+    let (trial, days) = plans().trial();
     html! {
         section {
             h2 { "Si tu equipo todavía no usa Traza" }
-            p { "Crear un espacio no cuesta nada. Pagas solo si decides guardar trabajo en él." }
+            p { "Pruebas el plan " (trial.name) " " (days) " días sin dar una tarjeta. Después eliges un plan, o sigues leyendo lo que guardaste." }
             (ui::form("/entrar", html! {
                 (ui::hidden("crear", true))
                 div.row {
                     button.btn type="submit" { "Crear un espacio" }
-                    (ui::link_btn("/suscripcion", "Ver qué incluye"))
+                    (ui::link_btn("/planes", "Ver los planes"))
                 }
             }))
         }

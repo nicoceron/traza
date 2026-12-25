@@ -1,0 +1,79 @@
+# Plans of very few things, so that a test reaches every limit in a moment.
+pesos = false
+
+[trial]
+plan = "equipo"
+days = 14
+
+[free]
+rows = 40
+watched = 1
+
+[before]
+plan = "integracion"
+usd_month = 99
+
+[products]
+entidad = true
+mercado = true
+contrato = true
+municipio = true
+empresa = false
+estado = true
+
+[[plan]]
+id = "persona"
+name = "Persona"
+line = "Para una sola persona."
+usd_month = 29
+usd_year = 290
+cop_month = 99000
+cop_year = 990000
+people = 1
+watched = 1
+checks_month = 1
+rows_month = 1
+calls_month = 0
+questions_month = 1
+files_gb = 1
+assistant = false
+notices = false
+products = ["entidad"]
+
+[[plan]]
+id = "equipo"
+name = "Equipo"
+line = "Para dos personas."
+usd_month = 99
+usd_year = 990
+cop_month = 340000
+cop_year = 3400000
+people = 2
+watched = 1
+checks_month = 2
+rows_month = 3
+calls_month = 3
+questions_month = 1
+files_gb = 0.000001
+assistant = true
+notices = false
+products = ["entidad", "mercado", "contrato", "municipio"]
+
+[[plan]]
+id = "integracion"
+name = "Integración"
+line = "Para quien necesita más."
+usd_month = 299
+usd_year = 2990
+cop_month = 1020000
+cop_year = 10200000
+people = 30
+watched = 30
+checks_month = 30
+rows_month = 1000
+calls_month = 30
+questions_month = 30
+files_gb = 1
+assistant = true
+notices = true
+products = ["entidad", "mercado", "contrato", "municipio", "estado"]

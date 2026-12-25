@@ -32,7 +32,7 @@ pub(super) async fn answer(
 ) -> Result<Page> {
     let every: Vec<_> = LISTS.iter().collect();
     lists::ready(&caller.app, &every, PATIENCE).await;
-    let screened = match lists::screen(&caller.app, &subject).await {
+    let screened = match lists::screen(&caller.app, &caller.actor, &subject).await {
         // Nobody can compare on pause. The question stays written, next to what a person can
         // still look up.
         Err(error) if paused(&error).is_some() => {

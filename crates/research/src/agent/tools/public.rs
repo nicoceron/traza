@@ -21,9 +21,9 @@ use crate::{
 };
 
 async fn ask(bench: &Bench, capability: Capability, parameters: Value) -> Result<Output> {
-    let app = &bench.caller.app;
+    let (app, actor) = (&bench.caller.app, &bench.caller.actor);
     let Outcome { state, error_code, observations, .. } =
-        step::ask(app, &Ask::new(capability, parameters)).await?;
+        step::ask(app, actor, &Ask::new(capability, parameters)).await?;
     let why = error_code.as_deref().and_then(explain);
     if state == Ending::Failed {
         return Err(traza_kit::Error::unavailable(

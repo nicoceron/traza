@@ -8,11 +8,10 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 use traza_db::{Event, Safe, Tx};
 use traza_kit::{
-    Check, Error, Result, Rule, Str, choice,
+    Check, Error, Month, Result, Rule, Str, choice,
     env::{self, Secret},
     rule, time,
 };
-use traza_source::month::Month;
 use traza_web::Config;
 
 /// Whoever decides where the data comes from decides this too.

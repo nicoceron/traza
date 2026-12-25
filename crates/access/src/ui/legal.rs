@@ -3,6 +3,8 @@
 
 use traza_web::{Html, Page, Routes, html, ui::Section};
 
+use crate::plan::{plans, term::PATIENCE};
+
 const SUPPORT: &str = "nicolasceron.d@gmail.com";
 const PRIVACY: &str = "datos@cobrify.co";
 
@@ -11,9 +13,11 @@ pub(super) fn routes() -> Routes {
 }
 
 fn page(title: &str, lead: &str, body: Html) -> Page {
-    Page::new(title, Section::None).plain().lead(lead).description(lead).body(
-        html! { article.stack.narrow { p.muted { "Versión del 13 de diciembre de 2026" } (body) } },
-    )
+    Page::new(title, Section::None)
+        .plain()
+        .lead(lead)
+        .description(lead)
+        .body(html! { article.stack.narrow { p { "Versión del 25 de diciembre de 2026" } (body) } })
 }
 
 fn outside(href: &str, text: &str) -> Html {
@@ -50,19 +54,43 @@ async fn terms() -> Page {
                 h2 { "Tu organización" }
                 p { "Al crear un espacio, confirmas que puedes actuar por tu organización. Administra los permisos de tu equipo, protege tu cuenta y carga solo información que estés autorizado a usar. Respeta las licencias de las fuentes y los derechos de terceros. Se prohíben el acoso, la elaboración de perfiles personales, la reventa de datos personales, el acceso sin autorización y las consultas automatizadas que evadan los límites del servicio." }
             }
-            section {
-                h2 { "Pago y renovación" }
-                p { "El plan cuesta US$ 99 por organización al mes. Crear la cuenta es gratuito. Al confirmar la compra en Polar, autorizas el cobro y la renovación automática mensual hasta que canceles. Polar procesa la venta como comerciante registrado y muestra el total y los impuestos aplicables antes del pago." }
-            }
-            section {
-                h2 { "Cancelación, errores y devoluciones" }
-                p { "El titular puede abrir " a href="/suscripcion" { "Suscripción" } ", elegir «Pagos, recibos y cancelación» y cancelar en Polar antes de la próxima renovación. Si cancelas al final del período, conservarás las funciones de pago hasta la fecha indicada. Sin suscripción activa, el espacio queda en modo de lectura." }
-                p { "Cancelar la renovación no genera por sí solo una devolución. Si hubo un cobro incorrecto, necesitas una devolución o deseas ejercer un derecho de retracto o reversión, contacta a soporte o a Polar con tu recibo. Se aplican las condiciones de la compra y los derechos que te reconozca la ley." }
-            }
+            (payment())
+            (leaving())
             (credits())
             (support())
         },
     )
+}
+
+fn payment() -> Html {
+    let (trial, days) = plans().trial();
+    html! {
+        section {
+            h2 { "Planes, pago y renovación" }
+            p {
+                "Los planes, sus precios y sus límites están en " a href="/planes" { "Planes" }
+                ". Crear la cuenta es gratuito. El primer espacio que abres trae " (days) " días del plan " (trial.name)
+                " sin dar una tarjeta, y al terminar no se cobra nada."
+            }
+            p { "Al confirmar la compra en Polar, autorizas el cobro y la renovación automática, cada mes o cada año según lo que elijas, hasta que canceles. Polar procesa la venta como comerciante registrado y muestra el total y los impuestos aplicables antes del pago." }
+            p { "Si pasas a un plan más grande, el cambio es ese mismo día y pagas la diferencia. Si pasas a uno más pequeño, el cambio llega con la siguiente renovación. Quien se suscribió antes de que hubiera planes conserva su precio y lo que incluía." }
+            p { "Al llegar a un límite de tu plan se detiene solo ese uso, hasta el mes siguiente o hasta que cambies de plan. No se borra nada ni se cobra de más." }
+        }
+    }
+}
+
+fn leaving() -> Html {
+    html! {
+        section {
+            h2 { "Cancelación, errores y devoluciones" }
+            p {
+                "Quien paga puede abrir " a href="/suscripcion" { "Suscripción" }
+                ", elegir «Pagos y recibos» y cancelar en Polar antes de la próxima renovación. Conserva el plan hasta el final de lo que ya pagó. Después el espacio queda en modo de lectura, y todo lo guardado se puede leer y descargar."
+            }
+            p { "Si un cobro no pasa, Traza lo avisa y quedan " (PATIENCE.num_days()) " días para arreglarlo antes de que el espacio quede en modo de lectura." }
+            p { "Cancelar la renovación no genera por sí solo una devolución. Si hubo un cobro incorrecto, necesitas una devolución o deseas ejercer un derecho de retracto o reversión, contacta a soporte o a Polar con tu recibo. Se aplican las condiciones de la compra y los derechos que te reconozca la ley." }
+        }
+    }
 }
 
 /// The licences of the sources ask for these credits.
@@ -148,11 +176,13 @@ fn providers() -> Html {
         section {
             h2 { "Acceso y proveedores" }
             p { "Los integrantes autorizados de tu organización pueden consultar el trabajo compartido según su rol. La aplicación procesa los datos en un servidor administrado por Traza. Cloudflare entrega el sitio, conecta las solicitudes al servidor, guarda copias de respaldo y procesa datos técnicos como la dirección IP. También mantenemos una copia de recuperación fuera de Cloudflare. Usamos cookies de sesión necesarias para el acceso. Google gestiona la autenticación. Polar recibe el correo y una referencia de la organización para gestionar la compra y nos comunica su estado. Traza no almacena el número de tu tarjeta." }
+            p { "El asistente funciona solo cuando quien administra la instalación lo enciende. Al hacerle una pregunta, Anthropic recibe esa pregunta y los registros que hacen falta para responderla, y puede conservarlos hasta 30 días. Si nadie le pregunta, no recibe nada." }
             p {
                 "Estos proveedores pueden procesar información fuera de Colombia. Consulta las políticas de "
                 (outside("https://policies.google.com/privacy", "Google")) ", "
-                (outside("https://www.cloudflare.com/privacypolicy/", "Cloudflare")) " y "
-                (outside("https://polar.sh/legal/privacy-policy", "Polar")) "."
+                (outside("https://www.cloudflare.com/privacypolicy/", "Cloudflare")) ", "
+                (outside("https://polar.sh/legal/privacy-policy", "Polar")) " y "
+                (outside("https://www.anthropic.com/legal/privacy", "Anthropic")) "."
             }
         }
     }
@@ -167,7 +197,7 @@ fn rights() -> Html {
                 "Atendemos consultas en un máximo de 10 días hábiles y reclamos completos en 15 días hábiles. Si es necesaria una prórroga, te informaremos del motivo y la fecha prevista antes del vencimiento. La extensión máxima es de 5 días hábiles para consultas y 8 para reclamos. Una vez agotado el trámite aplicable puedes acudir a la Superintendencia de Industria y Comercio. Consulta la "
                 (outside("https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=49981", "Ley 1581 de 2012")) "."
             }
-            p { "Esta versión rige desde el 13 de diciembre de 2026. Las bases de datos se mantienen durante el tiempo necesario para las finalidades indicadas. Las copias de recuperación diarias rotan en siete posiciones. Una interrupción puede retrasar su reemplazo." }
+            p { "Esta versión rige desde el 25 de diciembre de 2026. Las bases de datos se mantienen durante el tiempo necesario para las finalidades indicadas. Las copias de recuperación diarias rotan en siete posiciones. Una interrupción puede retrasar su reemplazo." }
         }
     }
 }

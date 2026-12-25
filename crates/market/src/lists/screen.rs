@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 
 use futures::future::join_all;
 use serde::{Deserialize, Serialize, Serializer};
+use traza_access::plan::{self, Compared};
+use traza_db::{Actor, Key};
 use traza_kit::{At, Error, Result, choice, nit};
 use traza_net::{
     Lake, Select, Via,
@@ -216,12 +218,20 @@ impl Screened {
     }
 }
 
-/// Checks one company or person against every list, without touching any case.
-pub async fn screen(app: &App, subject: &Subject) -> Result<Screened> {
-    consult(app, subject, &LISTS.iter().collect::<Vec<_>>()).await
+/// Checks one company or person against every list, without touching any case. The plan of the
+/// workspace counts each one once a month, and nothing when the lists cannot be asked.
+pub async fn screen(app: &App, actor: &Actor, subject: &Subject) -> Result<Screened> {
+    let run = format!("screen:{}", Key::random().as_str());
+    let who = Compared::new(&subject.name, subject.number.as_deref());
+    app.db.write(actor, |tx| plan::admit_company(tx, &who, &run))?;
+    let screened = consult(app, subject, &LISTS.iter().collect::<Vec<_>>()).await;
+    if screened.is_err() {
+        app.db.write(actor, |tx| plan::give_back(tx, &run))?;
+    }
+    screened
 }
 
-/// Like [`screen`], only with some lists.
+/// Asks only some lists, for whoever already counted the company.
 pub(super) async fn consult(
     app: &App,
     subject: &Subject,

@@ -267,6 +267,7 @@ impl Page {
     fn render_with(&self, req: Option<&Req>) -> Html {
         let viewer = req.and_then(|req| req.viewer.as_ref());
         let flash = req.and_then(|req| req.flash.as_ref());
+        let path = req.map(|req| req.path.as_str()).unwrap_or_default();
         let title =
             if self.title == "Traza" { "Traza".into() } else { format!("{} | Traza", self.title) };
         html! {
@@ -304,8 +305,8 @@ impl Page {
                             div.sheet {
                                 div.ruler aria-hidden="true" {}
                                 main id="contenido" {
-                                    @if viewer.is_some_and(|viewer| viewer.suspended)
-                                        && req.is_none_or(|req| req.path != "/suscripcion") { (suspended()) }
+                                    @if let Some(viewer) = viewer
+                                        && !path.starts_with("/suscripcion") { (warning(viewer)) }
                                     @if self.heading { (self.head()) }
                                     (self.body)
                                 }
@@ -332,16 +333,21 @@ impl IntoResponse for Page {
     }
 }
 
-/// Said on every page, so nobody writes something they cannot save.
-fn suspended() -> Html {
-    super::note(
-        super::Tone::Warn,
-        "",
-        html! {
-            "Este espacio no tiene una suscripción activa. Puedes consultar todo, pero no guardar cambios. "
-            a href="/suscripcion" { "Ver la suscripción" }
-        },
-    )
+/// What every page says about the plan of the workspace, so nobody writes something they cannot
+/// save nor finds out too late.
+fn warning(viewer: &crate::Viewer) -> Html {
+    let told = |text: &str, href: &str, action: &str| {
+        super::note(super::Tone::Warn, "", html! { (text) " " a href=(href) { (action) } })
+    };
+    match &viewer.news {
+        Some(news) => told(&news.text, news.href, news.action),
+        None if viewer.suspended => told(
+            "Este espacio no tiene un plan activo. Puedes consultar todo, pero no guardar cambios.",
+            "/suscripcion",
+            "Ver los planes",
+        ),
+        None => html! {},
+    }
 }
 
 fn brand() -> Html {
@@ -475,7 +481,9 @@ fn rail(section: Section, viewer: Option<&crate::Viewer>) -> Html {
 
 /// Says what went wrong and what to do next.
 pub fn fault_page(error: &Error, trace: &str) -> Response {
+    let paid = error.code().starts_with("PLAN_") || error.is("SUBSCRIPTION_REQUIRED");
     let (title, next) = match error.kind() {
+        _ if paid => ("El plan no alcanza para esto", "Lo que ya guardaron sigue como estaba."),
         Kind::NotFound => ("No está aquí", "Revisa la dirección o búscalo arriba."),
         Kind::Forbidden => {
             ("No tienes acceso", "Pide a quien administra el espacio que cambie tu rol.")
@@ -510,7 +518,7 @@ pub fn fault_page(error: &Error, trace: &str) -> Response {
                     @if reference { a.btn href=(link_with("/support/nueva", "traza", trace)) { "Pedir ayuda con este error" } }
                     @if error.is("LIVE_DATA_OFF") { a.btn href="/datos" { "Encender consultas en vivo" } }
                     @else if error.kind() == Kind::Unavailable { a.btn href="/support" { "Ver el estado de Traza" } }
-                    @if error.is("SUBSCRIPTION_REQUIRED") { a.btn href="/suscripcion" { "Ver la suscripción" } }
+                    @if paid { a.btn href="/suscripcion" { "Ver los planes" } }
                 }
             }
         })

@@ -18,6 +18,7 @@ use crate::{
     billing::Billing,
     login::{self, Arrival, Motive},
     members::Member,
+    plan::{plans, term},
     session::Jar,
     workspace::{self, Open},
 };
@@ -40,24 +41,25 @@ async fn start(State(app): State<Shared>, headers: HeaderMap) -> Out<Response> {
         let names = places.iter().map(|place| workspace::name(tx, &place.tenant_id));
         let names = names.collect::<Result<Vec<_>>>()?;
         let owner = workspace::owned(tx, &confirmed.identity)?.is_some();
-        Ok((confirmed.identity, places, names, owner))
+        let untried = term::untried(tx, &confirmed.identity)?;
+        Ok((confirmed.identity, places, names, owner, untried))
     });
-    let (identity, places, names, owner) = match found {
+    let (identity, places, names, owner, untried) = match found {
         Err(error) if error.kind() == Kind::Unauthorized => return Ok(again()),
         found => found?,
     };
     let opens = app.find::<Billing>().is_some() && !owner;
-    let name = identity.name.as_deref();
+    let naming = || naming(identity.name.as_deref(), untried);
     let page = match (places.is_empty(), opens) {
         (false, _) => page("¿A cuál espacio entras?")
             .lead(format!("La cuenta {} trabaja en varios. Puedes cambiar después desde Equipo.", identity.email))
             .body(html! {
                 (choices(&places, &names))
-                @if opens { div.narrow { (ui::more("Crear un espacio nuevo", naming(name))) } }
+                @if opens { div.narrow { (ui::more("Crear un espacio nuevo", naming())) } }
             }),
         (true, true) => page("Ponle nombre a tu espacio")
             .lead(format!("Entraste con {}. Desde aquí invitas a tu equipo y guardas el trabajo.", identity.email))
-            .body(naming(name)),
+            .body(naming()),
         (true, false) => page("Falta una invitación")
             .lead(format!("La cuenta {} todavía no pertenece a ningún espacio.", identity.email))
             .body(html! {
@@ -93,7 +95,8 @@ fn choices(places: &[Member], names: &[String]) -> Html {
     }
 }
 
-fn naming(name: Option<&str>) -> Html {
+fn naming(name: Option<&str>, untried: bool) -> Html {
+    let (trial, days) = plans().trial();
     ui::form(
         "/empezar",
         html! {
@@ -103,7 +106,8 @@ fn naming(name: Option<&str>) -> Html {
                 .hint("Aparece junto a lo que hagas."))
             (consent())
             (ui::submit("Crear el espacio"))
-            p.muted { "Crear el espacio no genera ningún cobro." }
+            @if untried { p { "Empiezas con " (days) " días del plan " (trial.name) ". No pedimos tarjeta." } }
+            @else { p { "Ya usaste los días de prueba con esta cuenta. Crear el espacio no cuesta nada, y eliges un plan cuando quieras guardar trabajo en él." } }
         },
     )
 }

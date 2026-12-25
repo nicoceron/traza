@@ -1,6 +1,7 @@
 //! One table of the national catalogue: what each row is, what each column means, what it joins
 //! with and how it would be brought here.
 
+use traza_access::plan::{self, Product};
 use traza_kit::{
     Result, fmt,
     text::{excerpt, together},
@@ -39,7 +40,9 @@ pub fn page(caller: &Caller, atlas: &Atlas, entry: &Entry, at: usize) -> Out<Pag
         .lead(lead(table, reading))
         .actions(html! {
             (outside(&table.link, "Abrir en datos.gov.co", "btn"))
-            @if reading.columns.iter().any(|column| column.hub() == Some("nit")) {
+            @if reading.columns.iter().any(|column| column.hub() == Some("nit"))
+                && plan::opens(caller, Product::Everything)
+            {
                 (ui::link_btn("/sources/rastro", "Buscar una empresa en las tablas"))
             }
         })

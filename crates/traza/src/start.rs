@@ -157,6 +157,7 @@ fn assemble(cfg: Config, demo: bool) -> Result<App> {
     let data = cfg.data.clone();
     let db = Db::open(&data.join(folder::DATABASE), !cfg.local())?;
     let settings = settings(&cfg.origin)?;
+    settings.agree(&db)?;
     local::prepare(&db)?;
     let net = Arc::new(Net::new(NetConfig {
         cache: data.join(CACHE),

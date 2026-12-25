@@ -3,9 +3,13 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
+use traza_access::{
+    plan::{self, AGAIN, Measure, Use},
+    ui::plan_uses,
+};
 use traza_cases::screening::source_name;
 use traza_db::{Actor, Names};
-use traza_kit::{Page as Slice, fmt, text::together, time, unchecked};
+use traza_kit::{Month, Page as Slice, fmt, text::together, time, unchecked};
 use traza_web::{
     Caller, Html, Out, Page, Query, Routes, html,
     ui::{self, Column, Mark, Section, Tone, chart::Chart},
@@ -14,7 +18,6 @@ use traza_web::{
 use super::limits;
 use crate::{
     budget::{Metric, Standing, Status},
-    month::Month,
     summary::{self, Breakdown, Shown, Summary},
     usage::{Attempt, Initiator, Outcome, Refusal, Workflow, why},
 };
@@ -42,6 +45,8 @@ struct View {
     shown: Shown,
     titles: BTreeMap<String, String>,
     names: Names,
+    /// What the plan of the workspace counts.
+    plan: Vec<Use>,
 }
 
 impl View {
@@ -58,6 +63,17 @@ impl View {
             .filter(|status| status.remaining.is_some())
             .min_by_key(|status| status.remaining)
     }
+
+    /// The companies that the plan lets compare each month, when it has a limit.
+    fn included(&self) -> Option<&Use> {
+        let checks = self.plan.iter().find(|one| one.what == Measure::Checks);
+        checks.filter(|one| self.current() && one.most.is_some())
+    }
+
+    /// What can still be done before a limit of the team stops new runs.
+    fn left(&self) -> Option<(Metric, i64)> {
+        self.tightest().and_then(|limit| Some((limit.budget.metric, limit.remaining?)))
+    }
 }
 
 async fn page(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
@@ -71,6 +87,7 @@ async fn page(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
             months: summary::months(tx)?,
             titles: summary::titles(tx, &attempts.items)?,
             names: tx.names()?,
+            plan: plan::uses(tx)?,
             attempts,
             shown,
         })
@@ -85,7 +102,7 @@ async fn page(caller: Caller, Query(asked): Query<Asked>) -> Out<Page> {
         (months(&view))
         (stopped(&view, manages))
         @if used { (figures(&view)) }
-        @if view.current() { (limits_of(&view, manages)) }
+        @if view.current() { (plan_uses(&view.plan)) (limits_of(&view, manages)) }
         (unfinished(&view))
         @if view.summary.totals.units > 0 { (spent(&view)) }
         @if !used && view.months.is_empty() {
@@ -117,10 +134,14 @@ fn lead(view: &View) -> String {
         let verb = if units == 1 { "se hizo" } else { "se hicieron" };
         return format!("En {} {verb} {done}.", view.summary.period.label());
     }
-    let verb = if units == 1 { "va" } else { "van" };
+    let (verb, done) = match units {
+        0 => ("todavía no hay", "verificaciones completas".to_owned()),
+        1 => ("va", done),
+        _ => ("van", done),
+    };
     // The limit that ends first is the one that says how much is left.
-    let left = view.tightest().and_then(|limit| Some((limit.budget.metric, limit.remaining?)));
-    let left = match left {
+    let left = match view.left() {
+        None if view.included().is_some() => String::new(),
         None => ". No hay límites".into(),
         Some((Metric::Units, 0)) => " y no queda ninguna".into(),
         Some((Metric::Units, 1)) => " y queda 1".into(),
@@ -153,10 +174,13 @@ fn months(view: &View) -> Html {
 
 /// Nothing new starts, which is the first thing that people have to know.
 fn stopped(view: &View, manages: bool) -> Html {
-    let Some(limit) = view.tightest().filter(|status| status.state == Standing::Exhausted) else {
-        return html! {};
-    };
     let next = time::date(view.summary.ends_at.local_date());
+    let Some(limit) = view.tightest().filter(|status| status.state == Standing::Exhausted) else {
+        return match view.included() {
+            Some(checks) if checks.left() == Some(0) => ended(checks, &next),
+            _ => html! {},
+        };
+    };
     let title = match limit.budget.metric {
         Metric::Units => "Se acabaron las verificaciones de este mes",
         Metric::Attempts => "Se acabaron los intentos de este mes",
@@ -170,6 +194,20 @@ fn stopped(view: &View, manages: bool) -> Html {
                 ". Las que ya empezaron terminan."
             }
             @if manages { div.row { (ui::btn(&limits::href(&limit.budget.budget_id), "Cambiar el límite")) } }
+        }
+    }
+}
+
+/// The companies of the plan ran out.
+fn ended(checks: &Use, next: &str) -> Html {
+    html! {
+        section {
+            h2 { "Ya no caben más empresas este mes" }
+            p {
+                "Tu plan incluye comparar " (fmt::count(checks.most.unwrap_or_default(), "empresa", "empresas"))
+                " con listas cada mes. " (AGAIN) " Vuelve a empezar el " (next) ", o antes si cambias de plan."
+            }
+            div.row { (ui::btn("/suscripcion", "Ver los planes")) }
         }
     }
 }
@@ -218,7 +256,7 @@ fn limits_of(view: &View, manages: bool) -> Html {
             h2 { "Límites de este mes" }
             @if budgets.is_empty() {
                 p {
-                    "Este espacio de trabajo no tiene límites. Traza consulta las fuentes cada vez que alguien lo pide."
+                    "El equipo no ha puesto límites. Traza consulta las fuentes cada vez que alguien lo pide."
                     @if manages { " Si quieres controlar cuánto se usa, pon uno." }
                 }
             } @else { (ui::figure_list(&budgets.iter().map(row).collect::<Vec<_>>())) }

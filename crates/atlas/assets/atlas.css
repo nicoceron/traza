@@ -2,7 +2,6 @@
 
 @layer parts {
   /* Lists that belong to a wider heading */
-  .sections { gap: 2.75rem; }
   .plain-list { list-style: none; padding: 0; display: grid; gap: .5rem; margin-top: -.5rem; }
   .plain-list li { margin: 0; }
   .plain-list small { display: block; color: var(--ink-2); }

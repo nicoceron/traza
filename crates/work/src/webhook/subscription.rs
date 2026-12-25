@@ -4,6 +4,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use traza_access::plan;
 use traza_db::{Key, Tx};
 use traza_kit::{At, Check, Error, Result, Rule, Str, canonical, rule, rusqlite::Row};
 
@@ -208,6 +209,7 @@ pub fn create(
             "Ese secreto ya se mostró una vez. Si no lo guardaste, retira el aviso y crea otro.",
         ));
     }
+    plan::notices(tx)?;
     let address = courier.address(tx, &body.endpoint_key)?;
     if full(tx, &body.case_id)? {
         return Err(Error::invalid(

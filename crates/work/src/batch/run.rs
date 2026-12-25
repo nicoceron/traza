@@ -8,6 +8,7 @@ use serde_json::json;
 use traza_cases::{Cases, work::Revision};
 use traza_db::{Actor, Key, Lease, Tx};
 use traza_kit::{Check, Error, Limit, Result, Rule, rule};
+use traza_market::lists::compared;
 use traza_source::usage::{self, Ending, Outcome, Refusal, Unit, Workflow};
 use traza_web::{Caller, Shared};
 
@@ -145,7 +146,8 @@ pub fn claim(tx: &Tx, cases: &Cases, id: &str, rows: Option<&HashSet<String>>) -
             case_id: &claimed.work.case_id,
             case_revision: Some(claimed.work.revision),
         };
-        if let Some(refusal) = lease::admit(tx, &unit, &claimed.lease)? {
+        let who = compared(&claimed.work)?;
+        if let Some(refusal) = lease::admit(tx, &unit, &who, &claimed.lease)? {
             item.state = ItemState::Pending;
             item.lease_until = None;
             batch.save(tx)?;

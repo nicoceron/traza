@@ -1,0 +1,166 @@
+/** What a plan includes and where it ends, with plans of very few things. */
+import { expect, type Page } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+import { Claude, answers } from "../support/claude.js";
+import { email, hosting, invite, lapse, mate, openSpace, pay, test, traza } from "./access.hosting.js";
+import { button, createKey, heading, look, note, unique } from "./access.steps.js";
+import { openCounterparty } from "./cases.js";
+import { pdf } from "./records.files.js";
+import { press, told, upload } from "./records.steps.js";
+import { download } from "./reports.js";
+import { follow } from "./work.js";
+
+const claude = new Claude();
+const settings: Record<string, string> = {
+  TRAZA_PLANS: fileURLToPath(new URL("access.plans.toml", import.meta.url)),
+  TRAZA_CLAUDE_KEY: claude.key,
+};
+test.beforeAll(async () => {
+  await claude.open();
+  settings.TRAZA_REROUTE = claude.reroute;
+});
+hosting({ settings, samples: true });
+test.afterAll(() => claude.close());
+
+const problem = (page: Page) => page.getByRole("alert").first();
+const CONTRACTS = "secop_ii_contratos_electronicos";
+
+/** Asks for some rows and tries to take them to a spreadsheet. */
+async function rows(page: Page, count: number) {
+  await page.goto("/investigations/consulta");
+  await page.getByRole("textbox", { name: "Consulta", exact: true }).fill(`SELECT id_contrato FROM ${CONTRACTS} ORDER BY 1 LIMIT ${count}`);
+  await press(page, "Consultar");
+  await expect(heading(page, count === 1 ? "1 fila" : `${count} filas`)).toBeVisible();
+  return button(page, "Descargar en CSV");
+}
+
+async function check(page: Page, path: string) {
+  await page.goto(`${path}/verificaciones`);
+  await press(page, "Consultar listas oficiales");
+}
+
+async function question(page: Page, text: string) {
+  claude.will(() => answers([{ texto: "Los registros no llegan hasta ese año.", clase: "limite", registros: [] }]));
+  await page.goto("/investigations/preguntas");
+  await page.getByLabel("Tu pregunta").fill(text);
+  await press(page, "Preguntar");
+}
+
+const paper = (name: string) => pdf(`${name}.pdf`, ["Papeles del Llano SAS", "Certificado de existencia"]);
+
+async function notice(page: Page) {
+  await page.goto("/integrations/avisos/nuevo");
+  await page.getByLabel("Para qué programa es").fill("Contabilidad");
+  await page.getByRole("radio", { name: "Hay una versión nueva del caso" }).check();
+  await page.getByLabel("Dirección", { exact: true }).fill("https://contabilidad.papeles.example/traza");
+  await press(page, "Crear el aviso");
+}
+
+test("cada límite dice cuánto incluye el plan y qué se puede hacer", async ({ visitor, playwright }) => {
+  const [ana, luis] = [await visitor(), await visitor()];
+  await openSpace(ana);
+  const cases: string[] = [];
+  for (const name of ["Papeles del Llano", "Oficina Clara", "Construcciones Río Claro"]) cases.push(await openCounterparty(ana, `Comprarle a ${name}`, name));
+
+  await mate(ana, luis, "Luis Páez", "Análisis");
+  await ana.goto("/team/invitar");
+  await ana.getByLabel("Correo").fill(email("rosa"));
+  await button(ana, "Crear la invitación").click();
+  await expect(ana.getByText("El plan Equipo es para 2 personas. Cambia de plan para sumar a alguien más.")).toBeVisible();
+
+  // The company that is followed is one of the two that can be compared each month.
+  await follow(ana, cases[0]!);
+  await ana.goto(`${cases[1]}/verificaciones`);
+  await press(ana, "Vigilar esta empresa");
+  await expect(problem(ana)).toHaveText("El plan Equipo incluye 1 seguimiento y no queda espacio para otro. Deja alguno o cambia de plan.");
+  await check(ana, cases[1]!);
+  await told(ana, "Listas consultadas");
+  await check(ana, cases[2]!);
+  await expect(problem(ana)).toContainText("El plan incluye 2 empresas comparadas con listas al mes y no queda más. Las que ya compararon este mes se pueden repetir.");
+  await check(ana, cases[0]!);
+  await told(ana, "Listas consultadas");
+  const search = async (nit: string) => (await ana.goto(`/screening?empresa=${nit}`))?.status();
+  expect([await search("999000102"), await search("999000104")]).toEqual([200, 403]);
+  await expect(note(ana, "El plan Equipo incluye 2 empresas comparadas con listas al mes y no queda más.")).toBeVisible();
+
+  await upload(ana, cases[0]!, paper("Certificado"));
+  await ana.getByLabel("Archivo", { exact: true }).setInputFiles(paper("Estatutos"));
+  await press(ana, "Subir");
+  await expect(ana.getByText("No cabe. El plan Equipo incluye 1 KB de documentos y ya van 666 B.")).toBeVisible();
+
+  const { bytes } = await download(ana, await rows(ana, 2));
+  expect(bytes.toString("utf8").trim().split("\n")).toHaveLength(3);
+  await (await rows(ana, 2)).click();
+  await expect(problem(ana)).toHaveText("Son 2 filas y al plan Equipo le queda 1 este mes. Filtra para bajar menos o cambia de plan.");
+  await download(ana, await rows(ana, 1));
+  await (await rows(ana, 1)).click();
+  await expect(problem(ana)).toContainText("El plan Equipo incluye 3 filas descargadas al mes y no queda más. Vuelve a empezar el");
+
+  await question(ana, "¿Qué contratos firmó Papeles del Llano SAS en 2010?");
+  await expect(ana.locator("#respuesta")).toContainText("Sin respuesta en los registros", { timeout: 30_000 });
+  await question(ana, "¿Y en 2011?");
+  await expect(problem(ana)).toContainText("El plan Equipo incluye 1 pregunta al asistente al mes y no queda más.");
+
+  await ana.goto("/integrations/avisos/nuevo");
+  await expect(note(ana, "El plan Equipo no incluye avisos automáticos a otros programas. Eso empieza en el plan Integración.")).toBeVisible();
+
+  const key = await createKey(ana, "Contabilidad", ["Leer los casos"]);
+  const program = await playwright.request.newContext({ baseURL: traza.origin, extraHTTPHeaders: { authorization: `Bearer ${key}` } });
+  for (const _ of [1, 2, 3]) expect((await program.get("/v1/workflows")).status()).toBe(200);
+  const refused = await program.get("/v1/workflows");
+  expect([refused.status(), (await refused.json()).error]).toEqual([403, expect.objectContaining({ code: "PLAN_LIMIT_REACHED" })]);
+  // Asking whose the key is never costs anything.
+  expect((await program.get("/v1/me")).status()).toBe(200);
+
+  await ana.goto("/usage");
+  await expect(heading(ana, "Lo que incluye tu plan")).toBeVisible();
+  await expect(ana.getByText("Se acabó el cupo de personas, seguimientos, comparaciones con listas, descargas")).toBeVisible();
+  await look(ana);
+
+  // A larger plan opens all of it on the spot, and everything done until now is still there.
+  await pay(ana, "Integración");
+  await invite(ana, email("rosa"), "Lectura");
+  await check(ana, cases[2]!);
+  await told(ana, "Listas consultadas");
+  await ana.goto(`${cases[1]}/verificaciones`);
+  await press(ana, "Vigilar esta empresa");
+  await expect(ana.getByRole("link", { name: "Ver cómo se vigila" })).toBeVisible();
+  await upload(ana, cases[0]!, paper("Estatutos"));
+  await download(ana, await rows(ana, 5));
+  await question(ana, "¿Y en 2012?");
+  await expect(ana.locator("#respuesta")).toContainText("Sin respuesta en los registros", { timeout: 30_000 });
+  await notice(ana);
+  await expect(heading(ana, "Aviso para Contabilidad")).toBeVisible();
+  expect((await program.get("/v1/workflows")).status()).toBe(200);
+  await program.dispose();
+});
+
+test("sin un plan se lee todo y se bajan archivos pequeños", async ({ visitor }) => {
+  const ana = await visitor();
+  await openSpace(ana);
+  const work = await openCounterparty(ana, "Papel para la oficina");
+  await lapse(ana);
+  await ana.goto(work);
+  await expect(heading(ana, "Papel para la oficina")).toBeVisible();
+  const data = ana.getByRole("link", { name: "Descargar los datos" });
+  await ana.goto("/geo?layer=bogota-buildings");
+  await download(ana, data);
+  await ana.goto("/geo");
+  await data.click();
+  await expect(heading(ana, "El plan no alcanza para esto")).toBeVisible();
+  await expect(note(ana, "Sin un plan, cada descarga trae hasta 40 filas y esta tiene")).toBeVisible();
+  await look(ana);
+});
+
+test("el plan de una persona no tiene claves ni partes de otros planes", async ({ visitor }) => {
+  const ana = await visitor();
+  await openSpace(ana);
+  await pay(ana, "Persona");
+  await ana.goto("/integrations/nueva");
+  await expect(note(ana, "El plan Persona no incluye claves para otros programas. Eso empieza en el plan Equipo.")).toBeVisible();
+  expect((await ana.goto("/sources/rastro?nit=999000101"))?.status()).toBe(403);
+  await expect(note(ana, "El plan Persona no incluye esta parte. Eso empieza en el plan Integración.")).toBeVisible();
+  await look(ana);
+  await ana.getByRole("link", { name: "Ver los planes" }).click();
+  await expect(heading(ana, "Suscripción")).toBeVisible();
+});

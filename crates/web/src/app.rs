@@ -77,8 +77,17 @@ pub struct Viewer {
     pub via: Via,
     /// Token that JSON clients of the browser session send back.
     pub csrf: Option<String>,
-    /// Set when the workspace must renew its subscription before changing anything.
+    /// Set when the workspace has no plan, so nothing can be saved in it.
     pub suspended: bool,
+    pub news: Option<News>,
+}
+
+/// Something about the workspace that is worth saying on every page, and what to do about it.
+#[derive(Debug, Clone, Serialize)]
+pub struct News {
+    pub text: String,
+    pub href: &'static str,
+    pub action: &'static str,
 }
 
 impl Viewer {
@@ -93,6 +102,10 @@ pub trait Gate: Send + Sync {
     fn identify(&self, app: &App, request: &Parts, trace: &str) -> Result<Option<Viewer>>;
     /// Refuses a change when the workspace is not allowed to make it.
     fn admits(&self, app: &App, viewer: &Viewer, path: &str) -> Result<()>;
+    /// Counts a call that a program made with a key, or refuses it when no more are included.
+    fn counts(&self, _app: &App, _viewer: &Viewer, _path: &str) -> Result<()> {
+        Ok(())
+    }
     /// Whether Traza goes on working by itself for a workspace.
     fn works(&self, _app: &App, _tenant: &str) -> bool {
         true
@@ -245,6 +258,10 @@ impl App {
 
     pub(crate) fn admits(&self, viewer: &Viewer, path: &str) -> Result<()> {
         self.gate.as_ref().map_or(Ok(()), |gate| gate.admits(self, viewer, path))
+    }
+
+    pub(crate) fn counts(&self, viewer: &Viewer, path: &str) -> Result<()> {
+        self.gate.as_ref().map_or(Ok(()), |gate| gate.counts(self, viewer, path))
     }
 
     /// Whether repeated work goes on for a workspace. It stops for one that does not pay.

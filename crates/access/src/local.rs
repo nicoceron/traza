@@ -57,6 +57,7 @@ fn viewer(tx: &Tx, principal: &str) -> Result<Viewer> {
         via: Via::Local,
         csrf: None,
         suspended: false,
+        news: None,
     })
 }
 

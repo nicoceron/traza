@@ -132,7 +132,7 @@ fn actions(scene: &Scene, may_keep: bool) -> Html {
                 }
             }
             @if scene.is_empty() { (instead(view, swap(scene))) }
-            a.btn.quiet href={ "/geo/datos.csv?" (query) } download { "Descargar los datos" }
+            a.btn.quiet href={ "/geo/datos.csv?" (query) } data-file { "Descargar los datos" }
         }
     }
 }

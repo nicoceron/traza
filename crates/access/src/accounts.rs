@@ -10,6 +10,8 @@ use traza_kit::{
 };
 use traza_web::Caller;
 
+use crate::plan;
+
 /// Keys a workspace may have working at the same time.
 const LIMIT: i64 = 50;
 
@@ -165,6 +167,7 @@ fn insert(tx: &Tx, body: &CreateAccount, key: &Key, id: &str, verifier: &str) ->
         return Ok(done);
     }
     tx.require("api_client:create")?;
+    plan::programs(tx)?;
     if let Some(scope) = scopes.iter().find(|scope| !tx.can(scope.as_str())) {
         return Err(Error::forbidden(
             "SERVICE_SCOPE_DENIED",

@@ -12,7 +12,8 @@ addEventListener("pageshow", () => busy(false));
 addEventListener("click", (event) => {
   const link = event.target.closest("a[href]");
   if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
-  if (link.target || link.hasAttribute("download") || link.origin !== location.origin) return;
+  // A file marked `data-file` can be refused, and then the browser opens the page that says why.
+  if (link.target || link.matches("[download], [data-file]") || link.origin !== location.origin) return;
   if (link.pathname === location.pathname && link.search === location.search && link.hash) return;
   busy(true);
 });
@@ -47,8 +48,9 @@ function unfold(control) {
   for (let fold = control.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
 }
 
+const calm = (form) => $$(".error", form).forEach((node) => node.remove());
 function showError(form, error) {
-  $$(".error", form).forEach((node) => node.remove());
+  calm(form);
   const name = error.field?.split(".")[0];
   const input = name && form.elements.namedItem(name);
   const control = input instanceof RadioNodeList ? input[0] : input;
@@ -121,15 +123,27 @@ async function send(form, submitter) {
       if (form.hasAttribute("data-return") && !submitter?.formNoValidate) leave();
       return show(await reply.text());
     }
-    if (reply.ok) return location.reload();
-    const { error } = await reply.json().catch(() => ({ error: offline }));
-    showError(form, error);
-    refused(form, error);
+    const file = /^attachment;.*filename="([^"]+)"/.exec(reply.headers.get("content-disposition"))?.[1];
+    if (reply.ok && !file) return location.reload();
+    calm(form);
+    if (reply.ok) download(await reply.blob(), file);
+    else {
+      const { error } = await reply.json().catch(() => ({ error: offline }));
+      showError(form, error);
+      refused(form, error);
+    }
   } catch {
     showError(form, offline);
   }
   button?.removeAttribute("aria-busy");
   busy(false);
+}
+
+// An answer that is a file goes to the downloads, and the page stays as it was.
+function download(file, name) {
+  const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 // A preview answers the form with a page. Leaving or reloading it goes back to the form.

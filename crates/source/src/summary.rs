@@ -6,11 +6,10 @@ use serde::Serialize;
 use serde_json::json;
 use traza_cases::folder::VISIBLE;
 use traza_db::{Row, Tx, rusqlite};
-use traza_kit::{At, Error, Page, Result, choice, cursor_decode};
+use traza_kit::{At, Error, Month, Page, Result, choice, cursor_decode};
 
 use crate::{
     budget::{self, Status},
-    month::Month,
     record::Sealed,
     usage::Attempt,
 };

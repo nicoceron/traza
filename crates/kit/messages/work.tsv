@@ -21,6 +21,7 @@ BATCH_ROW_REPEATED	Hay dos filas con el mismo nombre.
 BATCH_ROW_WIDTH_INVALID	Esta fila tiene más o menos columnas que las demás.
 CASE_REVISION_CHANGED	El caso cambió después de que se armó el lote.
 CASE_UNAVAILABLE	El caso ya no existe o no tienes acceso.
+PLAN_WITHOUT_NOTICES	El plan ya no incluye avisos a otros programas.
 POLICY_VERSION_CHANGED	La política del caso cambió mientras se revisaba.
 POLICY_VERSION_MISMATCH	Su caso sigue otra política.
 PORTFOLIO_MEMBER_REPEATED	La misma empresa está dos veces en el portafolio.

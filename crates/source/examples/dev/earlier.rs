@@ -4,8 +4,7 @@ use chrono::TimeDelta;
 use serde_json::json;
 use traza_access::local::{OWNER, TENANT, add_person};
 use traza_db::{Actor, Db, Tx, sealed};
-use traza_kit::{At, Result, digest};
-use traza_source::month::Month;
+use traza_kit::{At, Month, Result, digest};
 
 const PEOPLE: [(&str, &str, &str); 3] = [
     ("usr_ana", "Ana Cárdenas", "analyst"),

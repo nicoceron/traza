@@ -1,5 +1,6 @@
 //! Finds a source among everything the State publishes.
 
+use traza_access::plan::{self, Product};
 use traza_kit::{At as Instant, fmt, time};
 use traza_web::{
     Caller, Html, Out, Query, Response,
@@ -19,7 +20,7 @@ use crate::{
 const EXAMPLES: [&str; 5] =
     ["contratos SECOP", "homicidios Cali", "precio de la gasolina", "colegios Bogotá", "páramos"];
 
-pub async fn list(_: Caller, Query(ask): Query<Filters>) -> Out<Response> {
+pub async fn list(caller: Caller, Query(ask): Query<Filters>) -> Out<Response> {
     if let Some(old) = &ask.asset {
         let known = asset::find(old).map(|(_, entry)| entry.href());
         return Ok(redirect(known.unwrap_or_else(|| "/sources".into())));
@@ -33,7 +34,9 @@ pub async fn list(_: Caller, Query(ask): Query<Filters>) -> Out<Response> {
             " fuentes de datos que publica el Estado. Aquí ves de quién son, qué significa cada columna y con qué se cruzan."
         })
         .actions(html! {
-            (ui::btn("/sources/rastro", "Seguir una empresa"))
+            @if plan::opens(&caller, Product::Everything) {
+                (ui::btn("/sources/rastro", "Seguir una empresa"))
+            }
             (ui::link_btn("/metodo", "Cómo se hizo"))
         })
         .style("atlas.css")

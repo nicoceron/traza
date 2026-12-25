@@ -1,22 +1,33 @@
 /** Workspaces of other organizations: opening one, paying for it, inviting people and what each one may do. */
 import { expect, type Page } from "@playwright/test";
 import {
-  accept, ask, confirm, email, enter, hosting, inside, invite, linkOf, mate, nothingWritten,
+  accept, ask, confirm, email, enter, hosting, inside, invite, lapse, linkOf, mate, nothingWritten,
   openSpace, outside, paidSpace, pay, payments, secrets, test, traza,
 } from "./access.hosting.js";
+import { BEFORE } from "./access.payments.js";
 import { button, createKey, heading, look, note, openPerson, person, role, takeAway, unique } from "./access.steps.js";
 
 hosting();
 
-test("alguien abre un espacio, lo paga y cancela sin dejar de consultar", async ({ visitor, playwright }) => {
+/** Something small that is saved only while the workspace has a plan. */
+async function rename(page: Page, name: string) {
+  await page.goto("/team");
+  await page.getByText("Cambiar el nombre").click();
+  await page.getByLabel("Nombre del espacio").fill(name);
+  await button(page, "Guardar el nombre").click();
+}
+
+test("alguien prueba Traza, la paga y cancela sin dejar de consultar", async ({ visitor, playwright }) => {
   const ana = await visitor();
   await ana.goto("/suscripcion");
+  await expect(heading(ana, "Un precio por empresa")).toBeVisible();
   await expect(ana.getByText("US$ 99")).toBeVisible();
   await look(ana);
-  await button(ana, "Crear un espacio").click();
+  await button(ana, "Probar 14 días").click();
   await expect(heading(ana, "Tu cuenta de prueba")).toBeVisible();
   await confirm(ana, email("ana"), "Ana Gómez");
   await expect(heading(ana, "Ponle nombre a tu espacio")).toBeVisible();
+  await expect(ana.getByText("Empiezas con 14 días del plan Equipo. No pedimos tarjeta.")).toBeVisible();
   await expect(ana.getByLabel("Tu nombre")).toHaveValue("Ana Gómez");
   await look(ana);
   await ana.getByLabel("Nombre del espacio").fill("Papeles del Llano");
@@ -24,32 +35,51 @@ test("alguien abre un espacio, lo paga y cancela sin dejar de consultar", async 
   await expect(ana.getByText("Marca esta casilla para continuar.")).toBeVisible();
   await ana.getByRole("checkbox").check();
   await button(ana, "Crear el espacio").click();
-  await expect(heading(ana, "Papeles del Llano")).toBeVisible();
-  await expect(ana.getByText("Sin suscripción")).toBeVisible();
-  await look(ana);
+  await expect(note(ana, "Tienes 14 días del plan Equipo para probar.")).toBeVisible();
+  await inside(ana);
 
-  await ana.goto("/team/invitar");
-  await expect(note(ana, "Este espacio no tiene una suscripción activa.")).toBeVisible();
-  await ana.getByLabel("Correo").fill("luis@papeles.example");
-  await button(ana, "Crear la invitación").click();
-  await expect(ana.getByRole("alert")).toHaveText("Este espacio necesita una suscripción activa para guardar cambios.");
-
-  await pay(ana);
-  await look(ana);
+  // Everything works without a card.
   const luis = await visitor();
   await mate(ana, luis, "Luis Páez", "Análisis");
   const key = await createKey(ana, "Contabilidad", ["Crear casos"]);
   secrets.add(key);
-  await expect(note(ana, "no tiene una suscripción activa")).toBeHidden();
+  await ana.goto("/suscripcion");
+  await expect(ana.getByText("En prueba")).toBeVisible();
+  await expect(ana.getByText("Prueban el plan Equipo hasta el")).toBeVisible();
+  await look(ana);
+
+  // The days end. Everything saved is still there and nothing else can be saved.
+  traza.pass(15);
+  await ana.goto("/suscripcion");
+  await expect(ana.getByText("Sin plan", { exact: true })).toBeVisible();
+  await expect(ana.getByText("La prueba terminó el")).toBeVisible();
+  await look(ana);
+  await ana.goto("/team/invitar");
+  await expect(note(ana, "Este espacio no tiene un plan activo.")).toBeVisible();
+  await ana.getByLabel("Correo").fill("rosa@papeles.example");
+  await button(ana, "Crear la invitación").click();
+  await expect(ana.getByRole("alert")).toHaveText("Este espacio no tiene un plan activo. Elige uno para guardar cambios.");
+
+  await pay(ana);
+  await expect(ana.getByText("Equipo por US$ 99 al mes. Se renueva el")).toBeVisible();
+  await look(ana);
+  await ana.goto("/team");
+  await expect(note(ana, "no tiene un plan activo")).toBeHidden();
 
   await ana.goto("/suscripcion");
-  await button(ana, "Pagos, recibos y cancelación").click();
+  await button(ana, "Pagos y recibos").click();
   await button(ana, "Cancelar la suscripción").click();
-  await expect(ana.getByText("Ya no se renueva.")).toBeVisible();
-  payments.stop();
+  await expect(ana.getByText("Ya no se renueva y pueden guardar trabajo hasta el")).toBeVisible();
+  await button(ana, "Renovar de nuevo").click();
+  await expect(ana.getByText("Se renueva el")).toBeVisible();
+  await button(ana, "Pagos y recibos").click();
+  await button(ana, "Cancelar la suscripción").click();
+  await expect(ana.getByText("Ya no se renueva")).toBeVisible();
+  payments.pass(31);
+  traza.pass(31);
   expect(await payments.tell()).toBe(200);
   await ana.reload();
-  await expect(ana.getByText("Sin suscripción")).toBeVisible();
+  await expect(ana.getByText("El plan terminó el")).toBeVisible();
 
   // Reading goes on, saving does not, and taking access away never waits for a payment.
   const headers = { authorization: `Bearer ${key}`, "idempotency-key": unique() };
@@ -62,25 +92,23 @@ test("alguien abre un espacio, lo paga y cancela sin dejar de consultar", async 
   await ana.getByText("Cambiar el nombre").click();
   await ana.getByLabel("Nombre del espacio").fill("Otro nombre");
   await button(ana, "Guardar el nombre").click();
-  await expect(ana.getByRole("alert")).toContainText("necesita una suscripción activa");
+  await expect(ana.getByRole("alert")).toContainText("no tiene un plan activo");
   await openPerson(ana, "Luis Páez");
   await takeAway(ana, "Luis Páez");
   await expect(ana.getByText("Luis Páez ya no tiene acceso")).toBeVisible();
   await outside(luis);
 });
 
-test("un pago que falla o un servicio de pagos caído no se confunden", async ({ visitor }) => {
-  const ana = await visitor();
+test("un pago que falla deja siete días para arreglarlo", async ({ visitor }) => {
+  const [ana, luis] = [await visitor(), await visitor()];
   await paidSpace(ana);
+  await mate(ana, luis, "Luis Páez", "Análisis");
   payments.answers(false);
   expect(await payments.tell()).toBe(200);
   await ana.goto("/suscripcion");
   await expect(ana.getByText("No se pudo consultar")).toBeVisible();
-  // Whoever had just paid goes on working.
-  await ana.goto("/team");
-  await ana.getByText("Cambiar el nombre").click();
-  await ana.getByLabel("Nombre del espacio").fill("Papeles sin pausa");
-  await button(ana, "Guardar el nombre").click();
+  // Whoever paid goes on working while the payment service is down.
+  await rename(ana, "Papeles sin pausa");
   await expect(ana.getByText("Nombre del espacio guardado")).toBeVisible();
 
   payments.answers(true);
@@ -88,16 +116,190 @@ test("un pago que falla o un servicio de pagos caído no se confunden", async ({
   expect(await payments.tell()).toBe(200);
   await ana.goto("/suscripcion");
   await expect(ana.getByText("Pago pendiente")).toBeVisible();
-  await expect(button(ana, "Suscribir este espacio")).toBeHidden();
+  await expect(ana.getByText("El último pago de Equipo por US$ 99 al mes no pasó.")).toBeVisible();
+  await expect(button(ana, "Pagar Equipo")).toBeHidden();
+  await look(ana);
+  // Every page says it to whoever pays, and to nobody else.
+  await ana.goto("/team");
+  await expect(note(ana, "El último pago no pasó.")).toBeVisible();
+  await luis.goto("/team");
+  await expect(heading(luis, "Equipo")).toBeVisible();
+  await expect(note(luis, "El último pago no pasó.")).toBeHidden();
+  await rename(ana, "Papeles con paciencia");
+  await expect(ana.getByText("Nombre del espacio guardado")).toBeVisible();
+
+  traza.pass(8);
+  await ana.goto("/suscripcion");
+  await expect(ana.getByText("Hay un pago pendiente. Actualiza la tarjeta para volver a guardar trabajo.")).toBeVisible();
+  await rename(ana, "Papeles sin pagar");
+  await expect(ana.getByRole("alert")).toContainText("no tiene un plan activo");
+
   payments.resume();
   expect(await payments.tell()).toBe(200);
-  await ana.reload();
+  await ana.goto("/suscripcion");
   await expect(ana.getByText("Activa", { exact: true })).toBeVisible();
+  await rename(ana, "Papeles al día");
+  await expect(ana.getByText("Nombre del espacio guardado")).toBeVisible();
+});
+
+test("el plan se cambia desde la cuenta y se cobra lo que se dijo", async ({ visitor }) => {
+  const ana = await visitor();
+  await openSpace(ana);
+  await pay(ana, "Persona");
+  await expect(ana.getByText("Persona por US$ 29 al mes. Se renueva el")).toBeVisible();
+
+  // A larger plan starts today, if the bank accepts the difference.
+  const change = async (link: string, name: string) => {
+    await ana.getByRole("link", { name: link }).click();
+    await expect(heading(ana, `Pasar a ${name}`)).toBeVisible();
+  };
+  await change("Cambiar a Equipo", "Equipo");
+  await expect(ana.getByText("El cambio es hoy. Se cobra a la misma tarjeta la diferencia")).toBeVisible();
+  await look(ana);
+  payments.pays(false);
+  await button(ana, "Pasar a Equipo").click();
+  await expect(ana.getByRole("alert")).toContainText("El pago no pasó y el plan sigue igual.");
+  payments.pays(true);
+  await button(ana, "Pasar a Equipo").click();
+  await expect(note(ana, "Listo. Ya tienen el plan Equipo.")).toBeVisible();
+  await expect(ana.getByText("Equipo por US$ 99 al mes. Se renueva el")).toBeVisible();
+
+  // A year starts today too.
+  await ana.getByRole("link", { name: "Por año" }).click();
+  await expect(ana.getByText("US$ 990")).toBeVisible();
+  await change("Pagar por año", "Equipo");
+  await button(ana, "Pasar a Equipo").click();
+  await expect(ana.getByText("Equipo por US$ 990 al año. Se renueva el")).toBeVisible();
+
+  // A smaller one waits for what was already paid, and can be undone.
+  await change("Cambiar a Persona", "Persona");
+  await expect(ana.getByText("que ya está pago. Desde ese día pasan a Persona por US$ 29 al mes.")).toBeVisible();
+  await button(ana, "Pasar a Persona").click();
+  await expect(note(ana, "pasan al plan Persona.")).toBeVisible();
+  await expect(ana.getByText("pasan a Persona por US$ 29 al mes.")).toBeVisible();
+  await look(ana);
+  await button(ana, "Seguir con Equipo").click();
+  await expect(note(ana, "Listo. El plan sigue como estaba.")).toBeVisible();
+  await expect(ana.getByText("pasan a Persona")).toBeHidden();
+  await change("Cambiar a Persona", "Persona");
+  await button(ana, "Pasar a Persona").click();
+  // The page of the change says the same, so only the message tells that it was saved.
+  await expect(note(ana, "pasan al plan Persona.")).toBeVisible();
+  payments.pass(366);
+  traza.pass(366);
+  expect(await payments.tell()).toBe(200);
+  await ana.goto("/suscripcion");
+  await expect(ana.getByText("Persona por US$ 29 al mes. Se renueva el")).toBeVisible();
+});
+
+test("quien ya pagaba antes de los planes conserva su precio y no tiene límites", async ({ visitor }) => {
+  const ana = await visitor();
+  const { workspace } = await openSpace(ana);
+  expect(await payments.subscribe(traza.customer(workspace), BEFORE)).toBe(200);
+  await expect(async () => {
+    await ana.goto("/suscripcion");
+    await expect(ana.getByText("Integración por US$ 99 al mes. Se renueva el")).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await expect(ana.getByText("Es el precio de antes de los planes. Incluye todo y no tiene límites.")).toBeVisible();
+  await expect(heading(ana, "Lo que incluye tu plan")).toBeHidden();
+  await look(ana);
+  await ana.getByRole("link", { name: "Cambiar a Equipo" }).click();
+  await expect(ana.getByText("Pierden el precio de antes")).toBeVisible();
+  await look(ana);
+  await ana.getByRole("link", { name: "Dejarlo como está" }).click();
+  await expect(ana.getByText("Integración por US$ 99 al mes.")).toBeVisible();
+});
+
+test("cada persona prueba una sola vez y nadie paga dos veces", async ({ visitor }) => {
+  const [ana, eva] = [await visitor(), await visitor()];
+  const { account } = await openSpace(ana);
+  // Another workspace of the same person starts without days of trial.
+  await enter(eva, account);
+  await inside(eva);
+  await eva.goto("/suscripcion");
+  await expect(button(eva, "Probar Equipo 14 días")).toBeHidden();
+
+  // Two payments of one workspace: the open one changes its plan, and a finished one stops both.
+  await ana.goto("/suscripcion");
+  await eva.goto("/suscripcion");
+  await button(ana, "Pagar Persona").click();
+  await expect(ana.getByText("Persona, US$ 29 al mes").first()).toBeVisible();
+  await button(eva, "Pagar Equipo").click();
+  await expect(eva.getByText("Equipo, US$ 99 al mes").first()).toBeVisible();
+  expect(new URL(eva.url()).pathname).toBe(new URL(ana.url()).pathname);
+  // On the page of the payment someone can still take another plan.
+  await eva.getByLabel("Plan").selectOption({ label: "Integración, US$ 299 al mes" });
+  await button(eva, "Pagar").click();
+  await expect(heading(eva, "Confirmando el pago")).toBeVisible();
+  await expect(button(eva, "Pagar Equipo")).toBeHidden();
+  await ana.goto("/suscripcion");
+  await button(ana, "Pagar Equipo").click();
+  await expect(ana.getByRole("alert")).toContainText("Ya hay un pago en curso.");
+  expect(await payments.approve()).toBe(200);
+  await expect(eva.getByText("Integración por US$ 299 al mes. Se renueva el")).toBeVisible({ timeout: 20_000 });
+
+  // A plan for fewer people than the workspace has would leave someone outside.
+  const luis = await visitor();
+  await mate(ana, luis, "Luis Páez", "Lectura");
+  await ana.goto("/suscripcion/cambiar?plan=persona");
+  await button(ana, "Pasar a Persona").click();
+  await expect(ana.getByRole("alert")).toContainText("El plan Persona es para 1 persona y este espacio ya cuenta 2");
+  // Paying is a matter of whoever opened the workspace.
+  await luis.goto("/suscripcion");
+  await expect(luis.getByText(`Los pagos los gestiona ${account}.`)).toBeVisible();
+  await expect(luis.getByRole("link", { name: "Cambiar a Equipo" })).toBeHidden();
+  expect((await luis.goto("/suscripcion/cambiar?plan=equipo"))?.status()).toBe(403);
+});
+
+test("quien opera el servicio enciende un plan que se pagó con factura", async ({ visitor }) => {
+  const [host, ana] = [await operator(visitor), await visitor()];
+  const { workspace, account } = await openSpace(ana);
+  await lapse(ana);
+  await host.goto("/ajustes");
+  await host.getByRole("link", { name: "Clientes" }).click();
+  await expect(host.getByRole("region", { name: "Clientes" })).toContainText(account);
+  await look(host);
+  await host.getByRole("link", { name: workspace }).click();
+  await expect(host.getByText("Solo lee")).toBeVisible();
+  await host.getByLabel("Plan").selectOption({ label: "Persona" });
+  await host.getByLabel("Último día").fill("2020-01-01");
+  await host.getByLabel("Número de la factura o motivo").fill("Factura 1042");
+  await button(host, "Encender el plan").click();
+  await expect(host.getByText("Elige una fecha desde hoy.")).toBeVisible();
+  const day = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
+  await host.getByLabel("Último día").fill(day);
+  await button(host, "Encender el plan").click();
+  await expect(note(host, "Listo. El plan ya está encendido.")).toBeVisible();
+  await expect(host.getByText("Con factura", { exact: true })).toBeVisible();
+  await expect(host.getByText("Factura 1042")).toBeVisible();
+  await look(host);
+
+  await ana.goto("/suscripcion");
+  await expect(ana.getByText("pagado con factura.")).toBeVisible();
+  await expect(button(ana, "Pagar Equipo")).toBeHidden();
+  await rename(ana, "Papeles con factura");
+  await expect(ana.getByText("Nombre del espacio guardado")).toBeVisible();
+  // The plan is for one person.
+  await ana.goto("/team/invitar");
+  await ana.getByLabel("Correo").fill(email("rosa"));
+  await button(ana, "Crear la invitación").click();
+  await expect(ana.getByText("El plan Persona es para 1 persona. Cambia de plan para sumar a alguien más.")).toBeVisible();
+
+  await host.reload();
+  await button(host, "Quitar el plan").click();
+  await expect(note(host, "Listo. El plan se quitó.")).toBeVisible();
+  await rename(ana, "Papeles sin factura");
+  await expect(ana.getByRole("alert")).toContainText("no tiene un plan activo");
+  // Nobody else sees who the customers are.
+  expect((await ana.goto("/ajustes/clientes"))?.status()).toBe(403);
+  await ana.goto("/ajustes");
+  await expect(ana.getByRole("link", { name: "Clientes" })).toBeHidden();
 });
 
 test("un aviso de pago falso, viejo o repetido no cambia nada", async ({ visitor }) => {
   const ana = await visitor();
   await openSpace(ana);
+  await lapse(ana);
   expect(await payments.tell({ password: Buffer.from("la clave de otro") })).toBe(403);
   expect(await payments.tell({ away: -600 })).toBe(403);
   expect(await payments.tell({ away: 600 })).toBe(403);
@@ -106,7 +308,7 @@ test("un aviso de pago falso, viejo o repetido no cambia nada", async ({ visitor
   await ana.goto("/suscripcion?retorno=1");
   await expect(heading(ana, "Confirmando el pago")).toBeVisible();
   await ana.goto("/suscripcion");
-  await expect(ana.getByText("Sin suscripción")).toBeVisible();
+  await expect(ana.getByText("Sin plan", { exact: true })).toBeVisible();
 
   await pay(ana);
   const id = `aviso-${unique()}`;
@@ -119,7 +321,7 @@ test("un aviso de pago falso, viejo o repetido no cambia nada", async ({ visitor
   await expect(ana.getByText("Activa", { exact: true })).toBeVisible();
   expect(await payments.tell()).toBe(200);
   await ana.reload();
-  await expect(ana.getByText("Sin suscripción")).toBeVisible();
+  await expect(ana.getByText("Sin plan", { exact: true })).toBeVisible();
 });
 
 test("una invitación sirve una sola vez y solo para su correo", async ({ visitor }) => {

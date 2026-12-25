@@ -2,6 +2,7 @@ EMAIL_INVALID	Escribe un correo completo, como nombre@empresa.com.
 INVITATION_EXPIRY_INVALID	Una invitación dura entre 1 hora y 7 días.
 INVITATION_TOKEN_INVALID	Ese código no es de una invitación. Copia el enlace completo.
 ORGANIZATION_ID_INVALID	Usa entre 3 y 63 letras minúsculas, números o guiones, y empieza por una letra.
+PLAN_UNKNOWN	Ese plan no existe. Elige uno de la lista.
 SERVICE_CASE_READ_REQUIRED	Ese permiso también necesita el de leer los casos.
 SERVICE_EXPIRY_INVALID	Una clave dura entre 1 y 90 días.
 SERVICE_REPORT_READ_REQUIRED	Crear informes también necesita el permiso de leerlos.
