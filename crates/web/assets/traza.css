@@ -254,7 +254,7 @@
     .table.stacked tr { border-bottom: 1px solid var(--rule); padding-block: .75rem; }
     .table.stacked td { border: 0; padding: .1875rem 0; }
     .table.stacked td[data-label] { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: .75rem; }
-    .table.stacked td[data-label]::before { content: attr(data-label); color: var(--ink-2); font-size: .875rem; }
+    .table.stacked td[data-label]::before { content: attr(data-label); color: var(--ink-2); font-size: .875rem; white-space: normal; }
     .table.stacked .num { text-align: left; }
     .table.stacked td:empty { display: none; }
   }
@@ -495,5 +495,10 @@
     .sheet { border: 0; }
     main { padding: 0; }
     a { color: inherit; text-decoration: none; }
+    /* Nobody can open a fold on paper. */
+    details.more::details-content { content-visibility: visible; }
+    details.more > summary::after { content: none; }
+    h2, h3, caption, summary { break-after: avoid; }
+    tr, li, .facts > div { break-inside: avoid; }
   }
 }

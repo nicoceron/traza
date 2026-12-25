@@ -21,8 +21,16 @@ use crate::{
 };
 
 /// What the script imports, announced so that the browser asks for everything at once.
-const IMPORTS: [&str; 5] =
-    ["geo-ground.js", "geo-style.js", "geo-tip.js", "maplibre-gl.mjs", "maplibre-gl-shared.mjs"];
+const IMPORTS: [&str; 8] = [
+    "geo-circle.js",
+    "geo-ground.js",
+    "geo-map.js",
+    "geo-parts.js",
+    "geo-style.js",
+    "geo-tip.js",
+    "maplibre-gl.mjs",
+    "maplibre-gl-shared.mjs",
+];
 
 fn tiles(edition: &Edition) -> String {
     format!("/v1/geo/layers/{}/tiles/{}/{{z}}/{{x}}/{{y}}", edition.layer.id, edition.revision())
@@ -109,6 +117,7 @@ fn settings(scene: &Scene, offers: &Offers) -> Value {
     let relief = relief(layer).map(|(base, height, _)| json!({ "base": base, "height": height }));
     let names = offers.ready(layer.city).any(|other| other.reading == Reading::PopulationZones);
     json!({
+        "revision": scene.edition.revision(),
         "tiles": tiles(&scene.edition),
         "part": layer.tile_layer,
         "zooms": [layer.min_zoom(), layer.max_zoom()],
@@ -241,6 +250,7 @@ pub fn state(scene: &Scene, offers: &Offers) -> Value {
         .collect();
     let spots = scene.near.iter().take(LISTED);
     json!({
+        "revision": scene.edition.revision(),
         "place": view.place,
         "radius": view.radius_m,
         "whole": view.whole,

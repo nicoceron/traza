@@ -126,7 +126,7 @@ async fn ask(caller: Caller, RawQuery(query): RawQuery) -> Out<Page> {
                 @if comparison.is_some() { p { (reading::positions(&scene)) } }
                 p.muted { (reading::kept(layer, &scene.found).join(" ")) }
                 @match &comparison {
-                    Some(rows) => (figures::comparison(Some(layer), None, rows, false)),
+                    Some(rows) => (figures::comparison(Some(layer), rows, false)),
                     None => (figures::totals(Some(layer), &scene.found)),
                 }
             }

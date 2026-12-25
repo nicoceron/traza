@@ -6,7 +6,8 @@ export const counted = ["boolean", ["feature-state", "counted"], false];
 
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const absolute = (path) => location.origin + path;
-const vector = ({ tiles, zooms }) => ({ type: "vector", tiles: [absolute(tiles)], minzoom: zooms[0], maxzoom: zooms[1] });
+// Tiles are asked through geo-parts.js, which knows what to do when one fails.
+const vector = (name, { tiles, zooms: [minzoom, maxzoom] }) => ({ type: "vector", tiles: [`${name}:/${tiles}`], minzoom, maxzoom });
 const shapes = (data = none) => ({ type: "geojson", data });
 const LAND = "#f8faf9";
 
@@ -133,8 +134,8 @@ export function style(set) {
     version: 8,
     sources: {
       outlines: shapes(absolute(set.outlines)),
-      ...(set.base && { base: vector(set.base) }),
-      layer: vector(set),
+      ...(set.base && { base: vector("base", set.base) }),
+      layer: vector("layer", set),
       hexagons: shapes(),
       veil: shapes(),
       circle: shapes(),

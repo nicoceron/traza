@@ -26,6 +26,11 @@ export function apart([lonA, latA], [lonB, latB]) {
   return 2 * EARTH * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+const kilometres = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
+
+// `450 m` or `1,5 km`.
+export const distance = (metres) => (metres < 1000 ? `${metres} m` : `${kilometres.format(metres / 1000)} km`);
+
 export const toward = ([lonA, latA], [lonB, latB]) =>
   Math.atan2((lonB - lonA) * Math.cos(latA * RAD), latB - latA);
 

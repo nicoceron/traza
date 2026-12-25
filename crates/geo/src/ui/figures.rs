@@ -79,13 +79,7 @@ fn gap(row: &Row) -> Option<String> {
 }
 
 /// Both places figure by figure, as bars beside the map and as a table without it.
-pub fn comparison(
-    layer: Option<&Layer>,
-    names: Option<&[String; 2]>,
-    rows: &[Row],
-    narrow: bool,
-) -> Html {
-    let [first, second] = names.cloned().unwrap_or_else(|| ["A", "B"].map(str::to_owned));
+pub fn comparison(layer: Option<&Layer>, rows: &[Row], narrow: bool) -> Html {
     // The number of records repeats the first figure of every layer.
     let rows = rows.iter().filter(|row| row.name != "record_count");
     let show = |row: &Row, text: Option<&String>| {
@@ -93,12 +87,8 @@ pub fn comparison(
         Some((value, words::figure(value, row.unit.as_deref())))
     };
     if !narrow {
-        let columns = [
-            Column::new("Dato"),
-            Column::num(first),
-            Column::num(second),
-            Column::num("Diferencia"),
-        ];
+        let numbers = ["A", "B", "Diferencia"].map(Column::num);
+        let columns = [Column::new("Dato")].into_iter().chain(numbers);
         return html! {
             (ui::table(columns).caption("Los dos lugares").rows(rows.map(|row| vec![
                 cell(labels::total(layer, &row.name, &row.label)),

@@ -142,6 +142,7 @@
   @media print {
     .geo { display: block; }
     .geo-stage, .geo-find, .geo-layers, .geo-top .tabs, .geo-top .chips, .geo-choose, .tabs, .chips { display: none; }
-    .geo-result section { break-inside: avoid; }
+    .geo-result .cols > * { break-inside: avoid; }
+    .facts a[href^="http"]::after { content: " (" attr(href) ")"; font-weight: 400; overflow-wrap: anywhere; }
   }
 }

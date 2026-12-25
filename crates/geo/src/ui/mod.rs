@@ -38,7 +38,10 @@ use crate::{
 pub const ASSETS: &[(&str, &[u8])] = &[
     ("geo.css", include_bytes!("../../assets/geo.css")),
     ("geo.js", include_bytes!("../../assets/geo.js")),
+    ("geo-circle.js", include_bytes!("../../assets/geo-circle.js")),
     ("geo-ground.js", include_bytes!("../../assets/geo-ground.js")),
+    ("geo-map.js", include_bytes!("../../assets/geo-map.js")),
+    ("geo-parts.js", include_bytes!("../../assets/geo-parts.js")),
     ("geo-style.js", include_bytes!("../../assets/geo-style.js")),
     ("geo-tip.js", include_bytes!("../../assets/geo-tip.js")),
     ("outlines.json", include_bytes!("../../assets/outlines.json")),

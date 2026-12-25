@@ -47,7 +47,7 @@ pub fn region(scene: &Scene, offers: &Offers, may_keep: bool) -> Result<Html> {
                 @if compared.is_some() { p { (positions(scene)) } }
                 (when(scene))
                 @if let Some(rows) = &compared {
-                    (figures::comparison(Some(layer), None, rows, narrow))
+                    (figures::comparison(Some(layer), rows, narrow))
                 } @else if !empty {
                     (figures::totals(Some(layer), found))
                 }

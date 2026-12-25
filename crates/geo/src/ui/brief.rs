@@ -58,7 +58,7 @@ fn draw(item: &Evidence) -> Result<Html> {
                 [first, second] => {
                     (place(first, Some("A")))
                     (place(second, Some("B")))
-                    (both(&brief, first, second))
+                    (both(&brief, &first.1, second))
                     div {
                         (ui::more("Todas las cifras de A", all(&first.1)))
                         (ui::more("Todas las cifras de B", all(&second.1)))
@@ -88,14 +88,8 @@ pub fn lettered(letter: &str, label: &str) -> String {
 }
 
 /// What changes between the two places of a comparison.
-fn both(
-    brief: &Preview,
-    (first, before): &(&Snapshot, Opened),
-    (second, after): &(&Snapshot, Opened),
-) -> Html {
+fn both(brief: &Preview, before: &Opened, (second, after): &(&Snapshot, Opened)) -> Html {
     let layer = layers::find(&after.manifest.layer_id);
-    let names = [("A", first), ("B", second)]
-        .map(|(letter, snapshot)| lettered(letter, &snapshot.selector.label));
     let circles = before.selection.circle.zip(after.selection.circle);
     html! {
         section {
@@ -106,7 +100,7 @@ fn both(
             @if let Some((from, to)) = circles {
                 p { (words::apart(from.center(), to.center())) }
             }
-            (figures::comparison(layer, Some(&names), &brief.comparison, false))
+            (figures::comparison(layer, &brief.comparison, false))
             @if let Some((layer, (from, _))) = layer.zip(circles) {
                 p {
                     a href=(again(&second.selector, layer, Some(from.center()))) {
