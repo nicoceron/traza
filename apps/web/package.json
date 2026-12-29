@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "NEXT_PUBLIC_CPDI_API_BASE_URL=https://api.cpdi.test NEXT_PUBLIC_CPDI_RELEASE_ID=local-dev npm run build && node server.mjs",
     "start": "node server.mjs",
