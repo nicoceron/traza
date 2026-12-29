@@ -58,6 +58,8 @@ struct Edge {
     admission: Arc<Admission>,
     /// Routes that programs of any site may ask. See [`Routes::anywhere`].
     anywhere: Arc<BTreeSet<String>>,
+    /// Whether this server sits directly behind Cloudflare so `CF-Connecting-IP` is authoritative.
+    trust_cloudflare: bool,
 }
 
 /// Answers requests until `stop` resolves.
@@ -73,6 +75,8 @@ pub async fn serve(
         // On a computer where nobody signs in, being on it is the only proof there is. A page of
         // another site must not borrow it.
         anywhere: Arc::new(if app.cfg.local() { BTreeSet::new() } else { anywhere }),
+        trust_cloudflare: std::env::var("TRAZA_TRUST_CLOUDFLARE_HEADER")
+            .is_ok_and(|value| matches!(value.trim(), "1" | "true")),
         admission: Arc::new(Admission {
             requests: SlidingWindow::per_minute(240),
             bootstrap: SlidingWindow::per_minute(240),
@@ -134,7 +138,7 @@ async fn boundary(
     let mut context = Req {
         app: edge.app.clone(),
         trace: trace.clone(),
-        visitor: visitor(peer.ip(), &parts.headers),
+        visitor: visitor(peer.ip(), &parts.headers, edge.trust_cloudflare),
         method: method.clone(),
         path: path.clone(),
         query: parts.uri.query().unwrap_or_default().to_owned(),
@@ -354,21 +358,64 @@ fn rate(admission: &Admission, parts: &Parts, visitor: &str) -> Result<()> {
     }
 }
 
-/// Address that counts for limits. Only a private peer, our own proxy, may name another one.
-fn visitor(peer: IpAddr, headers: &HeaderMap) -> String {
-    let peer = peer.to_canonical();
-    let trusted = match peer {
-        IpAddr::V4(ip) => ip.is_loopback() || ip.is_private() || ip.octets()[0] == 100,
+const MAX_FORWARDED_FOR_BYTES: usize = 2048;
+const MAX_FORWARDED_HOPS: usize = 32;
+
+/// Whether a peer or forwarded hop is a private/loopback/ULA/CGNAT proxy we control.
+fn trusted_proxy(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(ip) => {
+            let [a, b, ..] = ip.octets();
+            ip.is_loopback() || ip.is_private() || (a == 100 && (64..128).contains(&b))
+        }
         IpAddr::V6(ip) => ip.is_loopback() || ip.is_unique_local(),
-    };
-    let named = |name: &str| {
-        let value = headers.get(name)?.to_str().ok()?;
-        value.rsplit(',').next()?.trim().parse::<IpAddr>().ok()
-    };
-    let address = if trusted {
-        named("cf-connecting-ip").or_else(|| named("x-forwarded-for")).unwrap_or(peer)
-    } else {
+    }
+}
+
+/// Parses a single IP header value without comma splitting (e.g. `CF-Connecting-IP`).
+fn single_ip(headers: &HeaderMap, name: &str) -> Option<IpAddr> {
+    let mut values = headers.get_all(name).iter();
+    let value = values.next()?.to_str().ok()?.trim();
+    if values.next().is_some() {
+        return None;
+    }
+    value.parse::<IpAddr>().ok().map(|ip| ip.to_canonical())
+}
+
+/// Walks `X-Forwarded-For` from nearest to farthest proxy, stopping at the first untrusted hop.
+fn forwarded_visitor(peer: IpAddr, headers: &HeaderMap) -> IpAddr {
+    let mut entry = peer;
+    let mut hops = 0usize;
+    let mut bytes = 0usize;
+    for value in headers.get_all("x-forwarded-for").iter().rev() {
+        for part in value.as_bytes().rsplit(|&b| b == b',') {
+            bytes = bytes.saturating_add(part.len());
+            hops += 1;
+            if bytes > MAX_FORWARDED_FOR_BYTES || hops > MAX_FORWARDED_HOPS {
+                return entry;
+            }
+            let Ok(text) = std::str::from_utf8(part) else { return entry };
+            let Ok(hop) = text.trim().parse::<IpAddr>().map(|ip| ip.to_canonical()) else {
+                return entry;
+            };
+            if !trusted_proxy(hop) {
+                return hop;
+            }
+            entry = hop;
+        }
+    }
+    entry
+}
+
+/// Address that counts for limits. Only a private peer, our own proxy, may name another one.
+fn visitor(peer: IpAddr, headers: &HeaderMap, trust_cloudflare: bool) -> String {
+    let peer = peer.to_canonical();
+    let address = if !trusted_proxy(peer) {
         peer
+    } else if trust_cloudflare {
+        single_ip(headers, "cf-connecting-ip").unwrap_or_else(|| forwarded_visitor(peer, headers))
+    } else {
+        forwarded_visitor(peer, headers)
     };
     match address.to_canonical() {
         IpAddr::V4(ip) => ip.to_string(),

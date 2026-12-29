@@ -26,6 +26,9 @@ pub(crate) const CONSENT: &str = "/conectar";
 pub(crate) struct Asked {
     /// Where the answer goes.
     pub back: Url,
+    /// The raw `redirect_uri` sent at `/oauth/authorize`, or `None` if omitted.
+    #[serde(default)]
+    pub sent_redirect: Option<String>,
     state: Option<String>,
     challenge: String,
     /// Whether it wants to save things, and not only to read.
@@ -35,6 +38,7 @@ pub(crate) struct Asked {
 /// What a program sent, as it wrote it.
 pub(super) struct Sent {
     pub back: Url,
+    pub sent_redirect: Option<String>,
     pub state: Option<String>,
     pub challenge: Option<String>,
     pub method: Option<String>,
@@ -53,7 +57,13 @@ impl Asked {
         let wants = |scope: &str| scopes.split_whitespace().any(|one| one == scope);
         // Without a known scope it gets the usual ones, which include saving.
         let writes = wants("write") || !wants("read");
-        Some(Self { back: sent.back, state: sent.state, challenge, writes })
+        Some(Self {
+            back: sent.back,
+            sent_redirect: sent.sent_redirect,
+            state: sent.state,
+            challenge,
+            writes,
+        })
     }
 
     /// The address of the answer, with what it says.
@@ -143,7 +153,7 @@ pub(crate) fn allow(app: &App, tx: &Tx, token: &str, writes: bool) -> Result<(Cl
     let until = now + TimeDelta::minutes(CODE);
     tx.run(
         "INSERT INTO connection_code VALUES (?, ?, ?, ?, ?, NULL)",
-        (sha256(&code), &id, &asked.challenge, asked.back.as_str(), until),
+        (sha256(&code), &id, &asked.challenge, asked.sent_redirect.as_deref().unwrap_or(""), until),
     )?;
     tx.audit(
         session::event("program_connected", person)
