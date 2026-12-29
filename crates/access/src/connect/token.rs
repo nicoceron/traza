@@ -95,7 +95,16 @@ pub(super) fn first(
         close(tx, &held.connection)?;
         return Ok(Err(Refusal::grant("The code was already used. The connection ended.")));
     }
-    if back.is_some_and(|back| back != kept) || !Asked::proven(&challenge, verifier) {
+    let redirect_ok = if kept.is_empty() {
+        // redirect_uri was omitted at /authorize (single registered URI only):
+        // allow omission at /token, or an exact match to that sole registered URI.
+        back.is_none()
+            || (client.addresses().len() == 1 && back == Some(client.addresses()[0].as_str()))
+    } else {
+        // redirect_uri was sent at /authorize: must be present and byte-identical.
+        back == Some(kept.as_str())
+    };
+    if !redirect_ok || !Asked::proven(&challenge, verifier) {
         return Ok(Err(Refusal::grant("The code does not match redirect_uri or code_verifier.")));
     }
     let sql = "UPDATE connection_code SET used_at = ? WHERE code_hash = ?";

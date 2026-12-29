@@ -162,7 +162,8 @@ async fn authorize(State(app): State<Shared>) -> Out<Response> {
     let Some(client) = client::find(&app, &id, &req.visitor).await? else {
         return Ok(stop("Traza no conoce a este programa, o no pudo leer quién es."));
     };
-    let Some(back) = client.returns(take("redirect_uri").as_deref()) else {
+    let sent_redirect = take("redirect_uri");
+    let Some(back) = client.returns(sent_redirect.as_deref()) else {
         return Ok(stop("El programa pidió la respuesta en una dirección que no es suya."));
     };
     let state = take("state");
@@ -178,6 +179,7 @@ async fn authorize(State(app): State<Shared>) -> Out<Response> {
     }
     let asked = Asked::read(Sent {
         back: back.clone(),
+        sent_redirect,
         state: state.clone(),
         challenge: take("code_challenge"),
         method: take("code_challenge_method"),
