@@ -65,8 +65,8 @@ groups and 16 comparable buyer-sector groups, with two and five unmatched groups
 respectively. Four contextual DANE fields had a same-year value on both sides.
 These are comparisons of observations, not causal or investment conclusions.
 
-Secret-free counts/hashes and the failed buyer-level probe are retained in
-[`decision-gap-source-verification-2026-09-05.json`](../releases/native_stack_r1/decision-gap-source-verification-2026-09-05.json).
+Secret-free counts/hashes and the failed buyer-level probe were captured on
+2026-09-05 (historical receipt pruned from Git).
 Raw aggregate bodies, caches and scratch paths remain ignored under `artifacts/`.
 No full dataset materialization, new daemon, paid service or backup was added.
 

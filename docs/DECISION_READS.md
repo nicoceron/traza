@@ -168,10 +168,8 @@ findings. These are scanner findings, not a claim of absolute security or
 production approval. The first scan timed out downloading its Java database;
 the completed rescans, not that failed attempt, support these counts.
 
-See the secret-free
-[`decision-reads-k3s-verification-2026-09-05.json`](../releases/native_stack_r1/decision-reads-k3s-verification-2026-09-05.json).
-The current `ops/kubernetes/verify_decision_reads.py` checks the v3 contract;
-use the verifier at this historical release for a v2 replay. Raw audit
+Historical 2026-09-05 k3s verification receipts were pruned from Git.
+The current `ops/kubernetes/verify_decision_reads.py` checks the v3 contract. Raw audit
 inputs, aggregate evidence bodies and image archives remain outside Git.
 
 ## Still not delivered

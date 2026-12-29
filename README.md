@@ -136,10 +136,10 @@ container start, `serve` restores durable `app.sqlite`, runtime secrets, and sav
 reports/documents from the private `traza-state` R2 bucket (via the Worker's authenticated
 checkpoint and immutable file routes), starts FastAPI on loopback (`127.0.0.1`), mints a
 least-privilege `viewer` bearer token for the BFF, verifies `/api/cpdi-public` end-to-end
-readiness, and waits for R2 before confirming private saves. A 30-second background
-checkpoint covers other changes. Shutdown also checkpoints on `SIGTERM`.
+readiness, and waits for R2 before confirming private saves. A background
+checkpoint (10-second default, 30-second in Thinker Compose) covers other changes. Shutdown also checkpoints on `SIGTERM`.
 The [recovery index](deploy/cloudflare/RECOVERY.md) and each referenced object must exist.
-A Worker checks the API every five minutes and maintains seven daily restore points. The [operations runbook](deploy/thinker/README.md) covers independent backups, local notifications and directory refreshes.
+A Worker checks the API every minute and maintains seven daily restore points. The [operations runbook](deploy/thinker/README.md) covers independent backups, local notifications and directory refreshes.
 Cloudflare serves the production SPA and hashed assets at the edge. API requests,
 the OAuth callback and the readiness endpoint continue to the container.
 The Worker strips client-supplied `X-Forwarded-For` headers and stamps `CF-Connecting-IP`

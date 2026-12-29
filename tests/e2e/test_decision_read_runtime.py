@@ -11,15 +11,34 @@ from cpdi_contracts import ContractViolation, DependencyUnavailable, HashRef, Ht
 from cpdi_ingest import FetchedResponse
 
 
-def test_actual_pinned_context_and_normalized_rows_pass_serving_contract(tmp_path):
-    from releases.native_stack_r1.verify_decision_gap_reads import pinned_dane_profile
+def _pinned_dane_profile(department: str, backbone: Path):
+    from cpdi_contracts import GeographyProfile
+    from cpdi_geography import DaneMarketProfileProvider, DivipolaReferenceLoader
 
+    reference = DivipolaReferenceLoader().load_json(
+        backbone.parent / "geography/divipola-observed-2024-12-30.json"
+    )
+    geography = next(
+        item for item in reference.units if item.level == "department" and item.code == department
+    )
+    provider = DaneMarketProfileProvider(backbone)
+    return GeographyProfile(
+        geography=geography,
+        as_of=None,
+        metrics=list(provider(geography, None)),
+        source_revision_ids=list(provider.source_revision_ids),
+        boundary_version=None,
+        caveats=["Pinned release backbone; not a fresh download of every DANE source."],
+    )
+
+
+def test_actual_pinned_context_and_normalized_rows_pass_serving_contract(tmp_path):
     from cpdi_api import DecisionResult
     from cpdi_metrics import align_decision_context
 
     root = Path(__file__).resolve().parents[2]
     backbone = root / "releases/native_stack_r1/data/dane-decision-backbone-2026-09-04.json.gz"
-    profile = pinned_dane_profile("05", backbone)
+    profile = _pinned_dane_profile("05", backbone)
     context = align_decision_context(profile.model_dump(mode="json"), "05", 2024)
     service = DecisionReads(tmp_path, fetcher=Fetcher())
     result = asyncio.run(service.read("crop-supply", "05", 2024))

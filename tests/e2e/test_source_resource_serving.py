@@ -4,23 +4,134 @@ import gzip
 import hashlib
 import json
 import sqlite3
+from collections.abc import Mapping
 from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 from apps.api.tests.conftest import api_bundle as api_bundle
 from ops.runtime import ontology_coverage as runtime
-from releases.native_stack_r1.source_foundation_coverage_matrix import (
-    _create_matrix_schema,
-    _insert_matrix_row,
-)
 from tests.e2e.asgi_client import ASGIClient as TestClient
 
 from cpdi_api import create_app
-from cpdi_contracts import ContractViolation, DependencyUnavailable
+from cpdi_contracts import ContractViolation, DependencyUnavailable, canonical_json_dumps
 
 RESPONSE_CAP = 4_000_000
+
+
+def _search_text(record: Mapping[str, Any]) -> str:
+    values = [
+        record.get("source_identity"),
+        record.get("source_system_id"),
+        record.get("family"),
+        record.get("resource_kind"),
+        record.get("disposition"),
+        record.get("title_untrusted"),
+        record.get("canonical_locator"),
+        *record.get("source_families", []),
+        *record.get("source_claimed_kinds", []),
+        *record.get("semantic_gaps", []),
+        *record.get("existing_projection_ids", []),
+    ]
+    return " ".join(str(value).casefold() for value in values if value is not None)
+
+
+def _create_matrix_schema(connection: sqlite3.Connection) -> None:
+    connection.executescript(
+        """
+        CREATE TABLE resource_matrix (
+          source_identity TEXT PRIMARY KEY,
+          source_system_id TEXT NOT NULL,
+          family TEXT NOT NULL,
+          source_families_json TEXT NOT NULL,
+          source_claimed_kinds_json TEXT NOT NULL,
+          resource_kind TEXT NOT NULL,
+          disposition TEXT NOT NULL,
+          title_untrusted TEXT,
+          canonical_locator TEXT,
+          accounting_status TEXT NOT NULL CHECK (accounting_status='accounted'),
+          current_inventory_present INTEGER NOT NULL CHECK (current_inventory_present IN (0,1)),
+          root_access_status TEXT NOT NULL,
+          access_status TEXT NOT NULL,
+          root_structure_status TEXT NOT NULL,
+          current_revision_verified INTEGER NOT NULL CHECK (current_revision_verified IN (0,1)),
+          declared_endpoint_count INTEGER NOT NULL,
+          tested_endpoint_count INTEGER NOT NULL,
+          declared_endpoints_json TEXT NOT NULL,
+          tested_access_json TEXT NOT NULL,
+          schema_coverage_json TEXT NOT NULL,
+          semantic_gaps_json TEXT NOT NULL,
+          existing_projection_ids_json TEXT NOT NULL,
+          usecase_mappings_json TEXT NOT NULL,
+          parent_refs_json TEXT NOT NULL,
+          provenance_json TEXT NOT NULL,
+          next_action_json TEXT NOT NULL,
+          search_text TEXT NOT NULL
+        );
+        CREATE INDEX resource_matrix_kind_id ON resource_matrix(resource_kind, source_identity);
+        CREATE INDEX resource_matrix_access_id ON resource_matrix(access_status, source_identity);
+        CREATE INDEX resource_matrix_system_id
+        ON resource_matrix(source_system_id, source_identity);
+        CREATE INDEX resource_matrix_family_id ON resource_matrix(family, source_identity);
+        CREATE TABLE family_queue (
+          family TEXT PRIMARY KEY,
+          resource_count INTEGER NOT NULL,
+          current_resource_count INTEGER NOT NULL,
+          root_only_count INTEGER NOT NULL,
+          tested_data_count INTEGER NOT NULL,
+          tested_capability_count INTEGER NOT NULL,
+          declared_only_count INTEGER NOT NULL,
+          tested_error_count INTEGER NOT NULL,
+          unknown_kind_count INTEGER NOT NULL,
+          semantic_gap_resource_count INTEGER NOT NULL,
+          next_action_counts_json TEXT NOT NULL
+        );
+        CREATE TABLE artifact_metadata (
+          name TEXT PRIMARY KEY,
+          sha256 TEXT NOT NULL,
+          records INTEGER
+        );
+        """
+    )
+
+
+def _insert_matrix_row(connection: sqlite3.Connection, record: Mapping[str, Any]) -> None:
+    connection.execute(
+        """
+        INSERT INTO resource_matrix VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        """,
+        (
+            record["source_identity"],
+            record["source_system_id"],
+            record["family"],
+            canonical_json_dumps(record["source_families"]),
+            canonical_json_dumps(record["source_claimed_kinds"]),
+            record["resource_kind"],
+            record["disposition"],
+            record["title_untrusted"],
+            record["canonical_locator"],
+            record["accounting_status"],
+            int(record["current_inventory_present"]),
+            record["root_access_status"],
+            record["access_status"],
+            record["root_structure_status"],
+            int(record["current_revision_verified"]),
+            record["declared_endpoint_count"],
+            record["tested_endpoint_count"],
+            canonical_json_dumps(record["declared_endpoints"]),
+            canonical_json_dumps(record["tested_access"]),
+            canonical_json_dumps(record["schema_coverage"]),
+            canonical_json_dumps(record["semantic_gaps"]),
+            canonical_json_dumps(record["existing_projection_ids"]),
+            canonical_json_dumps(record["usecase_mappings"]),
+            canonical_json_dumps(record["parent_refs"]),
+            canonical_json_dumps(record["provenance"]),
+            canonical_json_dumps(record["next_action"]),
+            _search_text(record),
+        ),
+    )
 
 
 def digest(path):
