@@ -11,6 +11,8 @@ pub struct Actor {
     pub trace: String,
     /// Whether it may only look, whatever its roles allow.
     pub reads: bool,
+    /// The program that acts for the person, such as an AI assistant that they connected.
+    pub through: Option<String>,
 }
 
 impl Actor {
@@ -22,12 +24,13 @@ impl Actor {
             tenant: tenant.map(Into::into),
             trace: trace.into(),
             reads: false,
+            through: None,
         }
     }
 
     /// Nobody signed in: public pages, shared reports, the login itself.
     pub fn public(trace: &str) -> Self {
-        Self { principal: None, tenant: None, trace: trace.into(), reads: false }
+        Self { principal: None, tenant: None, trace: trace.into(), reads: false, through: None }
     }
 
     /// Internal work started by the scheduler.
@@ -37,6 +40,7 @@ impl Actor {
             tenant: None,
             trace: format!("{job}-{}", uuid::Uuid::new_v4().simple()),
             reads: false,
+            through: None,
         }
     }
 
@@ -44,6 +48,12 @@ impl Actor {
     #[must_use]
     pub fn reading(self) -> Self {
         Self { reads: true, ..self }
+    }
+
+    /// The same person when a program acts for them.
+    #[must_use]
+    pub fn through(self, program: &str) -> Self {
+        Self { through: Some(program.into()), ..self }
     }
 
     /// The same actor working inside one workspace.
@@ -269,11 +279,15 @@ pub fn permissions_for<S: AsRef<str>>(roles: &[S]) -> Result<Vec<String>> {
     Ok(permissions.into_iter().collect())
 }
 
+/// Permissions that change nothing in the workspace, besides the ones that end in `:read`.
+const ASKING: [&str; 5] =
+    ["metric:execute", "metric:run", "private_list:screen", "query:execute", "query:run"];
+
 /// What is left of some permissions for whoever may only look, sorted.
 pub fn looking(held: &[String]) -> Vec<String> {
     let every = held.iter().any(|one| one == "*");
     let all = ROLES.iter().flat_map(|role| role.permissions).copied();
-    let looks = all.filter(|one| one.ends_with(":read") || *one == "private_list:screen");
+    let looks = all.filter(|one| one.ends_with(":read") || ASKING.contains(one));
     let left = looks.filter(|one| every || held.iter().any(|mine| mine == one));
     let left: std::collections::BTreeSet<_> = left.map(str::to_owned).collect();
     left.into_iter().collect()

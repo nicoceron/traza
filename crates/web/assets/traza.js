@@ -735,6 +735,8 @@ function start(root) {
   all(".omni").forEach(omnibox);
   all("form[data-autosave]").forEach(resume);
   all("[data-open]").forEach((dialog) => dialog.showModal());
+  // Another program of the computer is waiting for this answer.
+  all("a[data-go]").forEach((link) => location.assign(link.href));
   all(".tabs").forEach(showOpen);
   all("form").forEach(fit);
   all(".flash").forEach((flash) => setTimeout(() => flash.remove(), 7000));

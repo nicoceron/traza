@@ -1,12 +1,13 @@
-//! Programs that call the API with `Authorization: Bearer`.
+//! Programs that call the API with `Authorization: Bearer`, with a key of the workspace or with
+//! one that a person gave them.
 
 use http::{header, request::Parts};
 use tokio::sync::Semaphore;
 use traza_db::{Actor, Tx};
-use traza_kit::{At, Error, Result};
+use traza_kit::{Error, Result};
 use traza_web::{App, Req, Via, Viewer};
 
-use crate::{accounts, workspace};
+use crate::{accounts, connect, workspace};
 
 /// Checking a key is slow on purpose. This many run at once, so wrong keys sent in bulk cannot
 /// take every processor.
@@ -40,44 +41,53 @@ fn invalid() -> Error {
 
 /// Who a key belongs to. Nothing in the answer says which part of a wrong key was wrong.
 pub(crate) fn identify(app: &App, token: &str, trace: &str) -> Result<Viewer> {
+    if connect::ours(token) {
+        return connect::identify(app, token, trace);
+    }
     let (client, secret) = token.split_once('.').ok_or_else(invalid)?;
     if client.is_empty() || client.len() > 160 || !(16..=256).contains(&secret.len()) {
         return Err(invalid());
     }
     let nobody = Actor::public(trace);
-    let verifier = app.db.read(&nobody, |tx| verifier(tx, client))?;
-    {
+    let kept = app.db.read(&nobody, |tx| verifiers(tx, client))?;
+    let verifier = {
         let _slot = CHECKS.try_acquire().map_err(|_| {
             Error::unavailable(
                 "BEARER_VERIFICATION_BUSY",
                 "Hay muchas claves por comprobar. Intenta de nuevo en un momento.",
             )
         })?;
-        if !tokio::task::block_in_place(|| app.pepper.matches(client, token, &verifier)) {
-            return Err(invalid());
-        }
-    }
+        let same = |verifier: &&String| app.pepper.matches(client, token, verifier);
+        tokio::task::block_in_place(|| kept.iter().find(same)).ok_or_else(invalid)?
+    };
     // The check took a moment, and someone may have revoked the key meanwhile.
-    app.db.read(&nobody, |tx| {
-        if self::verifier(tx, client)? != verifier {
+    let viewer = app.db.read(&nobody, |tx| {
+        if !verifiers(tx, client)?.contains(verifier) {
             return Err(invalid());
         }
         viewer(tx, client)
-    })
+    })?;
+    connect::pace(app, client)?;
+    Ok(viewer)
 }
 
-/// What to compare a key with, while the key and its owner are still active.
-fn verifier(tx: &Tx, client: &str) -> Result<String> {
-    let (verifier, expires) = tx
-        .one(
-            "SELECT c.token_verifier, c.expires_at FROM identity_api_client c
-             JOIN identity_principal p ON p.principal_id = c.api_client_id
-             WHERE c.api_client_id = ? AND c.active = 1 AND c.revoked_at IS NULL AND p.active = 1",
-            [client],
-            |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<At>>(1)?)),
-        )?
-        .ok_or_else(invalid)?;
-    if expires.is_some_and(|end| end <= tx.now()) { Err(invalid()) } else { Ok(verifier) }
+/// What to compare a key with, while the key and its owner are still active: itself and, for some
+/// days after it was renewed, what it was before.
+fn verifiers(tx: &Tx, client: &str) -> Result<Vec<String>> {
+    tx.values(
+        "SELECT c.token_verifier FROM identity_api_client c
+         JOIN identity_principal p ON p.principal_id = c.api_client_id
+         WHERE c.api_client_id = ?1 AND c.active = 1 AND c.revoked_at IS NULL AND p.active = 1
+           AND (c.expires_at IS NULL
+                OR cpdi_utc_deadline(c.expires_at) > cpdi_utc_deadline(?2))
+         UNION ALL
+         SELECT e.token_verifier FROM identity_api_client_earlier e
+         JOIN identity_api_client c ON c.api_client_id = e.api_client_id
+         JOIN identity_principal p ON p.principal_id = c.api_client_id
+         WHERE e.api_client_id = ?1 AND e.until > ?2 AND c.active = 1 AND c.revoked_at IS NULL
+           AND p.active = 1",
+        (client, tx.now()),
+    )
 }
 
 fn viewer(tx: &Tx, client: &str) -> Result<Viewer> {
@@ -104,5 +114,6 @@ fn viewer(tx: &Tx, client: &str) -> Result<Viewer> {
         csrf: None,
         suspended: false,
         news: None,
+        through: None,
     })
 }

@@ -9,6 +9,7 @@ mod api;
 mod bearer;
 mod billing;
 mod checkout;
+mod connect;
 pub mod dev;
 mod health;
 mod hosted;
@@ -36,6 +37,7 @@ use traza_db::Actor;
 use traza_web::App;
 
 pub use api::routes;
+pub use connect::Deeds;
 pub use hosted::{HostedGate, LinkGate};
 pub use leaving::{DAYS as LEAVING_DAYS, renewing};
 pub use local::LocalGate;
@@ -60,7 +62,8 @@ pub fn contact(app: &App) -> Option<&str> {
 pub fn install(app: App) -> App {
     let Settings { sign_in, polar, .. } = app.find::<Settings>().cloned().unwrap_or_default();
     let alone = app.cfg.local() && app.cfg.bind.ip().is_loopback();
-    let app = app.with(health::Health::default()).with(mailed::Limits::default());
+    let programs = connect::Limits::new(&app.cfg).expect("encrypted connections are available");
+    let app = app.with(health::Health::default()).with(mailed::Limits::default()).with(programs);
     let mut app =
         app.keeper(keep::Kept).job("sign-ins", Duration::from_secs(600), |app| async move {
             app.db.write(&Actor::system("sign-ins"), login::sweep)

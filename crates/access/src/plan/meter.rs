@@ -3,9 +3,13 @@
 use serde::Serialize;
 use traza_db::{Actor, Tx};
 use traza_kit::{Error, Month, Result, fmt, time};
-use traza_web::{App, Req, Viewer};
+use traza_web::{App, MCP, Req, Viewer};
 
-use super::{Measure, Plan, Product, parts::without, plans, term};
+use super::{
+    Measure, Plan, Product,
+    parts::{assistant, without},
+    plans, term,
+};
 use crate::{billing, local::TENANT};
 
 /// What a workspace may use today.
@@ -215,15 +219,20 @@ pub fn download(tx: &Tx, rows: usize) -> Result<()> {
         .with("used", 0))
 }
 
-/// Counts a call of another program. Asking whose a key is never costs one.
+/// Counts a call of another program. Asking whose a key is never costs one, and neither does what
+/// an assistant says before using a tool, which counts on its own.
 pub(crate) fn count_call(app: &App, viewer: &Viewer, path: &str) -> Result<()> {
-    let tenant = viewer.tenant.as_deref().filter(|_| path != "/v1/me");
+    let tenant = viewer.tenant.as_deref().filter(|_| !matches!(path, "/v1/me" | MCP));
     let Some(tenant) = tenant else { return Ok(()) };
     let system = Actor::system("calls").within(tenant);
-    if matches!(app.db.read(&system, allowance)?, Allowance::Open) {
-        return Ok(());
-    }
-    app.db.write(&system, |tx| spend(tx, Measure::Calls, 1))
+    let connected = viewer.through.is_some();
+    let open = app.db.read(&system, |tx| {
+        if connected {
+            assistant(tx)?;
+        }
+        Ok(matches!(allowance(tx)?, Allowance::Open))
+    })?;
+    if open { Ok(()) } else { app.db.write(&system, |tx| spend(tx, Measure::Calls, 1)) }
 }
 
 /// What a plan has of something, in words that follow "incluye".

@@ -1,5 +1,5 @@
 //! Keys for other systems. A key does only what its scopes say, expires, and stops working as
-//! soon as the person who created it could no longer grant those scopes.
+//! soon as the person who created it, or renewed it, could no longer grant those scopes.
 
 use rusqlite::Params;
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,8 @@ use crate::plan;
 
 /// Keys a workspace may have working at the same time.
 const LIMIT: i64 = 50;
+/// Days that a renewed key goes on working as it was, so its program can change it without a stop.
+const OVERLAP: i64 = 7;
 
 choice! {
     /// One thing a key may do.
@@ -42,7 +44,11 @@ choice! {
 }
 
 choice! {
-    pub enum Action { Create = "create" => "Creación", Revoke = "revoke" => "Revocación" }
+    pub enum Action {
+        Create = "create" => "Creación",
+        Renew = "renew" => "Renovación",
+        Revoke = "revoke" => "Revocación",
+    }
 }
 
 impl Scope {
@@ -70,14 +76,16 @@ const fn month() -> u8 {
     30
 }
 
+/// Days that a key may last.
+fn lasts(days: u8) -> std::result::Result<(), Rule> {
+    rule!((1..=90).contains(&days), "SERVICE_EXPIRY_INVALID", "expires_in_days");
+    Ok(())
+}
+
 impl Check for CreateAccount {
     fn check(&self) -> std::result::Result<(), Rule> {
         rule!(!self.scopes.is_empty(), "SERVICE_SCOPE_REQUIRED", "scopes");
-        rule!(
-            (1..=90).contains(&self.expires_in_days),
-            "SERVICE_EXPIRY_INVALID",
-            "expires_in_days"
-        );
+        lasts(self.expires_in_days)?;
         let sorted = self.sorted();
         rule!(
             sorted.windows(2).all(|pair| pair[0] != pair[1]),
@@ -102,6 +110,20 @@ impl CreateAccount {
         let mut scopes = self.scopes.to_vec();
         scopes.sort_by_key(|scope| scope.as_str());
         scopes
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenewAccount {
+    #[serde(default = "month")]
+    pub expires_in_days: u8,
+    pub reason: Str<10, 1000>,
+}
+
+impl Check for RenewAccount {
+    fn check(&self) -> std::result::Result<(), Rule> {
+        lasts(self.expires_in_days)
     }
 }
 
@@ -168,14 +190,7 @@ fn insert(tx: &Tx, body: &CreateAccount, key: &Key, id: &str, verifier: &str) ->
     }
     tx.require("api_client:create")?;
     plan::programs(tx)?;
-    if let Some(scope) = scopes.iter().find(|scope| !tx.can(scope.as_str())) {
-        return Err(Error::forbidden(
-            "SERVICE_SCOPE_DENIED",
-            "No puedes dar a una clave un permiso que tú no tienes.",
-        )
-        .on("scopes")
-        .with("scope", scope.as_str()));
-    }
+    held(tx, &scopes)?;
     let working = tx.count(
         "SELECT count(*) FROM identity_service_account s
          JOIN identity_api_client c ON c.api_client_id = s.api_client_id
@@ -211,6 +226,73 @@ fn insert(tx: &Tx, body: &CreateAccount, key: &Key, id: &str, verifier: &str) ->
         (id, tenant, tx.principal_id()?, canonical(&scopes), &body.reason, tx.now()),
     )?;
     remember(tx, tenant, key, Action::Create, &request, id, &body.reason)
+}
+
+/// Fails when somebody gives a permission that they do not have.
+fn held(tx: &Tx, scopes: &[Scope]) -> Result<()> {
+    let Some(scope) = scopes.iter().find(|scope| !tx.can(scope.as_str())) else { return Ok(()) };
+    Err(Error::forbidden(
+        "SERVICE_SCOPE_DENIED",
+        "No puedes dar a una clave un permiso que tú no tienes.",
+    )
+    .on("scopes")
+    .with("scope", scope.as_str()))
+}
+
+/// Gives a key another secret and more days. The earlier one goes on working for a week, so the
+/// program that uses it never stops. Whoever renews it answers for it from then on.
+pub fn renew(caller: &Caller, id: &str, body: &RenewAccount, key: &Key) -> Result<Issued> {
+    caller.require("service_account:manage")?;
+    let token = format!("{id}.{}", Pepper::token());
+    let verifier = tokio::task::block_in_place(|| caller.pepper.verifier(&token))?;
+    let receipt = caller.write(|tx| replace(tx, id, body, key, &verifier))?;
+    Ok(Issued { bearer_token: (!receipt.replayed).then_some(token), receipt })
+}
+
+fn replace(tx: &Tx, id: &str, body: &RenewAccount, key: &Key, verifier: &str) -> Result<Receipt> {
+    let tenant = manager(tx)?;
+    let request = json!({"api_client_id": id, "expires_in_days": body.expires_in_days,
+        "reason": body.reason});
+    if let Some(done) = replay(tx, tenant, key, Action::Renew, &request)? {
+        return Ok(done);
+    }
+    tx.require("api_client:create")?;
+    plan::programs(tx)?;
+    let account = get(tx, id)?;
+    if account.revoked_at.is_some() || !account.active {
+        return Err(Error::conflict(
+            "SERVICE_ACCOUNT_REVOKED",
+            "Esta clave se revocó y no se puede renovar. Crea otra.",
+        ));
+    }
+    held(tx, &account.scopes)?;
+    let (now, week) = (tx.now(), tx.now() + chrono::TimeDelta::days(OVERLAP));
+    tx.run(
+        "INSERT OR REPLACE INTO identity_api_client_earlier
+         SELECT api_client_id, token_verifier, ?2 FROM identity_api_client WHERE api_client_id = ?1",
+        (id, account.expires_at.min(week)),
+    )?;
+    let expires = now + chrono::TimeDelta::days(body.expires_in_days.into());
+    let mut record: serde_json::Value = tx
+        .doc("SELECT payload_json FROM identity_api_client WHERE api_client_id = ?", [id])?
+        .ok_or_else(missing)?;
+    record["expires_at"] = json!(expires);
+    tx.run(
+        "UPDATE identity_api_client SET token_verifier = ?, expires_at = ?, payload_json = ?
+         WHERE tenant_id = ? AND api_client_id = ?",
+        (verifier, expires, canonical(&record), tenant, id),
+    )?;
+    tx.run(
+        "UPDATE identity_service_account SET created_by = ?, reason = ? WHERE api_client_id = ?",
+        (tx.principal_id()?, &body.reason, id),
+    )?;
+    remember(tx, tenant, key, Action::Renew, &request, id, &body.reason)
+}
+
+/// Until when the earlier secret of a renewed key works.
+pub(crate) fn earlier(tx: &Tx, id: &str) -> Result<Option<At>> {
+    let sql = "SELECT until FROM identity_api_client_earlier WHERE api_client_id = ? AND until > ?";
+    tx.value(sql, (id, tx.now()))
 }
 
 pub fn revoke(tx: &Tx, id: &str, body: &RevokeAccount, key: &Key) -> Result<Receipt> {

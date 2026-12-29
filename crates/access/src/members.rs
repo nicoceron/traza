@@ -7,7 +7,7 @@ use traza_db::{Row, Tx, permissions_for, rusqlite};
 use traza_kit::{At, Check, Error, Result, Rule, canonical, choice, rule};
 
 use crate::{
-    invites, link,
+    connect, invites, link,
     local::OWNER,
     plan::{self, Measure},
     session,
@@ -303,6 +303,10 @@ pub(crate) fn allow(tx: &Tx, tenant: &str, id: &str, roles: &[String], active: b
     )?;
     session::end_all(tx, id)?;
     link::withdraw(tx, id)?;
+    // Programs do what the person can at each moment, so a new role does not disconnect them.
+    if !active {
+        connect::end_all(tx, id)?;
+    }
     let manages = permissions.iter().any(|one| matches!(one.as_str(), "*" | "membership:manage"));
     if active && manages {
         return Ok(());

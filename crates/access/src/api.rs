@@ -12,9 +12,10 @@ use traza_web::{
 };
 
 use crate::{
-    accounts::{self, CreateAccount, Receipt, RevokeAccount, ServiceAccount},
+    accounts::{self, CreateAccount, Issued, Receipt, RenewAccount, RevokeAccount, ServiceAccount},
     billing::{self, Billing},
     checkout::{self, Wanted},
+    connect,
     health::Health,
     invites::{self, Invite, InviteMember, Invited},
     login::{self, Answer, Arrival, Motive, Start},
@@ -53,6 +54,12 @@ pub fn routes() -> Routes {
         .api(GET, "/v1/service-accounts/{client_id}", "service_accounts.get", account)
         .api(
             POST,
+            "/v1/service-accounts/{client_id}/renew",
+            "service_accounts.renew",
+            renew_account,
+        )
+        .api(
+            POST,
             "/v1/service-accounts/{client_id}/revoke",
             "service_accounts.revoke",
             revoke_account,
@@ -73,6 +80,7 @@ pub fn routes() -> Routes {
         .api(GET, "/health/live", "health.live", live)
         .api(GET, "/health/ready", "health.ready", ready)
         .api(GET, "/health/startup", "health.startup", startup)
+        .merge(connect::routes())
         .merge(ui::routes())
 }
 
@@ -311,6 +319,15 @@ async fn create_account(
 
 async fn account(caller: Caller, Path(id): Path<String>) -> Out<Json<ServiceAccount>> {
     Ok(Json(caller.read(|tx| accounts::get(tx, &id))?))
+}
+
+async fn renew_account(
+    caller: Caller,
+    Path(id): Path<String>,
+    Key(key): Key,
+    Body(body): Body<RenewAccount>,
+) -> Out<Json<Issued>> {
+    Ok(Json(accounts::renew(&caller, &id, &body, &key)?))
 }
 
 async fn revoke_account(

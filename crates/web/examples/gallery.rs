@@ -32,6 +32,7 @@ impl Gate for Owner {
             csrf: None,
             suspended: false,
             news: None,
+            through: None,
         }))
     }
     fn admits(&self, _: &App, _: &Viewer, _: &str) -> traza_kit::Result<()> {

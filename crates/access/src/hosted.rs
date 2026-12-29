@@ -8,7 +8,7 @@ use traza_web::{App, Gate, Req, Via, Viewer};
 use crate::{
     bearer,
     billing::Billing,
-    leaving, plan,
+    connect, leaving, plan,
     session::{self, Jar, Session},
     workspace,
 };
@@ -28,11 +28,16 @@ impl Gate for HostedGate {
     }
 
     fn admits(&self, app: &App, viewer: &Viewer, path: &str) -> Result<()> {
+        connect::by_hand(app, viewer, path)?;
         Billing::admits(app, viewer, path)
     }
 
     fn counts(&self, app: &App, viewer: &Viewer, path: &str) -> Result<()> {
         plan::count_call(app, viewer, path)
+    }
+
+    fn hears(&self, app: &App, viewer: &Viewer, did: &str, status: u16) {
+        connect::hears(app, viewer, did, status);
     }
 
     fn works(&self, app: &App, tenant: &str) -> bool {
@@ -45,8 +50,12 @@ impl Gate for LinkGate {
         Ok(identify(app, request, trace)?.map(|viewer| leaving::tell(app, viewer)))
     }
 
-    fn admits(&self, _: &App, _: &Viewer, _: &str) -> Result<()> {
-        Ok(())
+    fn admits(&self, app: &App, viewer: &Viewer, path: &str) -> Result<()> {
+        connect::by_hand(app, viewer, path)
+    }
+
+    fn hears(&self, app: &App, viewer: &Viewer, did: &str, status: u16) {
+        connect::hears(app, viewer, did, status);
     }
 
     fn works(&self, app: &App, tenant: &str) -> bool {
@@ -110,5 +119,6 @@ fn viewer(tx: &Tx, session: &Session) -> Result<Viewer> {
         csrf: Some(session.csrf.clone()),
         suspended: false,
         news: None,
+        through: None,
     })
 }

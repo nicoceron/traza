@@ -61,6 +61,7 @@ impl Gate for Doors {
                 csrf: None,
                 suspended: false,
                 news: None,
+                through: None,
             })),
             _ => LocalGate.identify(app, request, trace),
         }

@@ -1,6 +1,9 @@
 //! Pages about people, keys and payments.
 
+mod activity;
+mod agents;
 mod clients;
+mod consent;
 mod enter;
 mod invites;
 mod keys;
@@ -17,6 +20,7 @@ mod subscription;
 mod team;
 mod uses;
 
+use traza_kit::{Error, Result};
 use traza_web::{
     App, Caller, Html, Page, Req, Response, Routes, Via, forms_to, html,
     ui::{self, Section, link_with},
@@ -25,7 +29,7 @@ use traza_web::{
 
 use crate::{login, oidc::Provider, plan::plans, sells};
 
-pub use keys::integration_tabs;
+pub use agents::how;
 pub use leaving::erasing;
 pub use plans::prices;
 pub(crate) use team::can;
@@ -39,7 +43,10 @@ pub(crate) fn routes() -> Routes {
         .merge(team::routes())
         .merge(person::routes())
         .merge(invites::routes())
+        .merge(consent::routes())
+        .merge(agents::routes())
         .merge(keys::routes())
+        .merge(activity::routes())
         .merge(plans::routes())
         .merge(subscription::routes())
         .merge(clients::routes())
@@ -120,6 +127,31 @@ fn to_provider(app: &App, page: Response) -> Response {
 
 fn settings(title: impl Into<String>) -> Page {
     Page::new(title, Section::Settings).crumb("/ajustes", "Ajustes")
+}
+
+/// Parts of the page about other programs, for every slice that has one. Each person sees the
+/// ones that they can open.
+pub fn integration_tabs() -> Html {
+    let viewer = viewer();
+    let can = |permission| viewer.as_ref().is_some_and(|viewer| viewer.can(permission));
+    let mut tabs = vec![ui::Tab::new(agents::HERE, "Asistentes de IA")];
+    if can("service_account:manage") {
+        tabs.push(ui::Tab::new("/integrations", "Claves de acceso"));
+        tabs.push(ui::Tab::new("/integrations/avisos", "Avisos automáticos"));
+    }
+    tabs.push(ui::Tab::new("/integrations/actividad", "Actividad"));
+    ui::tabs("Integraciones", &tabs)
+}
+
+/// Keys that act for a person are for where each one has an account.
+fn by_account(caller: &Caller) -> Result<()> {
+    if caller.viewer.via != Via::Local {
+        return Ok(());
+    }
+    Err(Error::conflict(
+        "PERSONAL_KEY_NOT_NEEDED",
+        "En este computador los programas entran sin clave.",
+    ))
 }
 
 /// Something that is ready to be copied, such as a secret that is on screen only this time.

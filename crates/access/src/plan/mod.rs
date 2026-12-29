@@ -14,7 +14,7 @@ use traza_kit::{Error, Result, choice};
 pub use compared::{Compared, admit_company, compare, give_back, uncounted};
 pub use meter::{AGAIN, Allowance, Use, admit, allowance, download, room, rows, spend, uses};
 pub(crate) use meter::{admit_in, amount, count_call, people, thing};
-pub(crate) use parts::programs;
+pub(crate) use parts::{assistant, programs};
 pub use parts::{notices, opens, product};
 
 choice! {

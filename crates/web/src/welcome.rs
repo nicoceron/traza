@@ -62,6 +62,7 @@ impl Viewer {
             csrf: None,
             suspended: false,
             news: None,
+            through: None,
         }
     }
 }

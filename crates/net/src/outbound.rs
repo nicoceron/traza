@@ -1,5 +1,5 @@
-//! Deliveries to addresses that customers choose, such as webhooks. They can only reach
-//! public servers, never this network.
+//! Addresses that customers and their programs choose: where webhooks go and the documents that
+//! programs publish about themselves. Only public servers can be reached, never this network.
 
 use std::{
     net::{IpAddr, SocketAddr},
@@ -14,6 +14,9 @@ use url::Url;
 
 /// Largest answer that is read. A receiver only has to say that it got the message.
 const ANSWER: usize = 4096;
+
+/// How long a document may take, with its connection.
+const READING: Duration = Duration::from_secs(5);
 
 /// Endings of names that only mean something inside a network.
 const INSIDE: [&str; 5] = [".localhost", ".local", ".internal", ".test", ".invalid"];
@@ -36,6 +39,14 @@ pub struct Delivery {
     pub failure: Option<Failure>,
     /// Digest of the answer, which is not kept.
     pub answer_sha256: Option<String>,
+}
+
+/// Something read from an address.
+#[derive(Debug, Clone)]
+pub struct Document {
+    pub body: Vec<u8>,
+    /// How long its server says that it stays the same.
+    pub fresh: Option<Duration>,
 }
 
 pub struct Outbound {
@@ -105,6 +116,32 @@ impl Outbound {
         Ok(url)
     }
 
+    /// Reads a small document. `None` when it is not there, takes too long or has more than
+    /// `most` bytes. The address went through [`check`](Self::check).
+    pub async fn read(&self, url: Url, most: usize) -> Option<Document> {
+        tokio::time::timeout(READING, self.fetch(url, most)).await.ok().flatten()
+    }
+
+    async fn fetch(&self, url: Url, most: usize) -> Option<Document> {
+        let agent = concat!("Traza/", env!("CARGO_PKG_VERSION"));
+        let request = self.client.get(url).header(http::header::USER_AGENT, agent);
+        let mut answer =
+            request.header(http::header::ACCEPT, "application/json").send().await.ok()?;
+        if answer.status() != http::StatusCode::OK {
+            return None;
+        }
+        let told = answer.headers().get(http::header::CACHE_CONTROL);
+        let fresh = told.and_then(|value| fresh(value.to_str().ok()?));
+        let mut body = Vec::new();
+        while let Some(piece) = answer.chunk().await.ok()? {
+            if body.len() + piece.len() > most {
+                return None;
+            }
+            body.extend_from_slice(&piece);
+        }
+        Some(Document { body, fresh })
+    }
+
     pub async fn post(
         &self,
         url: Url,
@@ -146,6 +183,16 @@ impl Outbound {
             answer_sha256: (read <= ANSWER).then(|| hex::encode(digest.finalize())),
         }
     }
+}
+
+/// How long a `Cache-Control` header lets an answer be used again.
+fn fresh(told: &str) -> Option<Duration> {
+    let told: Vec<_> = told.split(',').map(|part| part.trim().to_ascii_lowercase()).collect();
+    if told.iter().any(|part| part == "no-store" || part == "no-cache") {
+        return Some(Duration::ZERO);
+    }
+    let seconds = told.iter().find_map(|part| part.strip_prefix("max-age="))?;
+    seconds.parse().ok().map(Duration::from_secs)
 }
 
 /// Whether an address belongs to the open internet.

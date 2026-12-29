@@ -4,6 +4,7 @@ use std::{
 };
 
 use parking_lot::Mutex;
+use traza_kit::Error;
 
 const OVERFLOW: &str = "\0overflow";
 
@@ -28,6 +29,18 @@ impl SlidingWindow {
     pub fn new(limit: usize, window: Duration) -> Self {
         let state = State { events: HashMap::new(), next_sweep: Instant::now() + window };
         Self { limit, window, max_keys: 50_000, state: Mutex::new(state) }
+    }
+
+    /// Fails when `key` asked for too much, with what to tell it.
+    pub fn check(&self, key: &str) -> traza_kit::Result<()> {
+        self.admit(key).map_err(|wait| {
+            let seconds = wait.as_secs().max(1);
+            Error::rate_limited(
+                "RATE_LIMITED",
+                format!("Hiciste muchas solicitudes. Intenta de nuevo en {seconds} segundos."),
+            )
+            .with("retry_after_seconds", seconds)
+        })
     }
 
     /// `Ok` when admitted. Otherwise the wait until a slot frees.

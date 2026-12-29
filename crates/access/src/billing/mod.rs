@@ -171,10 +171,13 @@ pub(crate) fn charged(tx: &Tx, tenant: &str) -> Result<bool> {
 /// away from people and keys. A report shared by someone else and the files they ask for belong
 /// to another workspace, which answers for its own subscription.
 fn free(path: &str) -> bool {
-    const START: [&str; 23] = [
+    const START: [&str; 25] = [
         "/entrar",
         "/salir",
         "/empezar",
+        // Keys that a program already had, and saying no to one that asks.
+        "/oauth/",
+        "/conectar/cancelar",
         "/correos/",
         "/ajustes/correos",
         "/ajustes/espacio",
@@ -197,9 +200,10 @@ fn free(path: &str) -> bool {
         "/v1/support/",
         "/api/polar/",
     ];
-    const TAKE_AWAY: [(&str, &str); 4] = [
+    const TAKE_AWAY: [(&str, &str); 5] = [
         ("/team/invitaciones/", "/retirar"),
         ("/integrations/", "/revocar"),
+        ("/integrations/agentes/", "/desconectar"),
         ("/v1/identity/invites/", "/revoke"),
         ("/v1/service-accounts/", "/revoke"),
     ];

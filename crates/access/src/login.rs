@@ -11,7 +11,7 @@ use url::Url;
 
 use crate::{
     billing::Billing,
-    invites, letters,
+    connect, invites, letters,
     members::{self, Identity, Member},
     oidc::{self, Provider, Return},
     plan::term,
@@ -271,6 +271,14 @@ pub(crate) fn choose(
     enter(tx, &confirmed.identity, tenant, confirmed.back.clone(), earlier)
 }
 
+/// The place of an identity in a workspace.
+pub(crate) fn place_in(tx: &Tx, identity: &Identity, tenant: &str) -> Result<Member> {
+    let mut places = members::everywhere(tx, identity)?.into_iter();
+    places.find(|member| member.tenant_id == tenant).ok_or_else(|| {
+        Error::forbidden("MEMBERSHIP_REQUIRED", "Tu cuenta no tiene acceso a ese espacio.")
+    })
+}
+
 /// Enters `tenant` when it is one of the workspaces of an identity.
 fn enter(
     tx: &Tx,
@@ -279,10 +287,7 @@ fn enter(
     back: Option<String>,
     earlier: Option<&str>,
 ) -> Result<Arrival> {
-    let places = members::everywhere(tx, identity)?;
-    let place = places.iter().find(|member| member.tenant_id == tenant).ok_or_else(|| {
-        Error::forbidden("MEMBERSHIP_REQUIRED", "Tu cuenta no tiene acceso a ese espacio.")
-    })?;
+    let place = place_in(tx, identity, tenant)?;
     inside(tx, identity, (&place.principal_id, &place.tenant_id), back, earlier)
 }
 
@@ -299,15 +304,23 @@ pub(crate) fn other_places(tx: &Tx) -> Result<Vec<(Member, String)>> {
     Ok(named)
 }
 
-/// Moves someone who signed in with their own account to another of their workspaces, in a new
-/// session. A one-time link proves less than that: it opens one workspace and no other.
-pub(crate) fn switch(tx: &Tx, token: Option<&str>, tenant: &str) -> Result<Arrival> {
+/// Who the current person is, when they signed in with their own account. A one-time link proves
+/// less than that: it opens one workspace and no other.
+pub(crate) fn proven(tx: &Tx, token: Option<&str>) -> Result<Option<Identity>> {
     let session = token.map(|token| session::find(tx, token)).transpose()?.flatten();
     let proven = session.is_some_and(|session| session.door == Door::Provider);
-    let identity = Identity::of(tx, tx.principal_id()?)?.filter(|_| proven).ok_or_else(|| {
-        Error::unauthorized("SESSION_INVALID", "Entra con tu cuenta para pasar a otro espacio.")
-    })?;
+    if proven { Identity::of(tx, tx.principal_id()?) } else { Ok(None) }
+}
+
+/// Moves someone to another of their workspaces, in a new session.
+pub(crate) fn switch(tx: &Tx, token: Option<&str>, tenant: &str) -> Result<Arrival> {
+    let identity = proven(tx, token)?.ok_or_else(elsewhere)?;
     enter(tx, &identity, tenant, None, token)
+}
+
+/// Whoever came in with a one-time link does not reach their other workspaces.
+pub(crate) fn elsewhere() -> Error {
+    Error::unauthorized("SESSION_INVALID", "Entra con tu cuenta para pasar a otro espacio.")
 }
 
 /// Opens a workspace for the person who is choosing and enters it.
@@ -359,7 +372,8 @@ pub(crate) fn sweep(tx: &Tx) -> Result<()> {
             [tx.now()],
         )?;
     }
-    letters::sweep(tx)
+    letters::sweep(tx)?;
+    connect::sweep(tx)
 }
 
 /// A page of this installation to open after signing in. Whatever could lead to another site,

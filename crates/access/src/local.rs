@@ -8,7 +8,7 @@ use traza_db::{Actor, Db, Tx, permissions_for};
 use traza_kit::{Error, Result, canonical};
 use traza_web::{App, Gate, Via, Viewer, cookie};
 
-use crate::{bearer, members, workspace};
+use crate::{bearer, connect, members, workspace};
 
 /// The workspace of a local installation. Hosted installations use it as the first tenant.
 pub const TENANT: &str = "cpdi-default";
@@ -36,8 +36,12 @@ impl Gate for LocalGate {
         app.db.read(&actor, |tx| viewer(tx, chosen).or_else(|_| viewer(tx, OWNER))).map(Some)
     }
 
-    fn admits(&self, _: &App, _: &Viewer, _: &str) -> Result<()> {
-        Ok(())
+    fn admits(&self, app: &App, viewer: &Viewer, path: &str) -> Result<()> {
+        connect::by_hand(app, viewer, path)
+    }
+
+    fn hears(&self, app: &App, viewer: &Viewer, did: &str, status: u16) {
+        connect::hears(app, viewer, did, status);
     }
 }
 
@@ -58,6 +62,7 @@ fn viewer(tx: &Tx, principal: &str) -> Result<Viewer> {
         csrf: None,
         suspended: false,
         news: None,
+        through: None,
     })
 }
 

@@ -19,6 +19,9 @@ use url::Url;
 
 use crate::{Caller, Flash, Keeper, going::Going, within::Within};
 
+/// Where AI agents connect.
+pub const MCP: &str = "/mcp";
+
 /// Where Traza is running.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -82,6 +85,18 @@ pub struct Viewer {
     /// Set when the workspace has no plan, so nothing can be saved in it.
     pub suspended: bool,
     pub news: Option<News>,
+    /// The program that asks for them, when they are not the one at the page.
+    pub through: Option<Through>,
+}
+
+/// A program that acts for the person of a request, such as an AI assistant they connected.
+#[derive(Debug, Clone, Serialize)]
+pub struct Through {
+    /// The connection that they made with it. There is none on a computer where nobody signs in.
+    pub connection: Option<String>,
+    pub program: String,
+    /// Whether they only let it look.
+    pub reads: bool,
 }
 
 /// Something about the workspace that is worth saying on every page, and what to do about it.
@@ -97,10 +112,24 @@ impl Viewer {
         self.permissions.iter().any(|held| held == "*" || held == permission)
     }
 
+    /// Whether a program asks, with a key of its own or for a person.
+    pub fn by_program(&self) -> bool {
+        self.via == Via::Bearer || self.through.is_some()
+    }
+
     /// The same person when they can only read, so no page offers them to change anything.
     pub(crate) fn reader(&self) -> Self {
         let permissions = looking(&self.permissions);
-        Self { permissions, news: None, csrf: None, ..self.clone() }
+        Self { permissions, news: None, csrf: None, through: None, ..self.clone() }
+    }
+
+    fn actor(&self, trace: &str) -> Actor {
+        let person = Actor::person(&self.principal, self.tenant.as_deref(), trace);
+        match &self.through {
+            None => person,
+            Some(through) if through.reads => person.through(&through.program).reading(),
+            Some(through) => person.through(&through.program),
+        }
     }
 }
 
@@ -114,6 +143,9 @@ pub trait Gate: Send + Sync {
     fn counts(&self, _app: &App, _viewer: &Viewer, _path: &str) -> Result<()> {
         Ok(())
     }
+    /// Hears what a program did, by the name of the operation or of the tool that it used, and
+    /// the status of the answer.
+    fn hears(&self, _app: &App, _viewer: &Viewer, _did: &str, _status: u16) {}
     /// Whether Traza goes on working by itself for a workspace.
     fn works(&self, _app: &App, _tenant: &str) -> bool {
         true
@@ -272,8 +304,16 @@ impl App {
         self.gate.as_ref().map_or(Ok(()), |gate| gate.admits(self, viewer, path))
     }
 
-    pub(crate) fn counts(&self, viewer: &Viewer, path: &str) -> Result<()> {
+    /// Counts a call of a program, or refuses it when its workspace has no more.
+    pub fn counts(&self, viewer: &Viewer, path: &str) -> Result<()> {
         self.gate.as_ref().map_or(Ok(()), |gate| gate.counts(self, viewer, path))
+    }
+
+    /// Remembers what a program did and how it went. See [`Gate::hears`].
+    pub fn hears(&self, viewer: &Viewer, did: &str, status: u16) {
+        if let Some(gate) = &self.gate {
+            gate.hears(self, viewer, did, status);
+        }
     }
 
     /// Whether repeated work goes on for a workspace. It stops for one that does not pay.
@@ -323,15 +363,18 @@ impl Req {
         format!("f{number}-{own}")
     }
 
+    /// Whether programs ask at an address, so it answers with data and never with a page.
     pub fn is_api(path: &str) -> bool {
-        path.starts_with("/v1/") || path.starts_with("/health/")
+        path.starts_with("/v1/")
+            || path.starts_with("/health/")
+            || matches!(path, MCP | "/oauth/token" | "/oauth/register" | "/oauth/revoke")
     }
 
     pub fn actor(&self) -> Actor {
-        let actor = self.viewer.as_ref().map_or_else(
-            || Actor::public(&self.trace),
-            |viewer| Actor::person(&viewer.principal, viewer.tenant.as_deref(), &self.trace),
-        );
+        let actor = self
+            .viewer
+            .as_ref()
+            .map_or_else(|| Actor::public(&self.trace), |viewer| viewer.actor(&self.trace));
         if self.paper { actor.reading() } else { actor }
     }
 

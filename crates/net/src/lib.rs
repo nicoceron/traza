@@ -14,5 +14,5 @@ mod partner;
 pub use blobs::Blobs;
 pub use http::{Access, Fetch, Net, NetConfig, Reply, Via};
 pub use lake::{Evidence, Expr, Lake, Rec, Rows, Select};
-pub use outbound::{Delivery, Failure, Outbound};
+pub use outbound::{Delivery, Document, Failure, Outbound};
 pub use partner::{Answer, Content, Partner};

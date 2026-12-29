@@ -20,7 +20,8 @@ mod welcome;
 mod within;
 
 pub use app::{
-    App, Config, Finder, Gate, Hit, Hits, Job, Mode, News, Req, Shared, Via, Viewer, viewer,
+    App, Config, Finder, Gate, Hit, Hits, Job, MCP, Mode, News, Req, Shared, Through, Via, Viewer,
+    viewer,
 };
 pub use axum::{self, extract::Path, response::Response};
 pub use boundary::{forms_to, serve};

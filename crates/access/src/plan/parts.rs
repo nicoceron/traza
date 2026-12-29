@@ -45,6 +45,15 @@ pub(crate) fn programs(tx: &Tx) -> Result<()> {
     Err(without(has, "claves para otros programas", |plan| plan.most(Measure::Calls) > 0))
 }
 
+/// Fails when people cannot connect an assistant of their own.
+pub(crate) fn assistant(tx: &Tx) -> Result<()> {
+    let has = allowance(tx)?;
+    if has.assistant() {
+        return Ok(());
+    }
+    Err(without(has, "la conexión con asistentes de IA", |plan| plan.assistant))
+}
+
 /// Why something is not there, and the first plan that has it.
 pub(super) fn without(has: Allowance, part: &str, comes: impl Fn(&Plan) -> bool) -> Error {
     let message = match has {

@@ -5220,7 +5220,6 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
- "traza-access",
  "traza-cases",
  "traza-db",
  "traza-kit",

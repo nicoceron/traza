@@ -7,12 +7,13 @@ use traza_web::{
     Caller, Form, Html, Out, Page, Path, Response, Routes,
     axum::response::IntoResponse,
     html, redirect_with,
-    ui::{self, Cell, Choice, Column, Mark, Tab, Tone},
+    ui::{self, Cell, Choice, Column, Mark, Tone},
 };
 
-use super::{once, settings};
+use super::{agents, integration_tabs, once, settings};
 use crate::{
-    accounts::{self, Blocked, CreateAccount, RevokeAccount, Scope, ServiceAccount},
+    accounts::{self, Blocked, CreateAccount, RenewAccount, RevokeAccount, Scope, ServiceAccount},
+    connect,
     plan::programs,
 };
 
@@ -21,25 +22,38 @@ pub(super) fn routes() -> Routes {
         .page("/integrations", list)
         .page("/integrations/nueva", new)
         .form("/integrations", create)
+        .form("/integrations/{id}/renovar", renew)
         .form("/integrations/{id}/revocar", revoke)
 }
 
-/// Parts of the page about other systems, for every slice that has one.
-pub fn integration_tabs() -> Html {
-    ui::tabs(
-        "Integraciones",
-        &[
-            Tab::new("/integrations", "Claves de acceso"),
-            Tab::new("/integrations/avisos", "Avisos automáticos"),
-        ],
-    )
+/// A key that works, with what it did.
+struct Working {
+    account: ServiceAccount,
+    /// Answers of this month and when it asked for the last one.
+    used: Option<(i64, At)>,
+    /// Until when what it was before being renewed still works.
+    earlier: Option<At>,
 }
 
 async fn list(caller: Caller) -> Out<Page> {
-    let (current, revoked, names) = caller
-        .read(|tx| Ok((accounts::recent(tx, false)?, accounts::recent(tx, true)?, tx.names()?)))?;
+    let (current, revoked, names, used) = caller.read(|tx| {
+        let earlier = accounts::recent(tx, false)?.into_iter().map(|account| {
+            let until = accounts::earlier(tx, &account.api_client_id)?;
+            Ok((account, until))
+        });
+        let earlier = earlier.collect::<traza_kit::Result<Vec<_>>>()?;
+        Ok((earlier, accounts::recent(tx, true)?, tx.names()?, connect::used(tx)?))
+    })?;
     let (working, stopped): (Vec<_>, Vec<_>) =
-        current.into_iter().partition(|account| account.usable);
+        current.into_iter().partition(|(account, _)| account.usable);
+    let working: Vec<_> = working
+        .into_iter()
+        .map(|(account, earlier)| {
+            let used = used.get(&account.api_client_id).copied();
+            Working { account, used, earlier }
+        })
+        .collect();
+    let stopped: Vec<_> = stopped.into_iter().map(|(account, _)| account).collect();
     Ok(settings("Integraciones")
         .lead("Conecta otros programas con Traza sin prestarles la cuenta de nadie.")
         .actions(html! { @if !working.is_empty() { (ui::main_btn("/integrations/nueva", "Crear una clave")) } })
@@ -52,10 +66,10 @@ async fn list(caller: Caller) -> Out<Page> {
             } @else {
                 section {
                     h2 { "Claves que funcionan" }
-                    (ui::table([Column::new("Clave"), Column::new("Puede"), Column::new("Vence"), Column::fit("")])
+                    (ui::table([Column::new("Clave"), Column::new("Puede"), Column::new("Este mes"), Column::new("Vence"), Column::fit("")])
                         .label("Claves que funcionan")
-                        .rows(working.iter().map(|account| row(account, names.of(&account.created_by)))))
-                    @for account in &working { (revoking(account)) }
+                        .rows(working.iter().map(|one| row(one, names.of(&one.account.created_by)))))
+                    @for one in &working { (renewing(&one.account)) (revoking(&one.account)) }
                 }
             }
             @if !stopped.is_empty() {
@@ -64,7 +78,10 @@ async fn list(caller: Caller) -> Out<Page> {
                     (ui::table([Column::new("Clave"), Column::new("Qué pasó"), Column::fit("")])
                         .label("Claves que dejaron de funcionar")
                         .rows(stopped.iter().map(stopped_row)))
-                    @for account in &stopped { (revoking(account)) }
+                    @for account in &stopped {
+                        @if renews(account) { (renewing(account)) }
+                        (revoking(account))
+                    }
                 }
             }
             @if !revoked.is_empty() {
@@ -75,19 +92,35 @@ async fn list(caller: Caller) -> Out<Page> {
         }))
 }
 
-fn row(account: &ServiceAccount, author: &str) -> Vec<Cell> {
+fn row(one: &Working, author: &str) -> Vec<Cell> {
+    let account = &one.account;
     vec![
         ui::cell(html! {
             strong { (account.display_name) }
-            small { "La creó " (author) " el " (time::date(account.created_at.local_date())) }
+            small { "Responde por ella " (author) ", desde el " (time::date(account.created_at.local_date())) }
         }),
         ui::cell(html! { (allowed(account)) }),
         ui::cell(html! {
+            @match one.used {
+                Some((count, last)) => {
+                    a href=(format!("/integrations/actividad?clave={}", account.api_client_id)) { (agents::answers(count)) }
+                    small { "La última " (time::relative(last, At::now())) }
+                }
+                None => "Sin usar",
+            }
+        }),
+        ui::cell(html! {
             (time::date(account.expires_at.local_date()))
             small { (time::relative(account.expires_at, At::now())) }
+            @if let Some(until) = one.earlier { small { "La anterior sirve hasta el " (time::date(until.local_date())) } }
         }),
-        ui::cell(revoke_button(account)),
+        ui::cell(html! { div.row { (renew_button(account)) (revoke_button(account)) } }),
     ]
+}
+
+/// Whether another secret and more days are all that a key needs to work again.
+fn renews(account: &ServiceAccount) -> bool {
+    matches!(account.blocked_reason, Some(Blocked::Expired | Blocked::IssuerAuthority))
 }
 
 fn stopped_row(account: &ServiceAccount) -> Vec<Cell> {
@@ -95,7 +128,9 @@ fn stopped_row(account: &ServiceAccount) -> Vec<Cell> {
     vec![
         ui::cell(html! { strong { (account.display_name) } }),
         ui::cell(html! { (ui::mark(Mark::Stop, reason.label())) }),
-        ui::cell(revoke_button(account)),
+        ui::cell(html! {
+            div.row { @if renews(account) { (renew_button(account)) } (revoke_button(account)) }
+        }),
     ]
 }
 
@@ -111,6 +146,34 @@ fn allowed(account: &ServiceAccount) -> String {
 
 fn revoke_button(account: &ServiceAccount) -> Html {
     ui::button_dialog(&format!("revocar-{}", account.api_client_id), "Revocar", "small danger")
+}
+
+fn renew_button(account: &ServiceAccount) -> Html {
+    ui::button_dialog(&format!("renovar-{}", account.api_client_id), "Renovar", "small")
+}
+
+fn renewing(account: &ServiceAccount) -> Html {
+    let id = &account.api_client_id;
+    let title = format!("Renovar {}", account.display_name);
+    let action = format!("/integrations/{id}/renovar");
+    let body = html! {
+        p {
+            "Recibes otra clave con los mismos permisos."
+            @if account.usable { " La de ahora sigue funcionando hasta 7 días, para que la cambies en el programa sin que se detenga." }
+        }
+        (days())
+        (reason("Por qué la renuevas"))
+        (ui::submit("Renovar la clave"))
+    };
+    ui::dialog(&format!("renovar-{id}"), &title, ui::form(&action, body))
+}
+
+/// How long a key lasts.
+fn days() -> ui::Field {
+    ui::number("expires_in_days", "Días que funciona")
+        .value(30)
+        .between(Some(1), Some(90))
+        .hint("Entre 1 y 90. Antes de que venza la puedes renovar.")
 }
 
 fn revoking(account: &ServiceAccount) -> Html {
@@ -145,8 +208,7 @@ async fn new(caller: Caller) -> Out<Page> {
             (ui::form("/integrations", html! {
                 (ui::text("display_name", "Para qué programa es").max(160).placeholder("Contabilidad"))
                 (ui::multi("scopes", "Qué puede hacer", &choices, &[]))
-                (ui::number("expires_in_days", "Días que funciona").value(30).between(Some(1), Some(90))
-                    .hint("Entre 1 y 90. Después hay que crear otra."))
+                (days())
                 (reason("Por qué la creas"))
                 (ui::submit("Crear la clave"))
             }))
@@ -154,12 +216,12 @@ async fn new(caller: Caller) -> Out<Page> {
 }
 
 /// Whether keys would cross a network that anyone on it can read.
-fn exposed(caller: &Caller) -> bool {
+pub(super) fn exposed(caller: &Caller) -> bool {
     let origin = &caller.cfg.origin;
     origin.scheme() != "https" && !Partner::is_loopback(origin)
 }
 
-fn open_network() -> Html {
+pub(super) fn open_network() -> Html {
     ui::note(
         Tone::Warn,
         "",
@@ -216,14 +278,36 @@ async fn create(caller: Caller, Form(key, form): Form<NewKey>) -> Out<Response> 
     let Some(token) = &issued.bearer_token else {
         return Ok(redirect_with("/integrations", "Esa clave ya se había creado"));
     };
+    Ok(shown(&caller, account, token, None).into_response())
+}
+
+async fn renew(
+    caller: Caller,
+    Path(id): Path<String>,
+    Form(key, form): Form<RenewAccount>,
+) -> Out<Response> {
+    let issued = accounts::renew(&caller, &id, &form, &key)?;
+    let account = &issued.receipt.account;
+    let Some(token) = &issued.bearer_token else {
+        return Ok(redirect_with("/integrations", "Esa clave ya se había renovado"));
+    };
+    let earlier = caller.read(|tx| accounts::earlier(tx, &id))?;
+    Ok(shown(&caller, account, token, earlier).into_response())
+}
+
+/// The only time that a key can be seen.
+fn shown(caller: &Caller, account: &ServiceAccount, token: &str, earlier: Option<At>) -> Page {
     let address = caller.cfg.link("/v1");
-    Ok(settings(format!("Clave de {}", account.display_name))
+    settings(format!("Clave de {}", account.display_name))
         .crumb("/integrations", "Integraciones")
         .lead("Guárdala ahora en el programa que la va a usar. No se vuelve a mostrar.")
         .body(html! {
             div.stack {
                 (once("Clave de acceso", token, "Copiar la clave"))
-                @if exposed(&caller) { (open_network()) }
+                @if exposed(caller) { (open_network()) }
+                @if let Some(until) = earlier {
+                    (ui::note(Tone::Info, "", format!("La clave anterior sigue funcionando hasta el {}. Cámbiala antes en el programa.", time::moment(until))))
+                }
                 (ui::facts([
                     ("Puede", html! { (allowed(account)) }),
                     ("Funciona hasta", html! { (time::moment(account.expires_at)) }),
@@ -237,7 +321,6 @@ async fn create(caller: Caller, Form(key, form): Form<NewKey>) -> Out<Response> 
                 div.row { (ui::btn("/integrations", "Volver a Integraciones")) }
             }
         })
-        .into_response())
 }
 
 async fn revoke(

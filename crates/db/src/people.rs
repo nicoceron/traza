@@ -95,6 +95,17 @@ impl Tx<'_> {
         Ok(name.unwrap_or_else(|| principal.to_owned()))
     }
 
+    /// Who did something at an instant. When a program did it for them, it names both, as in
+    /// «Ana con Claude».
+    pub fn who(&self, names: &Names, principal: &str, at: At) -> Result<String> {
+        let name = names.of(principal);
+        let program: Option<String> = self.value(
+            "SELECT program FROM written_through WHERE tenant_id = ? AND at = ? AND principal_id = ?",
+            (self.tenant()?, at, principal),
+        )?;
+        Ok(program.map_or_else(|| name.to_owned(), |program| format!("{name} con {program}")))
+    }
+
     pub fn rename_person(&self, principal: &str, name: &str) -> Result<()> {
         self.run(
             "INSERT INTO identity_person VALUES (?1, ?2, ?3)

@@ -112,6 +112,15 @@ impl Tx<'_> {
         let principal = self.principal_id()?.to_owned();
         let tenant = self.actor().tenant.clone();
         input.resource.tenant_id.clone_from(&tenant);
+        if let Some(program) = &self.actor().through {
+            input.metadata.insert("through".into(), json!(program));
+            if let Some(tenant) = &tenant {
+                self.run(
+                    "INSERT OR IGNORE INTO written_through VALUES (?, ?, ?, ?)",
+                    (tenant, self.now(), &principal, program),
+                )?;
+            }
+        }
         let scope = tenant.clone().unwrap_or_else(|| "__global__".into());
         let prior: Option<String> = self.value(
             "SELECT event_hash FROM audit_audit_event WHERE tenant_scope = ?

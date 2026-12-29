@@ -108,7 +108,9 @@ impl<'c> Tx<'c> {
 
     /// The same transaction acting as internal work inside `tenant`.
     pub fn as_system(&self, tenant: &str) -> Result<Tx<'c>> {
-        self.acting(Actor::SYSTEM, tenant)
+        let mut tx = self.acting(Actor::SYSTEM, tenant)?;
+        tx.actor.through = None;
+        Ok(tx)
     }
 
     /// The same transaction acting as someone whose identity was just proven, to record how they
@@ -139,6 +141,7 @@ impl<'c> Tx<'c> {
                 tenant: Some(tenant.into()),
                 trace: self.actor.trace.clone(),
                 reads: self.actor.reads,
+                through: None,
             },
             principal: Some(Principal {
                 principal_id: id.into(),
