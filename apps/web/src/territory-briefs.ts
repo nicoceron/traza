@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { canonicalHash } from "./opportunities";
-import { decisionRecordSchema, recipeIds, type DecisionResult } from "./decision-read";
+import { currentDecisionYear, decisionRecordSchema, recipeIds, type DecisionResult } from "./decision-read";
 import { privateCaseRequest } from "./private-cases";
 import { initialContent, mutateWork, type WorkActor } from "./workflows";
 
 const text = z.string(), digest = text.regex(/^[a-f0-9]{64}$/);
-const selector = z.strictObject({ label: text.min(1).max(120), recipe_id: z.enum(recipeIds), department: text.regex(/^\d{2}$/), year: z.number().int().min(2022).max(2025), run_id: text.regex(/^decision-[a-f0-9]{32}$/), retained_result_sha256: digest });
-export const departmentBriefRequestSchema = z.strictObject({ kind: z.literal("department"), title: text.min(1).max(200), question: text.min(1).max(1000), period: z.number().int().min(2021).max(2025), group_filter: text.max(200), selections: z.array(selector).min(1).max(2) });
+const selector = z.strictObject({ label: text.min(1).max(120), recipe_id: z.enum(recipeIds), department: text.regex(/^\d{2}$/), year: z.number().int().min(2022).refine(value => value <= currentDecisionYear(), "TERRITORY_BRIEF_YEAR_FUTURE"), run_id: text.regex(/^decision-[a-f0-9]{32}$/), retained_result_sha256: digest });
+export const departmentBriefRequestSchema = z.strictObject({ kind: z.literal("department"), title: text.min(1).max(200), question: text.min(1).max(1000), period: z.number().int().min(2021).refine(value => value <= currentDecisionYear(), "TERRITORY_BRIEF_YEAR_FUTURE"), group_filter: text.max(200), selections: z.array(selector).min(1).max(2) });
 export const departmentBriefSchema = z.strictObject({ schema_version: z.literal("department-brief/1"), tenant_id: text, principal_id: text, request: departmentBriefRequestSchema, snapshots: z.array(z.strictObject({ selector, result_json: text.max(393_216), result_sha256: digest })).min(1).max(2), rows: z.array(z.strictObject({ dimensions: z.array(text.nullable()), label: text, metric: text, unit: text, left: text.nullable(), right: text.nullable(), difference: text.nullable(), status: z.enum(["comparable", "single_selection", "missing_or_ambiguous_group"]) })).max(2000), limitations: z.array(text), sha256: digest });
 export type DepartmentBrief = z.infer<typeof departmentBriefSchema>;
 export type DepartmentBriefRequest = z.infer<typeof departmentBriefRequestSchema>;

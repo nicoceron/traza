@@ -8,11 +8,26 @@ wrong periods, and receipt/row mismatches fail before reaching the browser.
 from __future__ import annotations
 
 from collections import Counter
+from datetime import datetime
 from typing import Annotated, Literal, Self
+from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from cpdi_contracts import GeographyUnit, HashRef, MetricResult
+
+_BOGOTA = ZoneInfo("America/Bogota")
+
+
+def _current_bogota_year() -> int:
+    return max(2025, datetime.now(_BOGOTA).year)
+
+
+def _not_future_year(value: int) -> int:
+    if value > _current_bogota_year():
+        raise ValueError("DECISION_YEAR_FUTURE")
+    return value
+
 
 RecipeId = Literal[
     "crop-supply",
@@ -25,7 +40,7 @@ Count = Annotated[int, Field(ge=0, le=2**53 - 1)]
 Amount = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 Label = Annotated[str, Field(max_length=300)]
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
-Year = Annotated[int, Field(ge=2021, le=2025)]
+Year = Annotated[int, Field(ge=2021), AfterValidator(_not_future_year)]
 
 
 class ClosedModel(BaseModel):
@@ -86,7 +101,15 @@ class DecisionRecipe(ClosedModel):
                 "value_cop": "COP nominales; solo si no hay IDs duplicados",
             }
         )
-        if self.units != units or self.years != [2022, 2023, 2024, 2025]:
+        max_year = _current_bogota_year()
+        if (
+            self.units != units
+            or not self.years
+            or self.years[0] != 2022
+            or self.years[-1] < 2025
+            or self.years[-1] > max_year
+            or self.years != list(range(2022, self.years[-1] + 1))
+        ):
             raise ValueError("DECISION_RECIPE_SCHEMA_MISMATCH")
         if self.source_url != f"https://www.datos.gov.co/d/{self.dataset_id}":
             raise ValueError("DECISION_SOURCE_URL_INVALID")
@@ -211,7 +234,7 @@ class DecisionRecord(ClosedModel):
     run_id: Annotated[str, Field(pattern=r"^decision-[a-f0-9]{32}$")]
     recipe: DecisionRecipe
     department: DecisionDepartment
-    year: Annotated[int, Field(ge=2022, le=2025)]
+    year: Annotated[int, Field(ge=2022), AfterValidator(_not_future_year)]
     rows: list[DecisionRow] = Field(max_length=2000)
     comparisons: list[DecisionComparison] = Field(max_length=1000)
     evidence: list[DecisionEvidence] = Field(min_length=2, max_length=2)

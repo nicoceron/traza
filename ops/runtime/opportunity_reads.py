@@ -468,28 +468,30 @@ class OpportunityReads:
                     or not 0 <= self.now() - observed <= 48 * 3600
                     or not truth
                     or not re.fullmatch("[0-9a-f]{64}", receipts)
-                    or not entries
+                    or type(entries) is not int
+                    or entries < 0
                 ):
                     raise ValueError("source identity")
-                cursor = db.execute(
-                    "SELECT source,buyer,record,description,published FROM grams "
-                    "JOIN item ON item.rowid=grams.rowid WHERE grams MATCH ? LIMIT 4096",
-                    (match,),
-                )
-                for source, buyer, record, description, published in cursor:
-                    if term not in description[:12000].upper() or not buyer or not record:
-                        continue
-                    rows.append(
-                        {
-                            "source_row": source,
-                            "buyer": buyer[:500],
-                            "record": record[:300],
-                            "description": description[:12000],
-                            "published": published[:500],
-                        }
+                if entries > 0:
+                    cursor = db.execute(
+                        "SELECT source,buyer,record,description,published FROM grams "
+                        "JOIN item ON item.rowid=grams.rowid WHERE grams MATCH ? LIMIT 4096",
+                        (match,),
                     )
-                    if len(rows) == 10:
-                        break
+                    for source, buyer, record, description, published in cursor:
+                        if term not in description[:12000].upper() or not buyer or not record:
+                            continue
+                        rows.append(
+                            {
+                                "source_row": source,
+                                "buyer": buyer[:500],
+                                "record": record[:300],
+                                "description": description[:12000],
+                                "published": published[:500],
+                            }
+                        )
+                        if len(rows) == 10:
+                            break
         except (ValueError, TypeError, sqlite3.Error, OSError):
             raise DependencyUnavailable(
                 "Índice no disponible.", code="BUYER_INDEX_UNAVAILABLE"

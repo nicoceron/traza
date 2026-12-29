@@ -264,8 +264,10 @@ def register_identity_routes(app, services, security, configuration: OIDCConfigu
                 )
         except Exception:
             # Do not put provider errors, tokens, claims or invitation secrets into
-            # redirects, logs or a browser error response.
-            request.session.clear()
+            # redirects, logs or a browser error response. Only clear a present
+            # OAuth session so unauthenticated hits do not sign a new empty cookie.
+            if request.session:
+                request.session.clear()
             return RedirectResponse(
                 configuration.public_origin + "/cases?login=failed",
                 status_code=303,
@@ -321,6 +323,8 @@ def register_identity_routes(app, services, security, configuration: OIDCConfigu
             with services.application_state.write(context) as session:
                 session.identity.logout(request.cookies.get(SESSION_COOKIE, ""), context)
         response = _private_response({"signed_out": True})
+        if principal is not None:
+            response.headers["X-Traza-State-Mutated"] = "1"
         response.delete_cookie(SESSION_COOKIE, secure=True, httponly=True, samesite="lax", path="/")
         return response
 

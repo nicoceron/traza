@@ -304,57 +304,56 @@ class RequestBoundaryMiddleware:
             )
             return
 
-        buffered: list[Message] = []
-        if unsafe and not streamed:
-            consumed = 0
-            while True:
-                message = await receive()
-                buffered.append(message)
-                if message["type"] == "http.request":
-                    consumed += len(message.get("body", b""))
-                    if consumed > self.max_request_bytes:
-                        self._semaphore.release()
-                        await _respond(
-                            send,
-                            413,
-                            _error(
-                                trace_id,
-                                "REQUEST_TOO_LARGE",
-                                "The request exceeds the size limit.",
-                            ),
-                            trace_id,
-                        )
-                        return
-                    if not message.get("more_body", False):
-                        break
-                else:
-                    break
-        buffered_index = 0
-
-        async def bounded_receive() -> Message:
-            nonlocal buffered_index
-            if buffered_index < len(buffered):
-                message = buffered[buffered_index]
-                buffered_index += 1
-                return message
-            return await receive()
-
-        async def decorated_send(message: Message) -> None:
-            if message["type"] == "http.response.start":
-                response_headers = list(message.get("headers", []))
-                response_headers.extend(
-                    [
-                        (b"x-request-id", request_id.encode()),
-                        (b"x-trace-id", trace_id.encode()),
-                        (b"x-content-type-options", b"nosniff"),
-                        (b"referrer-policy", b"no-referrer"),
-                        (b"permissions-policy", b"geolocation=(), microphone=(), camera=()"),
-                    ]
-                )
-                message["headers"] = response_headers
-            await send(message)
-
         try:
+            buffered: list[Message] = []
+            if unsafe and not streamed:
+                consumed = 0
+                while True:
+                    message = await receive()
+                    buffered.append(message)
+                    if message["type"] == "http.request":
+                        consumed += len(message.get("body", b""))
+                        if consumed > self.max_request_bytes:
+                            await _respond(
+                                send,
+                                413,
+                                _error(
+                                    trace_id,
+                                    "REQUEST_TOO_LARGE",
+                                    "The request exceeds the size limit.",
+                                ),
+                                trace_id,
+                            )
+                            return
+                        if not message.get("more_body", False):
+                            break
+                    else:
+                        break
+            buffered_index = 0
+
+            async def bounded_receive() -> Message:
+                nonlocal buffered_index
+                if buffered_index < len(buffered):
+                    message = buffered[buffered_index]
+                    buffered_index += 1
+                    return message
+                return await receive()
+
+            async def decorated_send(message: Message) -> None:
+                if message["type"] == "http.response.start":
+                    response_headers = list(message.get("headers", []))
+                    response_headers.extend(
+                        [
+                            (b"x-request-id", request_id.encode()),
+                            (b"x-trace-id", trace_id.encode()),
+                            (b"x-content-type-options", b"nosniff"),
+                            (b"referrer-policy", b"no-referrer"),
+                            (b"permissions-policy", b"geolocation=(), microphone=(), camera=()"),
+                        ]
+                    )
+                    message["headers"] = response_headers
+                await send(message)
+
             if limiter is self.preview_reads:
                 with preview_reads():
                     await self.app(scope, bounded_receive, decorated_send)

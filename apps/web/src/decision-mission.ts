@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  compareDaneContext, compareTerritories, daneComparisonFields, decisionCatalogSchema, decisionRead,
+  compareDaneContext, compareTerritories, currentDecisionYear, daneComparisonFields, decisionCatalogSchema, decisionRead,
   parseDecisionResult, type DecisionCatalog, type DecisionResult,
 } from "./decision-read";
 
@@ -28,7 +28,7 @@ export const missionTemplates = [
 const requestSchema = z.strictObject({
   template_id: z.enum(["public-purchasing", "agricultural-supply", "tourism-landscape"]),
   primary: z.string().regex(/^\d{2}$/), secondary: z.string().regex(/^\d{2}$/).nullable(),
-  year: z.number().int().min(2022).max(2025),
+  year: z.number().int().min(2022).refine(value => value <= currentDecisionYear(), "MISSION_YEAR_FUTURE"),
 }).refine(value => value.primary !== value.secondary, "Choose distinct departments");
 export type MissionRequest = z.infer<typeof requestSchema>;
 type RecipeId = DecisionResult["recipe"]["recipe_id"];

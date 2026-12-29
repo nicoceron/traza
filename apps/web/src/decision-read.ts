@@ -3,7 +3,13 @@ import { RATE_LIMITED, rateLimitedError, rateLimitMessage } from "./rate-limit";
 
 export const recipeIds = ["crop-supply", "tourism-register", "public-contracts", "procurement-methods", "procurement-sectors"] as const;
 const recipeId = z.enum(recipeIds);
-const year = z.number().int().min(2021).max(2025);
+export function currentDecisionYear(now: Date = new Date()): number {
+  const value = Number(
+    new Intl.DateTimeFormat("en-CA", { year: "numeric", timeZone: "America/Bogota" }).format(now),
+  );
+  return Number.isInteger(value) && value >= 2025 ? value : 2025;
+}
+const year = z.number().int().min(2021).refine(value => value <= currentDecisionYear(), "DECISION_YEAR_FUTURE");
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const amount = z.number().nonnegative().nullable();
 const label = z.string().max(300).nullable();
@@ -27,7 +33,8 @@ export const decisionRecipeSchema = z.strictObject({
 }).superRefine((recipe, ctx) => {
   const expected = recipeContracts[recipe.recipe_id];
   const units = Object.entries(expected.units);
-  if (recipe.dataset_id !== expected.dataset || recipe.source_url !== `https://www.datos.gov.co/d/${expected.dataset}` || JSON.stringify(recipe.dimensions) !== JSON.stringify(expected.dimensions) || JSON.stringify(recipe.numbers) !== JSON.stringify(expected.numbers) || Object.keys(recipe.units).length !== units.length || units.some(([key, unit]) => recipe.units[key] !== unit) || JSON.stringify(recipe.years) !== "[2022,2023,2024,2025]") ctx.addIssue({ code: "custom", message: "DECISION_RECIPE_SCHEMA_MISMATCH" });
+  const validYears = recipe.years.length >= 4 && recipe.years[0] === 2022 && recipe.years[recipe.years.length - 1]! <= currentDecisionYear() && recipe.years.every((item, index) => item === 2022 + index);
+  if (recipe.dataset_id !== expected.dataset || recipe.source_url !== `https://www.datos.gov.co/d/${expected.dataset}` || JSON.stringify(recipe.dimensions) !== JSON.stringify(expected.dimensions) || JSON.stringify(recipe.numbers) !== JSON.stringify(expected.numbers) || Object.keys(recipe.units).length !== units.length || units.some(([key, unit]) => recipe.units[key] !== unit) || !validYears) ctx.addIssue({ code: "custom", message: "DECISION_RECIPE_SCHEMA_MISMATCH" });
 });
 export const decisionCatalogSchema = z.strictObject({
   version: z.literal("decision-reads/4"), recipes: z.array(decisionRecipeSchema), departments: z.array(department),

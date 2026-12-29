@@ -4,12 +4,26 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from cpdi_contracts import ContractViolation
 
 VERSION = "decision-reads/4"
 MAX_GROUPS = 1_000
+FIRST_DECISION_YEAR = 2022
+_BOGOTA = ZoneInfo("America/Bogota")
+
+
+def current_decision_year() -> int:
+    return max(2025, datetime.now(_BOGOTA).year)
+
+
+def decision_years() -> list[int]:
+    return list(range(FIRST_DECISION_YEAR, current_decision_year() + 1))
+
+
 # DANE DIVIPOLA department identity; source labels are explicit, not fuzzy matches.
 DEPARTMENTS = dict(
     zip(
@@ -83,7 +97,7 @@ class Recipe:
             "units": self.units,
             "limitations": list(self.limitations),
             "status": "bounded_live_read",
-            "years": [2022, 2023, 2024, 2025],
+            "years": decision_years(),
         }
 
     @property
@@ -194,7 +208,7 @@ def recipe_request(recipe_id: str, department: str, year: int) -> Recipe:
         recipe_id not in RECIPES
         or department not in DEPARTMENTS
         or isinstance(year, bool)
-        or year not in {2022, 2023, 2024, 2025}
+        or year not in decision_years()
     ):
         raise invalid("DECISION_PARAMETERS_INVALID")
     # This source's department labels need a separate verified crosswalk for
@@ -203,7 +217,11 @@ def recipe_request(recipe_id: str, department: str, year: int) -> Recipe:
 
 
 def query_parameters(recipe: Recipe, department: str, year: int) -> list[tuple[str, str]]:
-    if department not in DEPARTMENTS or type(year) is not int or not 2021 <= year <= 2025:
+    if (
+        department not in DEPARTMENTS
+        or type(year) is not int
+        or not 2021 <= year <= current_decision_year()
+    ):
         raise invalid("DECISION_PARAMETERS_INVALID")
     if recipe.recipe_id == "crop-supply":
         dims = "c_digo_del_cultivo,cultivo,estado_f_sico_del_cultivo,ciclo_del_cultivo"

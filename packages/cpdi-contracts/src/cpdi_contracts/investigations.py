@@ -13,12 +13,21 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from cpdi_contracts.buyer_intent import BuyerChannel, BuyerIndustry, IndustryDeclaration
 from cpdi_contracts.canonical import canonical_json_hash
@@ -453,6 +462,12 @@ def fold_text(value: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9 ]+", " ", plain).split())
 
 
+def _not_future_investigation_year(value: int) -> int:
+    if value > max(2025, datetime.now(ZoneInfo("America/Bogota")).year):
+        raise ValueError("INVESTIGATION_YEAR_FUTURE")
+    return value
+
+
 class PlanInput(InvestigationModel):
     """Explicit scope. Only closed fields reach a capability; the question never does."""
 
@@ -461,7 +476,7 @@ class PlanInput(InvestigationModel):
     subject_nit: Annotated[str, Field(pattern=r"^[89][0-9]{8}$")] | None = None
     department: Department | None = None
     comparator_department: Department | None = None
-    year: Annotated[int, Field(ge=2022, le=2025)]
+    year: Annotated[int, Field(ge=2022), AfterValidator(_not_future_investigation_year)]
     procurement_term: Annotated[str, Field(min_length=3, max_length=80)] | None = None
     procurement_stages: Annotated[list[Stage], Field(max_length=3)] = []
     requested_capabilities: Annotated[list[CapabilityKey], Field(max_length=10)] = []

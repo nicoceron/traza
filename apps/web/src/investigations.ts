@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { buyerChannelSchema, buyerIndustrySchema } from "./buyer-intent";
+import { currentDecisionYear } from "./decision-read";
 import { planAnswerabilitySchema, populations } from "./market-answerability";
 import { canonicalHash } from "./opportunities";
 import { PrivateRequestError, privateCaseRequest } from "./private-cases";
@@ -20,7 +21,7 @@ const runState = z.enum(["queued", "running", "succeeded", "partial", "failed", 
 const limitsSchema = z.strictObject({ max_rows: z.number().int(), max_bytes: z.number().int(), timeout_seconds: z.number().int(), max_source_calls: z.number().int(), cost_units: z.number().int() });
 export const planInputSchema = z.strictObject({
   question: z.string().trim().min(8).max(500), subject_name: z.string().trim().min(3).max(120).nullable(), subject_nit: z.string().regex(/^[89][0-9]{8}$/).nullable(),
-  department: z.string().regex(/^[0-9]{2}$/).nullable(), comparator_department: z.string().regex(/^[0-9]{2}$/).nullable(), year: z.number().int().min(2022).max(2025),
+  department: z.string().regex(/^[0-9]{2}$/).nullable(), comparator_department: z.string().regex(/^[0-9]{2}$/).nullable(), year: z.number().int().min(2022).refine(value => value <= currentDecisionYear(), "INVESTIGATION_YEAR_FUTURE"),
   procurement_term: z.string().trim().min(3).max(80).nullable(), procurement_stages: z.array(z.enum(["plans", "processes", "contracts"])).max(3),
   requested_capabilities: z.array(z.enum(capabilityKeys)).max(10), excluded_steps: z.array(id).max(20),
   // Optional market scope; the server omits absent values so earlier plan hashes stay intact.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ListChecks, ShieldAlert } from "lucide-react";
 import { buyerChannelLabels, buyerChannelSchema, buyerIndustrySchema } from "../buyer-intent";
+import { currentDecisionYear } from "../decision-read";
 import { capabilityKeys, dispositionLabels, previewPlan, type CapabilityCatalog, type PlanInput, type PlanPreview } from "../investigations";
 import { populationLabels, populations, REVIEWED_CIIU_VERSION, verdictLabels } from "../market-answerability";
 import { AnswerabilityCells, IndustryResolutionView } from "./MarketAnswerability";
@@ -69,7 +70,7 @@ export function InvestigationPlanner({ token, catalog, initialQuestion, initialI
         <label>Departamento principal<select value={draft.department ?? ""} disabled={!departments.length} onChange={event => change({ department: event.target.value || null, ...(event.target.value === draft.comparator_department || !event.target.value ? { comparator_department: null } : {}) })}><option value="">Sin territorio</option>{departments.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
         <label>Departamento comparador<select value={draft.comparator_department ?? ""} disabled={!draft.department} onChange={event => change({ comparator_department: event.target.value || null })}><option value="">Sin comparador</option>{departments.filter(([code]) => code !== draft.department).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
         {!departments.length ? <p className="work-wide muted">El catálogo territorial no está configurado en este servidor; no se ofrece un departamento por defecto.</p> : null}
-        <label>Año de referencia<select value={draft.year} onChange={event => change({ year: Number(event.target.value) })}>{[2022, 2023, 2024, 2025].map(year => <option key={year} value={year}>{year}</option>)}</select></label>
+        <label>Año de referencia<select value={draft.year} onChange={event => change({ year: Number(event.target.value) })}>{Array.from({ length: currentDecisionYear() - 2021 }, (_, index) => 2022 + index).map(year => <option key={year} value={year}>{year}</option>)}</select></label>
         <label>Frase pública para SECOP (opcional)<input maxLength={80} value={draft.procurement_term ?? ""} onChange={event => change({ procurement_term: nullable(event.target.value) })} placeholder="Se envía literalmente a la fuente pública" /></label>
         <fieldset className="work-fieldset work-wide"><legend>Población, canal comprador e industria</legend>
           <div className="work-form-grid">

@@ -13,6 +13,7 @@ import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from cpdi_contracts import ContractViolation, canonical_json_hash
 from cpdi_source_socrata.procurement_semantics import (
@@ -30,7 +31,16 @@ CONTRACTS_URL = f"{HOST}/resource/{CONTRACTS_DATASET}.json"
 REGISTRY_METADATA_URL = f"{HOST}/api/views/{REGISTRY_DATASET}.json"
 CONTRACTS_METADATA_URL = f"{HOST}/api/views/{CONTRACTS_DATASET}.json"
 # Complete calendar signature cohorts plus the current, still-changing year.
-PROCUREMENT_YEARS = (2022, 2023, 2024, 2025, 2026)
+FIRST_PROCUREMENT_YEAR = 2022
+_BOGOTA = ZoneInfo("America/Bogota")
+
+
+def procurement_years(current_year: int | None = None) -> tuple[int, ...]:
+    ceiling = datetime.now(_BOGOTA).year if current_year is None else current_year
+    return tuple(range(FIRST_PROCUREMENT_YEAR, max(FIRST_PROCUREMENT_YEAR, ceiling) + 1))
+
+
+PROCUREMENT_YEARS = procurement_years()
 MAX_PROVIDER_CODES = 10
 REGISTRY_ROW_LIMIT = 50
 REVERSE_ROW_LIMIT = 100
@@ -51,7 +61,7 @@ def invalid(code: str) -> ContractViolation:
 
 def procurement_cohort(year: object) -> tuple[date, date]:
     """Half-open signature-year cohort; any other period is refused."""
-    if type(year) is not int or year not in PROCUREMENT_YEARS:
+    if type(year) is not int or year not in procurement_years():
         raise invalid("COMPANY_PROCUREMENT_YEAR_UNSUPPORTED")
     return date(year, 1, 1), date(year + 1, 1, 1)
 

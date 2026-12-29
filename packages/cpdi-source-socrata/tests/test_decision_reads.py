@@ -4,6 +4,7 @@ from cpdi_contracts import ContractViolation
 from cpdi_source_socrata.decision_reads import (
     RECIPES,
     compare_periods,
+    current_decision_year,
     normalize_rows,
     query_parameters,
     recipe_request,
@@ -78,7 +79,7 @@ def test_no_tourism_cohort_growth_or_duplicate_contract_value():
     [
         ("unknown", "05", 2024),
         ("crop-supply", "05' OR 1=1", 2024),
-        ("crop-supply", "05", 2026),
+        ("crop-supply", "05", current_decision_year() + 1),
         ("public-contracts", "00", 2024),
     ],
 )

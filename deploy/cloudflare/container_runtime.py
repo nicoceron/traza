@@ -23,6 +23,7 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import http.client
 import io
 import json
 import os
@@ -235,6 +236,8 @@ class _R2Bridge:
         ):
             raise RuntimeError("TRAZA_INVALID_CHECKPOINT_ORIGIN")
         self.etag: str | None = None
+        self.demoted = False
+        self._pending_nonce: str | None = None
         self._budget_fp = ()
         self._last_app_fp: tuple[tuple[str, int, int], ...] = ()
         self._last_obj_fp: tuple[tuple[str, int, int], ...] = ()
@@ -289,9 +292,73 @@ class _R2Bridge:
     def _put(self, payload: bytes) -> bool:
         return self._send(payload, _CHECKPOINT)
 
-    def _send(self, payload: bytes, key: str) -> bool:
+    def _probe_checkpoint(self) -> tuple[str, dict[str, Any] | None] | None:
+        req = urllib.request.Request(f"{self.base_url}/{_CHECKPOINT}", method="GET")  # noqa: S310
+        if self._bridge_token:
+            req.add_header(
+                "User-Agent", "TrazaCheckpoint/1.0 (+https://traza.nicocerond.workers.dev)"
+            )
+            req.add_unredirected_header("X-Traza-Node", self.node)
+            req.add_unredirected_header("X-Traza-Generation", self.generation)
+            req.add_unredirected_header("Authorization", f"Bearer {self._bridge_token}")
+        try:
+            with urllib.request.urlopen(req, timeout=15.0) as resp:  # noqa: S310
+                if resp.status != 200:
+                    return None
+                etag = resp.headers.get("ETag")
+                body = resp.read()
+                if not etag or not body:
+                    return None
+        except urllib.error.HTTPError as exc:
+            if exc.code == 409:
+                self.demoted = True
+                print("TRAZA_R2_DEMOTED", file=sys.stderr, flush=True)
+            return None
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError):
+            return None
+        writer: dict[str, Any] | None = None
+        try:
+            with zipfile.ZipFile(io.BytesIO(body)) as archive:
+                if "state/writer.json" in archive.namelist():
+                    parsed = json.loads(archive.read("state/writer.json").decode("utf-8"))
+                    if isinstance(parsed, dict):
+                        writer = parsed
+        except (zipfile.BadZipFile, KeyError, UnicodeDecodeError, json.JSONDecodeError, OSError):
+            return None
+        return etag, writer
+
+    def _reconcile_checkpoint(self, *, on_precondition: bool) -> str:
+        """Reconcile remote checkpoint ownership after 412 or an ambiguous PUT timeout."""
+        probed = self._probe_checkpoint()
+        if self.demoted:
+            return "conflict"
+        if probed is None:
+            return "unknown"
+        remote_etag, writer = probed
+        same_writer = (
+            isinstance(writer, dict)
+            and writer.get("node") == self.node
+            and writer.get("generation") == self.generation
+        )
+        if not same_writer:
+            if not on_precondition and self.etag and remote_etag == self.etag:
+                return "unknown"
+            self.demoted = True
+            print("TRAZA_R2_WRITER_CONFLICT", file=sys.stderr, flush=True)
+            return "conflict"
+        if self._pending_nonce and writer.get("nonce") == self._pending_nonce:
+            self.etag = remote_etag
+            print("TRAZA_R2_CHECKPOINT_RECONCILED", file=sys.stderr, flush=True)
+            return "committed"
+        self.etag = remote_etag
+        print("TRAZA_R2_ETAG_REFRESHED", file=sys.stderr, flush=True)
+        return "refresh"
+
+    def _send(self, payload: bytes, key: str, *, _retrying: bool = False) -> bool:
         if self.preparing:
             raise RuntimeError("TRAZA_STANDBY_READ_ONLY")
+        if self.demoted:
+            return False
         condition = {"If-Match": self.etag} if self.etag else {"If-None-Match": "*"}
         if key != _CHECKPOINT:
             condition = {"If-None-Match": "*"}
@@ -316,7 +383,31 @@ class _R2Bridge:
                 if key == _CHECKPOINT:
                     self.etag = etag
                 return True
-        except (urllib.error.URLError, TimeoutError, OSError):
+        except urllib.error.HTTPError as exc:
+            if exc.code == 409:
+                self.demoted = True
+                print("TRAZA_R2_DEMOTED", file=sys.stderr, flush=True)
+                return False
+            if exc.code == 412 and key == _CHECKPOINT:
+                outcome = self._reconcile_checkpoint(on_precondition=True)
+                if outcome == "committed":
+                    return True
+                if outcome == "refresh" and not _retrying:
+                    return self._send(payload, key, _retrying=True)
+                return False
+            print(
+                f"TRAZA_R2_CHECKPOINT_UNCONFIRMED status={exc.code}",
+                file=sys.stderr,
+                flush=True,
+            )
+            return False
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError):
+            if key == _CHECKPOINT:
+                outcome = self._reconcile_checkpoint(on_precondition=False)
+                if outcome == "committed":
+                    return True
+                if outcome == "refresh" and not _retrying:
+                    return self._send(payload, key, _retrying=True)
             print("TRAZA_R2_CHECKPOINT_UNCONFIRMED", file=sys.stderr, flush=True)
             return False
 
@@ -446,51 +537,62 @@ class _R2Bridge:
         docs = root / "work/tenant-documents"
         if not db.is_file():
             raise RuntimeError("TRAZA_DATABASE_MISSING")
-        current = (
-            _sqlite_fingerprint(db),
-            _sqlite_fingerprint(budget),
-            _dir_fingerprint(obj),
-            _dir_fingerprint(docs),
-        )
-        if (
-            not force
-            and self.etag
-            and current
-            == (self._last_app_fp, self._budget_fp, self._last_obj_fp, self._last_doc_fp)
-        ):
-            return True
-        bundle = {
-            name: (root / "secrets" / name).read_text("ascii").strip()
-            for name in _PERSISTED_SECRET_NAMES
-        }
-        if any(len(value) < 32 for value in bundle.values()):
-            raise RuntimeError("TRAZA_R2_INVALID_SECRET_BUNDLE")
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as archive:
-            archive.writestr("state/runtime-secrets.json", json.dumps(bundle, sort_keys=True))
-            archive.writestr("state/app.sqlite", _sqlite_backup_bytes(db))
-            archive.writestr(_BUDGET, _budget_copy(budget) if budget.is_file() else b"")
-            manifest = self.objects.snapshot(root / "work", self._put_blob)
-            # Make each takeover a new ETag even when restoring an unchanged database.
-            archive.writestr(
-                "state/writer.json",
-                json.dumps(
-                    {
-                        "node": self.node,
-                        "generation": self.generation,
-                        "nonce": secrets.token_hex(16),
-                    }
-                ),
+        for attempt in range(3):
+            if self.demoted:
+                return False
+            current = (
+                _sqlite_fingerprint(db),
+                _sqlite_fingerprint(budget),
+                _dir_fingerprint(obj),
+                _dir_fingerprint(docs),
             )
-            archive.writestr(MANIFEST, manifest)
-            archive.comment = hashlib.sha256(manifest).hexdigest().encode("ascii")
-        # If files changed during packing, retry from a new database snapshot.
-        if current[2:] != (_dir_fingerprint(obj), _dir_fingerprint(docs)):
-            return False
-        if not self._put(buf.getvalue()):
-            return False
-        self._last_app_fp, self._budget_fp, self._last_obj_fp, self._last_doc_fp = current
-        return True
+            if (
+                not force
+                and self.etag
+                and current
+                == (self._last_app_fp, self._budget_fp, self._last_obj_fp, self._last_doc_fp)
+            ):
+                return True
+            bundle = {
+                name: (root / "secrets" / name).read_text("ascii").strip()
+                for name in _PERSISTED_SECRET_NAMES
+            }
+            if any(len(value) < 32 for value in bundle.values()):
+                raise RuntimeError("TRAZA_R2_INVALID_SECRET_BUNDLE")
+            nonce = secrets.token_hex(16)
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=2) as archive:
+                archive.writestr("state/runtime-secrets.json", json.dumps(bundle, sort_keys=True))
+                archive.writestr("state/app.sqlite", _sqlite_backup_bytes(db))
+                archive.writestr(_BUDGET, _budget_copy(budget) if budget.is_file() else b"")
+                manifest = self.objects.snapshot(root / "work", self._put_blob)
+                # Make each takeover a new ETag even when restoring an unchanged database.
+                archive.writestr(
+                    "state/writer.json",
+                    json.dumps(
+                        {
+                            "node": self.node,
+                            "generation": self.generation,
+                            "nonce": nonce,
+                        }
+                    ),
+                )
+                archive.writestr(MANIFEST, manifest)
+                archive.comment = hashlib.sha256(manifest).hexdigest().encode("ascii")
+            # If files changed during packing, retry from a new database snapshot.
+            if current[2:] != (_dir_fingerprint(obj), _dir_fingerprint(docs)):
+                if attempt < 2:
+                    continue
+                return False
+            self._pending_nonce = nonce
+            try:
+                if not self._put(buf.getvalue()):
+                    return False
+            finally:
+                self._pending_nonce = None
+            self._last_app_fp, self._budget_fp, self._last_obj_fp, self._last_doc_fp = current
+            return True
+        return False
 
 
 class _LocalCheckpoint(_R2Bridge):
@@ -1097,8 +1199,14 @@ def serve() -> int:
                     if not r2_bridge.sync(runtime_root):
                         print("TRAZA_R2_SYNC_FAILED", file=sys.stderr, flush=True)
                     last_sync = time.monotonic()
+                if r2_bridge is not None and r2_bridge.demoted:
+                    print("TRAZA_R2_DEMOTED_STOPPING", file=sys.stderr, flush=True)
+                    return 1
                 if barrier:
                     barrier.handle_request()
+                    if r2_bridge is not None and r2_bridge.demoted:
+                        print("TRAZA_R2_DEMOTED_STOPPING", file=sys.stderr, flush=True)
+                        return 1
                 else:
                     time.sleep(0.25)
             return 0
@@ -1108,7 +1216,7 @@ def serve() -> int:
         _terminate_process(web_proc)
         _terminate_process(private_proc)
         _terminate_process(api_proc)
-        if checkpoint_enabled and r2_bridge is not None:
+        if checkpoint_enabled and r2_bridge is not None and not r2_bridge.demoted:
             _checkpoint_sqlite(state / "app.sqlite")
             if not r2_bridge.sync(runtime_root, force=True):
                 raise RuntimeError("TRAZA_R2_FINAL_SYNC_FAILED")

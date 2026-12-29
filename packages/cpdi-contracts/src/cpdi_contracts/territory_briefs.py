@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal, Self
+from zoneinfo import ZoneInfo
 
-from pydantic import Field, model_validator
+from pydantic import AfterValidator, Field, model_validator
 
 from cpdi_contracts.canonical import canonical_json_dumps, canonical_json_hash
 from cpdi_contracts.decision_reads import DecisionRecord, Digest, RecipeId
@@ -13,13 +15,20 @@ from cpdi_contracts.geo_briefs import MAX_BRIEF_BYTES, BriefModel, verified_json
 from cpdi_contracts.workflows import CreateWorkRequest
 
 MAX_RESULT_BYTES = 393_216
+_BOGOTA = ZoneInfo("America/Bogota")
+
+
+def _not_future_year(value: int) -> int:
+    if value > max(2025, datetime.now(_BOGOTA).year):
+        raise ValueError("TERRITORY_BRIEF_YEAR_FUTURE")
+    return value
 
 
 class DepartmentBriefSelection(BriefModel):
     label: Annotated[str, Field(min_length=1, max_length=120)]
     recipe_id: RecipeId
     department: Annotated[str, Field(pattern=r"^[0-9]{2}$")]
-    year: Annotated[int, Field(ge=2022, le=2025)]
+    year: Annotated[int, Field(ge=2022), AfterValidator(_not_future_year)]
     run_id: Annotated[str, Field(pattern=r"^decision-[a-f0-9]{32}$")]
     retained_result_sha256: Digest
 
@@ -28,7 +37,7 @@ class DepartmentBriefRequest(BriefModel):
     kind: Literal["department"] = "department"
     title: Annotated[str, Field(min_length=1, max_length=200)]
     question: Annotated[str, Field(min_length=1, max_length=1000)]
-    period: Annotated[int, Field(ge=2021, le=2025)]
+    period: Annotated[int, Field(ge=2021), AfterValidator(_not_future_year)]
     group_filter: Annotated[str, Field(max_length=200)] = ""
     selections: Annotated[list[DepartmentBriefSelection], Field(min_length=1, max_length=2)]
 
