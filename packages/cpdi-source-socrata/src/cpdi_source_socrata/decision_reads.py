@@ -4,20 +4,18 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from cpdi_contracts import ContractViolation
 
 VERSION = "decision-reads/4"
 MAX_GROUPS = 1_000
 FIRST_DECISION_YEAR = 2022
-_BOGOTA = ZoneInfo("America/Bogota")
+LATEST_DECISION_YEAR = 2027
 
 
 def current_decision_year() -> int:
-    return max(2025, datetime.now(_BOGOTA).year)
+    return LATEST_DECISION_YEAR
 
 
 def decision_years() -> list[int]:
