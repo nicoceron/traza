@@ -6,6 +6,7 @@ export interface Env {
   TRAZA_STATE: R2Bucket;
   TRAZA_ORIGIN: Fetcher;
   TRAZA_STANDBY: Fetcher;
+  TRAZA_METRICS?: AnalyticsEngineDataset;
   TRAZA_RECEIVER_KEY?: string;
   TRAZA_RECEIVER_QA_KEY?: string;
   TRAZA_CHECKPOINT_TOKEN?: string;
@@ -37,6 +38,102 @@ const BOUNDARIES_CACHE_CONTROL =
   "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800, stale-if-error=604800";
 const BOUNDARIES_CDN_CACHE_CONTROL =
   "public, max-age=86400, stale-while-revalidate=604800, stale-if-error=604800";
+
+type MetricKind = "api" | "page" | "internal" | "cron";
+type RouteBucket =
+  | "secop_buyers"
+  | "company_directory"
+  | "ofac_screening"
+  | "geo_16_layers"
+  | "dane_surveys_decisions"
+  | "documents_clamav"
+  | "watches_dagster"
+  | "kyb_admin"
+  | "static_or_other";
+
+const BOT_UA_RE =
+  /bot|crawler|spider|slurp|bingpreview|facebookexternalhit|whatsapp|telegrambot|discordbot|curl|wget|python-requests|httpx|go-http-client|headlesschrome|lighthouse|pingdom|uptimerobot|datadog|monitoring/i;
+
+function effectivePath(url: URL): string {
+  if (
+    url.pathname === "/api/cpdi-public" ||
+    url.pathname === "/api/cpdi-private" ||
+    url.pathname === "/api/cpdi-counterparty"
+  ) {
+    return url.searchParams.get("path") || url.pathname;
+  }
+  return url.pathname;
+}
+
+function routeBucket(pathname: string): RouteBucket {
+  const p = pathname.toLowerCase();
+  if (p.startsWith("/api/origin/")) return "static_or_other";
+  if (/^\/(v1\/(buyer-|market-answerability|cases\/from-opportunity)|customers\b|consulta\b)|\/(opportunity|procurement)$/.test(p))
+    return "secop_buyers";
+  if (/^\/(v1\/(organizations\/screening|screening-)|screening\b)|\/screening$/.test(p))
+    return "ofac_screening";
+  if (/^\/(v1\/(organizations|entities)|suppliers\b)|\/directory$/.test(p))
+    return "company_directory";
+  if (/^\/(api\/(cpdi-geo|dane-department-boundaries)|v1\/geo(-|\/|$)|geo\b)/.test(p))
+    return "geo_16_layers";
+  if (/^\/(v1\/(survey|decisions|geographies|profile-briefs|territory-briefs|consumer-briefs|published-consumer-briefs|catalog|ontology)|markets\b|sources\b)/.test(p))
+    return "dane_surveys_decisions";
+  if (/^\/v1\/(document|extractions|lifecycle\/document)|\/documents(\/|$)/.test(p))
+    return "documents_clamav";
+  if (/^\/(v1\/(watches|batches|portfolios|changes|repeat-operations|unfinished-work|webhooks)|api\/delivery\/inbox|work\b|changes\b)/.test(p))
+    return "watches_dagster";
+  if (/^\/(api\/cpdi-counterparty|v1\/(kyb|submissions|ownership|review-queue|polic|lifecycle|private-list|identity|service-account|source-operation|source-generation|meaning-review|usage|support|feedback|workflow|case|investigation|scenario|report|shared|draft|workspace)|(kyb-templates|submit|review-queue|policies|lifecycle|lists|identity|integrations|team|usage|support|source-operations|meaning-review|investigations|scenarios|cases|drafts|shared)\b)/.test(p))
+    return "kyb_admin";
+  return "static_or_other";
+}
+
+function requestKind(url: URL): MetricKind {
+  if (url.pathname.startsWith("/api/origin/")) return "internal";
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/v1/") || url.pathname === "/healthz") {
+    return "api";
+  }
+  return "page";
+}
+
+function isPollPath(pathname: string, method: string): boolean {
+  return (method === "GET" || method === "HEAD") &&
+    (pathname === "/health/ready" || pathname === "/v1/auth/plan");
+}
+
+function isBotRequest(request: Request): boolean {
+  const ua = request.headers.get("User-Agent");
+  return !ua || BOT_UA_RE.test(ua);
+}
+
+function writeMetric(
+  env: Env,
+  metric: {
+    kind: MetricKind;
+    bucket: RouteBucket;
+    status: number;
+    statusLabel: string;
+    isPoll: boolean;
+    isBot: boolean;
+    retries: number;
+    durationMs: number;
+  },
+): void {
+  try {
+    env.TRAZA_METRICS?.writeDataPoint({
+      indexes: [metric.kind],
+      blobs: [
+        metric.kind,
+        metric.bucket,
+        metric.statusLabel,
+        metric.isPoll ? "1" : "0",
+        metric.isBot ? "1" : "0",
+      ],
+      doubles: [metric.status, metric.retries, metric.durationMs],
+    });
+  } catch {
+    // Metrics must never break traffic or scheduled execution.
+  }
+}
 
 function withSecurityHeaders(response: Response, extra?: Record<string, string>): Response {
   const headers = new Headers(response.headers);
@@ -227,7 +324,12 @@ async function checkOrigin(origin: Fetcher, timeout = 15000): Promise<void> {
 
 // During a switch only these read-only bootstrap operations can safely wait
 // and try again. Never replay checkout, login, callback or mutation traffic.
-async function forward(env: Env, request: Request, url: URL): Promise<Response> {
+async function forward(
+  env: Env,
+  request: Request,
+  url: URL,
+  stats: { retries: number },
+): Promise<Response> {
   const {role} = await route(env);
   const path = url.searchParams.get("path");
   const bootstrap = request.method === "GET" && (
@@ -245,6 +347,7 @@ async function forward(env: Env, request: Request, url: URL): Promise<Response> 
   for (let attempt = 0; attempt < 18; attempt++) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
+    stats.retries = attempt;
     const response = await originFor(env, target.active).fetch(new Request(request), {
       redirect: "manual", signal: AbortSignal.timeout(Math.min(3000, remaining)),
     }).catch(() => null);
@@ -259,143 +362,80 @@ async function forward(env: Env, request: Request, url: URL): Promise<Response> 
   throw new Error("TRAZA_BOOTSTRAP_UNAVAILABLE");
 }
 
-export default {
-  async scheduled(event: ScheduledController, env: Env) {
-    const state = await route(env);
-    const [origin, backup] = await Promise.allSettled([
-      checkOrigin(originFor(env, state.role.active)), rotateCheckpoint(env, event.scheduledTime),
-    ]);
-    const status = await assess(env, state, origin.status === "fulfilled", event.scheduledTime);
-    const failures = [];
-    if (!status.peerReady && event.scheduledTime - state.role.since > 300000) {
-      failures.push("standby");
+async function handleFetch(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  url: URL,
+  stats: { retries: number },
+): Promise<Response> {
+  if (
+    url.pathname === "/api/dane-department-boundaries" &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
+    // Serve pre-built hash-verified 33-department GeoJSON straight from Cloudflare ASSETS.
+    const assetUrl = new URL("/data/colombia-departments-igac-2024.geojson", url.origin);
+    const asset = await env.ASSETS.fetch(new Request(assetUrl, { method: request.method }));
+    if (asset.ok) {
+      return withSecurityHeaders(asset, {
+        "Content-Type": "application/geo+json; charset=utf-8",
+        "Cache-Control": BOUNDARIES_CACHE_CONTROL,
+        "CDN-Cache-Control": BOUNDARIES_CDN_CACHE_CONTROL,
+      });
     }
-    if (origin.status === "rejected") failures.push("origin");
-    if (backup.status === "rejected") failures.push("backup");
-    const time = event.scheduledTime;
-    if (backup.status === "fulfilled") {
-      try {
-        const last = await env.TRAZA_STATE.head("ops/files.json");
-        if (!last || time - last.uploaded.getTime() >= 23 * 3600000) {
-          await maintainFiles(env.TRAZA_STATE, CHECKPOINT, time);
-        }
-      } catch {
-        failures.push("files");
-      }
+  }
+  if (url.pathname === "/suscripcion") {
+    // Polar appends a portal credential. Traza uses its own session and
+    // checks entitlements with Polar, so drop it before loading any assets.
+    if (url.searchParams.has("customer_session_token")) {
+      const status = url.searchParams.get("retorno") === "1" ? "?retorno=1" : "";
+      return withNoStoreSecurityHeaders(
+        new Response(null, {
+          status: 303,
+          headers: {
+            Location: "/suscripcion" + status,
+          },
+        }),
+      );
     }
-    // Private operational state only. Keep the last failure even after recovery.
-    const report = JSON.stringify({
-      checkedAt: event.scheduledTime, failures, ...status,
-      archive: backup.status === "fulfilled" ? backup.value : null,
-    });
-    await env.TRAZA_STATE.put("ops/latest.json", report);
-    if (failures.length) {
-      await env.TRAZA_STATE.put("ops/last-failure.json", report);
-      throw new Error("TRAZA_CHECK_FAILED " + failures.join(","));
+    return withNoStoreSecurityHeaders(await env.ASSETS.fetch(request));
+  }
+  if (url.pathname === "/api/delivery/inbox") {
+    return withNoStoreSecurityHeaders(await receive(env, request));
+  }
+  if (url.pathname.startsWith("/api/origin/")) {
+    if (!authorizedSupervisor(request, env)) {
+      return new Response(null, {
+        status: 404,
+        headers: { "Cache-Control": "private, no-store", "CDN-Cache-Control": "no-store" },
+      });
     }
-  },
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const url = new URL(request.url);
-    if (
-      url.pathname === "/api/dane-department-boundaries" &&
-      (request.method === "GET" || request.method === "HEAD")
-    ) {
-      // Serve pre-built hash-verified 33-department GeoJSON straight from Cloudflare ASSETS.
-      const assetUrl = new URL("/data/colombia-departments-igac-2024.geojson", url.origin);
-      const asset = await env.ASSETS.fetch(new Request(assetUrl, { method: request.method }));
-      if (asset.ok) {
-        return withSecurityHeaders(asset, {
-          "Content-Type": "application/geo+json; charset=utf-8",
-          "Cache-Control": BOUNDARIES_CACHE_CONTROL,
-          "CDN-Cache-Control": BOUNDARIES_CDN_CACHE_CONTROL,
-        });
-      }
-    }
-    if (url.pathname === "/suscripcion") {
-      // Polar appends a portal credential. Traza uses its own session and
-      // checks entitlements with Polar, so drop it before loading any assets.
-      if (url.searchParams.has("customer_session_token")) {
-        const status = url.searchParams.get("retorno") === "1" ? "?retorno=1" : "";
+    try {
+      const key = url.pathname.slice("/api/origin/".length);
+      const state = await route(env);
+      if (key === "pulse") {
         return withNoStoreSecurityHeaders(
-          new Response(null, {
-            status: 303,
-            headers: {
-              Location: "/suscripcion" + status,
-            },
-          }),
+          await pulse(env, request, state, (origin) => checkOrigin(origin, 2500)),
         );
       }
-      return withNoStoreSecurityHeaders(await env.ASSETS.fetch(request));
-    }
-    if (url.pathname === "/api/delivery/inbox") {
-      return withNoStoreSecurityHeaders(await receive(env, request));
-    }
-    if (url.pathname.startsWith("/api/origin/")) {
-      if (!authorizedSupervisor(request, env)) {
-        return new Response(null, {
-          status: 404,
-          headers: { "Cache-Control": "private, no-store", "CDN-Cache-Control": "no-store" },
-        });
-      }
-      try {
-        const key = url.pathname.slice("/api/origin/".length);
-        const state = await route(env);
-        if (key === "pulse") {
-          return withNoStoreSecurityHeaders(
-            await pulse(env, request, state, (origin) => checkOrigin(origin, 2500)),
-          );
-        }
-        const result = await control(env, request, key, state);
-        if (key === "ready" && result?.status === 204) {
-          // The edge checks the origin itself. A delayed cron update must not disable recovery.
-          const started = Date.now();
-          ctx.waitUntil(
-            checkOrigin(originFor(env, state.role.active)).then(
-              () => assess(env, state, true, started),
-              () => assess(env, state, false, started),
-            ),
-          );
-        }
-        if (result) return withNoStoreSecurityHeaders(result);
-        return await (key === CHECKPOINT
-          ? checkpoint(request, env)
-          : privateFile(env.TRAZA_STATE, request, key));
-      } catch (err) {
-        console.error("traza_r2_bridge_error", {
-          method: request.method,
-          message: err instanceof Error ? err.message : String(err),
-        });
-        return withNoStoreSecurityHeaders(
-          Response.json(
-            {
-              contract_version: "1.0",
-              error: {
-                code: "R2_BRIDGE_UNAVAILABLE",
-                safe_message: "Persistent storage is temporarily unavailable.",
-                retryable: true,
-              },
-            },
-            { status: 503, headers: { "Retry-After": "5" } },
+      const result = await control(env, request, key, state);
+      if (key === "ready" && result?.status === 204) {
+        // The edge checks the origin itself. A delayed cron update must not disable recovery.
+        const started = Date.now();
+        ctx.waitUntil(
+          checkOrigin(originFor(env, state.role.active)).then(
+            () => assess(env, state, true, started),
+            () => assess(env, state, false, started),
           ),
         );
       }
-    }
-    const allowlistedPublic = isAllowlistedPublicApi(request, url);
-    const originUrl = new URL(url.toString());
-    originUrl.protocol = "http:"; // encrypted tunnel terminates beside the loopback listener
-    // Only the elected origin receives traffic.
-    const origin = withEdgeVisitorHeaders(new Request(originUrl, request));
-    try {
-      const upstream = await forward(env, origin, url);
-      if (allowlistedPublic && isCacheablePublicUpstream(upstream)) {
-        return withSecurityHeaders(upstream, {
-          "Cache-Control": PUBLIC_EDGE_CACHE_CONTROL,
-          "CDN-Cache-Control": PUBLIC_CDN_CACHE_CONTROL,
-        });
-      }
-      return withNoStoreSecurityHeaders(upstream);
+      if (result) return withNoStoreSecurityHeaders(result);
+      return await (key === CHECKPOINT
+        ? checkpoint(request, env)
+        : privateFile(env.TRAZA_STATE, request, key));
     } catch (err) {
-      console.error("traza_worker_fetch_error", {
+      console.error("traza_r2_bridge_error", {
+        method: request.method,
         message: err instanceof Error ? err.message : String(err),
       });
       return withNoStoreSecurityHeaders(
@@ -403,14 +443,127 @@ export default {
           {
             contract_version: "1.0",
             error: {
-              code: "TRAZA_ORIGIN_UNAVAILABLE",
-              safe_message: "Traza no está disponible. Vuelve a intentarlo en unos segundos.",
+              code: "R2_BRIDGE_UNAVAILABLE",
+              safe_message: "Persistent storage is temporarily unavailable.",
               retryable: true,
             },
           },
           { status: 503, headers: { "Retry-After": "5" } },
         ),
       );
+    }
+  }
+  const allowlistedPublic = isAllowlistedPublicApi(request, url);
+  const originUrl = new URL(url.toString());
+  originUrl.protocol = "http:"; // encrypted tunnel terminates beside the loopback listener
+  // Only the elected origin receives traffic.
+  const origin = withEdgeVisitorHeaders(new Request(originUrl, request));
+  try {
+    const upstream = await forward(env, origin, url, stats);
+    if (allowlistedPublic && isCacheablePublicUpstream(upstream)) {
+      return withSecurityHeaders(upstream, {
+        "Cache-Control": PUBLIC_EDGE_CACHE_CONTROL,
+        "CDN-Cache-Control": PUBLIC_CDN_CACHE_CONTROL,
+      });
+    }
+    return withNoStoreSecurityHeaders(upstream);
+  } catch (err) {
+    console.error("traza_worker_fetch_error", {
+      message: err instanceof Error ? err.message : String(err),
+    });
+    return withNoStoreSecurityHeaders(
+      Response.json(
+        {
+          contract_version: "1.0",
+          error: {
+            code: "TRAZA_ORIGIN_UNAVAILABLE",
+            safe_message: "Traza no está disponible. Vuelve a intentarlo en unos segundos.",
+            retryable: true,
+          },
+        },
+        { status: 503, headers: { "Retry-After": "5" } },
+      ),
+    );
+  }
+}
+
+export default {
+  async scheduled(event: ScheduledController, env: Env) {
+    const started = Date.now();
+    const failures: string[] = [];
+    let failed = false;
+    try {
+      const state = await route(env);
+      const [origin, backup] = await Promise.allSettled([
+        checkOrigin(originFor(env, state.role.active)), rotateCheckpoint(env, event.scheduledTime),
+      ]);
+      const status = await assess(env, state, origin.status === "fulfilled", event.scheduledTime);
+      if (!status.peerReady && event.scheduledTime - state.role.since > 300000) {
+        failures.push("standby");
+      }
+      if (origin.status === "rejected") failures.push("origin");
+      if (backup.status === "rejected") failures.push("backup");
+      const time = event.scheduledTime;
+      if (backup.status === "fulfilled") {
+        try {
+          const last = await env.TRAZA_STATE.head("ops/files.json");
+          if (!last || time - last.uploaded.getTime() >= 23 * 3600000) {
+            await maintainFiles(env.TRAZA_STATE, CHECKPOINT, time);
+          }
+        } catch {
+          failures.push("files");
+        }
+      }
+      // Private operational state only. Keep the last failure even after recovery.
+      const report = JSON.stringify({
+        checkedAt: event.scheduledTime, failures, ...status,
+        archive: backup.status === "fulfilled" ? backup.value : null,
+      });
+      await env.TRAZA_STATE.put("ops/latest.json", report);
+      if (failures.length) {
+        failed = true;
+        await env.TRAZA_STATE.put("ops/last-failure.json", report);
+        throw new Error("TRAZA_CHECK_FAILED " + failures.join(","));
+      }
+    } catch (err) {
+      failed = true;
+      throw err;
+    } finally {
+      writeMetric(env, {
+        kind: "cron",
+        bucket: "static_or_other",
+        status: failed ? 503 : 200,
+        statusLabel: failed
+          ? (failures.length ? `fail:${failures.join(",")}` : "fail:exception")
+          : "ok",
+        isPoll: false,
+        isBot: false,
+        retries: failures.length,
+        durationMs: Date.now() - started,
+      });
+    }
+  },
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const started = Date.now();
+    const url = new URL(request.url);
+    const stats = { retries: 0 };
+    let status = 500;
+    try {
+      const response = await handleFetch(request, env, ctx, url, stats);
+      status = response.status;
+      return response;
+    } finally {
+      const target = effectivePath(url);
+      writeMetric(env, {
+        kind: requestKind(url),
+        bucket: routeBucket(target),
+        status,
+        statusLabel: String(status),
+        isPoll: isPollPath(target, request.method),
+        isBot: isBotRequest(request),
+        retries: stats.retries,
+        durationMs: Date.now() - started,
+      });
     }
   },
 };
