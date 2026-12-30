@@ -29,8 +29,18 @@ REGISTRY_URL = f"{HOST}/resource/{REGISTRY_DATASET}.json"
 CONTRACTS_URL = f"{HOST}/resource/{CONTRACTS_DATASET}.json"
 REGISTRY_METADATA_URL = f"{HOST}/api/views/{REGISTRY_DATASET}.json"
 CONTRACTS_METADATA_URL = f"{HOST}/api/views/{CONTRACTS_DATASET}.json"
-# Complete calendar signature cohorts plus the current, still-changing year.
-PROCUREMENT_YEARS = (2022, 2023, 2024, 2025, 2026)
+# Complete calendar signature cohorts plus the active cohort ceiling (override via max_year).
+FIRST_PROCUREMENT_YEAR = 2022
+LATEST_PROCUREMENT_YEAR = 2027
+
+
+def procurement_years(current_year: int = LATEST_PROCUREMENT_YEAR) -> tuple[int, ...]:
+    if type(current_year) is not int or current_year < FIRST_PROCUREMENT_YEAR:
+        raise invalid("COMPANY_PROCUREMENT_YEAR_UNSUPPORTED")
+    return tuple(range(FIRST_PROCUREMENT_YEAR, current_year + 1))
+
+
+PROCUREMENT_YEARS = procurement_years()
 MAX_PROVIDER_CODES = 10
 REGISTRY_ROW_LIMIT = 50
 REVERSE_ROW_LIMIT = 100
@@ -49,9 +59,14 @@ def invalid(code: str) -> ContractViolation:
     )
 
 
-def procurement_cohort(year: object) -> tuple[date, date]:
+def procurement_cohort(year: object, *, max_year: int | None = None) -> tuple[date, date]:
     """Half-open signature-year cohort; any other period is refused."""
-    if type(year) is not int or year not in PROCUREMENT_YEARS:
+    ceiling = LATEST_PROCUREMENT_YEAR if max_year is None else max_year
+    if (
+        type(year) is not int
+        or type(ceiling) is not int
+        or not FIRST_PROCUREMENT_YEAR <= year <= ceiling
+    ):
         raise invalid("COMPANY_PROCUREMENT_YEAR_UNSUPPORTED")
     return date(year, 1, 1), date(year + 1, 1, 1)
 
@@ -83,8 +98,8 @@ def _in(field: str, codes: tuple[str, ...]) -> str:
     return f"{field} IN (" + ",".join(f"'{code}'" for code in codes) + ")"
 
 
-def _cohort_where(codes: tuple[str, ...], year: int) -> str:
-    start, end = procurement_cohort(year)
+def _cohort_where(codes: tuple[str, ...], year: int, *, max_year: int | None = None) -> str:
+    start, end = procurement_cohort(year, max_year=max_year)
     return (
         f"{_in('codigo_proveedor', codes)} AND "
         f"fecha_de_firma >= '{start.isoformat()}T00:00:00' AND "
@@ -117,7 +132,9 @@ def reverse_query(codes: tuple[str, ...] | list[str]) -> list[tuple[str, str]]:
     ]
 
 
-def contract_groups_query(codes: tuple[str, ...] | list[str], year: int) -> list[tuple[str, str]]:
+def contract_groups_query(
+    codes: tuple[str, ...] | list[str], year: int, *, max_year: int | None = None
+) -> list[tuple[str, str]]:
     selected = _codes(codes)
     return [
         (
@@ -126,7 +143,7 @@ def contract_groups_query(codes: tuple[str, ...] | list[str], year: int) -> list
             "count(distinct id_contrato) AS distinct_contract_ids,"
             "count(valor_del_contrato) AS value_count,sum(valor_del_contrato) AS value_sum",
         ),
-        ("$where", _cohort_where(selected, year)),
+        ("$where", _cohort_where(selected, year, max_year=max_year)),
         ("$group", "codigo_proveedor"),
         ("$order", "codigo_proveedor ASC"),
         ("$limit", str(MAX_PROVIDER_CODES + 1)),
@@ -144,12 +161,14 @@ def undated_groups_query(codes: tuple[str, ...] | list[str]) -> list[tuple[str, 
     ]
 
 
-def contract_rows_query(codes: tuple[str, ...] | list[str], year: int) -> list[tuple[str, str]]:
+def contract_rows_query(
+    codes: tuple[str, ...] | list[str], year: int, *, max_year: int | None = None
+) -> list[tuple[str, str]]:
     selected = _codes(codes)
     fields = list(COMPANY_PROCUREMENT_SCHEMA[CONTRACTS_SOURCE])
     return [
         ("$select", ":id AS source_row_id," + ",".join(fields)),
-        ("$where", _cohort_where(selected, year)),
+        ("$where", _cohort_where(selected, year, max_year=max_year)),
         ("$order", "fecha_de_firma ASC,:id ASC"),
         ("$limit", str(CONTRACT_ROW_LIMIT + 1)),
     ]
@@ -347,11 +366,15 @@ def normalize_contract_groups(
 
 
 def normalize_contract_rows(
-    payload: object, codes: tuple[str, ...] | list[str], year: int
+    payload: object,
+    codes: tuple[str, ...] | list[str],
+    year: int,
+    *,
+    max_year: int | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Contract rows of the requested codes and cohort; a sentinel marks truncation."""
     selected = set(_codes(codes))
-    start, end = procurement_cohort(year)
+    start, end = procurement_cohort(year, max_year=max_year)
     fields = {"source_row_id", *COMPANY_PROCUREMENT_SCHEMA[CONTRACTS_SOURCE]}
     raw_rows = _rows(payload, CONTRACT_ROW_LIMIT, fields)
     rows = []
@@ -395,7 +418,9 @@ __all__ = [
     "CONTRACTS_SOURCE",
     "CONTRACTS_URL",
     "CONTRACT_ROW_LIMIT",
+    "FIRST_PROCUREMENT_YEAR",
     "HOST",
+    "LATEST_PROCUREMENT_YEAR",
     "MAX_PROVIDER_CODES",
     "PROCUREMENT_YEARS",
     "PROVIDER_REGISTRY_SOURCE",
@@ -412,6 +437,7 @@ __all__ = [
     "normalize_registry_rows",
     "normalize_reverse_rows",
     "procurement_cohort",
+    "procurement_years",
     "query_sha256",
     "registry_query",
     "reverse_query",

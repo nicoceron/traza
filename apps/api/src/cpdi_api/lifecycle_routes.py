@@ -281,6 +281,8 @@ def register_lifecycle_routes(app, services, security):
             with services.application_state.write(ctx) as session:
                 session.lifecycle.close_shared_session(request.cookies.get(SHARE_COOKIE, ""), ctx)
         response = _json({"closed": True})
+        if share:
+            response.headers["X-Traza-State-Mutated"] = "1"
         response.delete_cookie(SHARE_COOKIE, secure=True, httponly=True, samesite="lax", path="/")
         return response
 

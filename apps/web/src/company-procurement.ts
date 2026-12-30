@@ -2,7 +2,18 @@ import { z } from "zod";
 import { publicJsonRead } from "./public-json";
 
 /** Closed mirror of P20 OrganizationProcurement; the browser re-checks every receipt. */
-export const PROCUREMENT_YEARS = [2026, 2025, 2024, 2023, 2022] as const;
+export const FIRST_PROCUREMENT_YEAR = 2022;
+export function currentProcurementYear(now: Date = new Date()): number {
+  const year = Number(
+    new Intl.DateTimeFormat("en-CA", { year: "numeric", timeZone: "America/Bogota" }).format(now),
+  );
+  return Number.isInteger(year) && year >= FIRST_PROCUREMENT_YEAR ? year : FIRST_PROCUREMENT_YEAR;
+}
+export function procurementYears(now: Date = new Date()): number[] {
+  const latest = currentProcurementYear(now);
+  return Array.from({ length: latest - FIRST_PROCUREMENT_YEAR + 1 }, (_, index) => latest - index);
+}
+export const PROCUREMENT_YEARS: readonly number[] = procurementYears();
 const REGISTRY = "www.datos.gov.co:qmzu-gj57";
 const CONTRACTS = "www.datos.gov.co:jbjy-vk9h";
 const SOURCE_URLS = {
@@ -147,7 +158,7 @@ export function formatCop(value: string): string {
 
 export async function readCandidateProcurement(candidateId: string, year: number, signal: AbortSignal): Promise<CompanyProcurement> {
   if (!/^company-candidate-[a-f0-9]{64}$/.test(candidateId)) throw new Error("COMPANY_CANDIDATE_ID_INVALID");
-  if (!(PROCUREMENT_YEARS as readonly number[]).includes(year)) throw new Error("COMPANY_PROCUREMENT_YEAR_UNSUPPORTED");
+  if (!procurementYears().includes(year)) throw new Error("COMPANY_PROCUREMENT_YEAR_UNSUPPORTED");
   const result = companyProcurementSchema.safeParse(await publicJsonRead(`/v1/organizations/candidates/${candidateId}/procurement`, { year: String(year) }, signal));
   if (!result.success || result.data.directory_identity.candidate_id !== candidateId || result.data.cohort.start_inclusive !== `${year}-01-01`) throw new Error("COMPANY_PROCUREMENT_RESPONSE_INVALID");
   return result.data;

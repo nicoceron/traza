@@ -22,6 +22,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from cpdi_contracts import (
     ContractViolation,
@@ -47,6 +48,7 @@ from cpdi_source_socrata.company_procurement import (
     CONTRACTS_METADATA_URL,
     CONTRACTS_SOURCE,
     CONTRACTS_URL,
+    FIRST_PROCUREMENT_YEAR,
     MAX_PROVIDER_CODES,
     PROVIDER_REGISTRY_SOURCE,
     REGISTRY_METADATA_URL,
@@ -69,6 +71,7 @@ from ops.runtime.opportunity_reads import _json
 from ops.runtime.organization_reads import STORAGE_BUDGET, Clock
 
 PROCUREMENT_TTL_SECONDS = 6 * 3600
+_BOGOTA = ZoneInfo("America/Bogota")
 # One deadline covers lock wait, every bounded request and retention; it stays
 # below the public BFF's 50-second organization read timeout.
 PROCUREMENT_FILL_SECONDS = 45
@@ -159,6 +162,12 @@ class OrganizationProcurementReads:
         self.owner = owner
         self.cache = owner.procurement_cache
 
+    def _current_year(self) -> int:
+        return max(
+            FIRST_PROCUREMENT_YEAR,
+            datetime.fromtimestamp(self.owner.now(), _BOGOTA).year,
+        )
+
     @asynccontextmanager
     async def _lock(self):
         # Separate from the single-source fill lock: a nine-request join must not
@@ -204,7 +213,8 @@ class OrganizationProcurementReads:
     async def read(self, candidate: Mapping[str, Any], year: int) -> dict:
         """Receipt-backed exact join of one accepted directory identity to SECOP II."""
         identity, nit_base = directory_identity(candidate)
-        procurement_cohort(year)
+        max_year = self._current_year()
+        procurement_cohort(year, max_year=max_year)
         binding = {
             "version": PROCUREMENT_VERSION,
             "join_id": COMPANY_PROVIDER_BRIDGE_JOIN_ID,
@@ -233,7 +243,7 @@ class OrganizationProcurementReads:
                     retained = 0
                     try:
                         result, reference = await self._fill(
-                            identity, nit_base, year, binding, run_id
+                            identity, nit_base, year, binding, run_id, max_year=max_year
                         )
                         retained = reference.size_bytes
                         self.cache.commit(key, run_id, self.owner.now(), reference)
@@ -333,8 +343,8 @@ class OrganizationProcurementReads:
         )
         return payload
 
-    async def _fill(self, identity, nit_base, year, binding, run_id):
-        start, end = procurement_cohort(year)
+    async def _fill(self, identity, nit_base, year, binding, run_id, *, max_year: int):
+        start, end = procurement_cohort(year, max_year=max_year)
         receipts: list[dict[str, Any]] = []
         with tempfile.TemporaryDirectory(
             prefix="procurement-run-", dir=self.owner.scratch
@@ -378,7 +388,9 @@ class OrganizationProcurementReads:
                     )
                     groups = normalize_contract_groups(
                         await get(
-                            "contract_groups", CONTRACTS_URL, contract_groups_query(codes, year)
+                            "contract_groups",
+                            CONTRACTS_URL,
+                            contract_groups_query(codes, year, max_year=max_year),
                         ),
                         codes,
                     )
@@ -390,9 +402,14 @@ class OrganizationProcurementReads:
                         undated=True,
                     )
                     rows, truncated = normalize_contract_rows(
-                        await get("contract_rows", CONTRACTS_URL, contract_rows_query(codes, year)),
+                        await get(
+                            "contract_rows",
+                            CONTRACTS_URL,
+                            contract_rows_query(codes, year, max_year=max_year),
+                        ),
                         codes,
                         year,
+                        max_year=max_year,
                     )
                 registry_after = validate_procurement_metadata(
                     PROVIDER_REGISTRY_SOURCE,

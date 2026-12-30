@@ -12,8 +12,9 @@ import tempfile
 import time
 import uuid
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from cpdi_source_socrata import (
     BUYER_DATE_FIELDS as DATE_FIELDS,
@@ -36,6 +37,7 @@ from ops.runtime.retained_tables import (
 PAGE = 100_000
 MAX_ROWS = 4_000_000
 MAX_BYTES = 160 * 1024**2
+BOGOTA = ZoneInfo("America/Bogota")
 
 
 def prepare(db):
@@ -144,7 +146,10 @@ async def build(stage: str, year: int, root: Path):
                 truth=True,
             )
             total = int(data[0]["total"])
-            require(0 < total <= MAX_ROWS, "INDEX_SOURCE_SIZE")
+            # On Jan 1 (and until the first current-year SECOP row publishes), allow
+            # an empty verified current-year index instead of crashing refresh/sync.
+            minimum = 0 if year == datetime.now(BOGOTA).year else 1
+            require(minimum <= total <= MAX_ROWS, "INDEX_SOURCE_SIZE")
             return total
 
         before = await metadata()
@@ -205,7 +210,7 @@ async def build(stage: str, year: int, root: Path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
-    parser.add_argument("year", type=int, choices=range(2022, datetime.now(UTC).year + 1))
+    parser.add_argument("year", type=int, choices=range(2022, datetime.now(BOGOTA).year + 1))
     parser.add_argument("stages", nargs="+", choices=tuple(PROJECTIONS))
     args = parser.parse_args()
     args.root.mkdir(exist_ok=True, parents=True)

@@ -5,6 +5,7 @@ import { downloadBuyerPage } from "../buyer-export";
 export function SavedBuyerSearch({ original }: { original: BuyerSnapshot }) {
   const [comparison, setComparison] = useState<BuyerResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
@@ -14,17 +15,22 @@ export function SavedBuyerSearch({ original }: { original: BuyerSnapshot }) {
     const current = new AbortController();
     pending.current = current;
     setComparison(null);
+    setProgress("");
     setError("");
     setBusy(true);
     try {
       const signal = AbortSignal.any([current.signal, AbortSignal.timeout(60000)]);
-      const first = await readBuyers(filters, signal);
-      const result = page ? await readBuyers({...filters, page, revision:first.snapshot.source_revision},signal) : first;
+      const onProgress = (message: string) => { if (!current.signal.aborted) setProgress(message); };
+      const first = await readBuyers(filters, signal, "public_institutions", onProgress);
+      const result = page ? await readBuyers({...filters, page, revision:first.snapshot.source_revision}, signal, "public_institutions", onProgress) : first;
       if (!current.signal.aborted) setComparison(result);
     } catch {
       if (!current.signal.aborted) setError("No se pudo comparar la misma página. La evidencia guardada se conserva. Inténtalo de nuevo.");
     } finally {
-      if (!current.signal.aborted) setBusy(false);
+      if (!current.signal.aborted) {
+        setProgress("");
+        setBusy(false);
+      }
     }
   }
   const baseline = new Map(original.rows.map(row => [row.observation_id,row]));
@@ -41,6 +47,7 @@ export function SavedBuyerSearch({ original }: { original: BuyerSnapshot }) {
       {filters.window_start ? " · 90 días desde " + filters.window_start : ""}</p>
     <p>Se consultarán solo los filtros públicos. Se conserva el período original. Los resultados pueden reutilizar una consulta de las últimas seis horas.</p>
     <button type="button" className="button button-secondary" disabled={busy} onClick={()=>void compare()}>{busy ? "Consultando…" : "Comparar con la búsqueda guardada"}</button>
+    {progress && <p role="status">{progress}</p>}
     {error && <p role="alert">{error}</p>}
     {latest && <>
       <p role="status">Comparación de la página {page ?? 1} · {rows.filter(item=>!item.before).length} aparecen · {rows.filter(item=>item.kind==="Cambió").length} cambiaron · {missing.length} dejaron de aparecer</p>

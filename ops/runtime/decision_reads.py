@@ -17,6 +17,7 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from cpdi_app_state import PublicReadCache
 from cpdi_contracts import (
@@ -55,6 +56,7 @@ STALE_LIMIT = 48 * 3600
 MAX_BYTES = 2 * 1024 * 1024
 FILL_RESERVATION = 6 * MAX_BYTES
 STORAGE_BUDGET = 512 * 1024 * 1024
+_BOGOTA = ZoneInfo("America/Bogota")
 
 
 class Clock:
@@ -73,10 +75,14 @@ class DecisionReads:
         self.fetcher = fetcher
         self.now = now
 
+    def _latest_year(self) -> int:
+        return max(2025, datetime.fromtimestamp(self.now(), _BOGOTA).year)
+
     def catalog(self) -> dict[str, Any]:
+        latest_year = self._latest_year()
         return {
             "version": VERSION,
-            "recipes": [r.public() for r in RECIPES.values()],
+            "recipes": [r.public(latest_year=latest_year) for r in RECIPES.values()],
             "departments": [{"code": k, "name": v} for k, v in DEPARTMENTS.items()],
             "retention": {
                 "cache_seconds": TTL,
@@ -158,11 +164,33 @@ class DecisionReads:
             payload = json.loads(raw)
             if canonical_json_dumps(payload).encode() != raw:
                 raise ValueError("Retained result is not canonical")
-            recipe = recipe_request(selector.recipe_id, selector.department, selector.year)
-            if payload["recipe"] != recipe.public() or payload["department"] != {
-                "code": selector.department,
-                "name": DEPARTMENTS[selector.department],
-            }:
+            latest_year = self._latest_year()
+            recipe = recipe_request(
+                selector.recipe_id, selector.department, selector.year, max_year=latest_year
+            )
+            retained_years = (
+                payload.get("recipe", {}).get("years")
+                if isinstance(payload.get("recipe"), dict)
+                else None
+            )
+            retained_latest = (
+                retained_years[-1]
+                if isinstance(retained_years, list)
+                and retained_years
+                and all(type(item) is int for item in retained_years)
+                and 2025 <= retained_years[-1] <= latest_year
+                and retained_years[-1] >= selector.year
+                else None
+            )
+            if (
+                retained_latest is None
+                or payload["recipe"] != recipe.public(latest_year=retained_latest)
+                or payload["department"]
+                != {
+                    "code": selector.department,
+                    "name": DEPARTMENTS[selector.department],
+                }
+            ):
                 raise ValueError("Retained recipe or department changed")
             if payload["run_id"] != selector.run_id or payload["year"] != selector.year:
                 raise ValueError("Retained result scope changed")
@@ -171,7 +199,7 @@ class DecisionReads:
                 period = receipt["year"]
                 if period not in {selector.year - 1, selector.year}:
                     raise ValueError("Retained period changed")
-                query = query_parameters(recipe, selector.department, period)
+                query = query_parameters(recipe, selector.department, period, max_year=latest_year)
                 if receipt["query"] != [list(pair) for pair in query]:
                     raise ValueError("Retained query changed")
                 body_ref = ObjectRef.model_validate(receipt["body_ref"])
@@ -234,14 +262,18 @@ class DecisionReads:
             ) from None
 
     async def read(self, recipe_id: str, department: str, year: int) -> dict[str, Any]:
-        recipe = recipe_request(recipe_id, department, year)
+        latest_year = self._latest_year()
+        recipe = recipe_request(recipe_id, department, year, max_year=latest_year)
         key = hashlib.sha256(
             canonical_json_dumps(
                 {
-                    "recipe": recipe.public(),
+                    "recipe": recipe.public(latest_year=latest_year),
                     "department": department,
                     "year": year,
-                    "queries": [query_parameters(recipe, department, p) for p in (year - 1, year)],
+                    "queries": [
+                        query_parameters(recipe, department, p, max_year=latest_year)
+                        for p in (year - 1, year)
+                    ],
                 }
             ).encode()
         ).hexdigest()
@@ -272,7 +304,9 @@ class DecisionReads:
             self.cache.reserve(key, run_id, self.now(), FILL_RESERVATION, STORAGE_BUDGET)
             try:
                 async with asyncio.timeout(45):
-                    payload, reference = await self._fill(recipe, department, year, run_id)
+                    payload, reference = await self._fill(
+                        recipe, department, year, run_id, latest_year=latest_year
+                    )
                 self.cache.commit(key, run_id, self.now(), reference)
                 return self._response(payload, "fetched", self.now())
             except BaseException as error:
@@ -304,7 +338,9 @@ class DecisionReads:
                 )
                 self.cache.account(run_id, max(0, after_bytes - before_bytes))
 
-    async def _fill(self, recipe: Any, department: str, year: int, run_id: str):
+    async def _fill(
+        self, recipe: Any, department: str, year: int, run_id: str, *, latest_year: int
+    ):
         rows, evidence = [], []
         context = RunContext(
             trace_id=run_id,
@@ -338,7 +374,7 @@ class DecisionReads:
             )
             try:
                 for period in (year - 1, year):
-                    query = query_parameters(recipe, department, period)
+                    query = query_parameters(recipe, department, period, max_year=latest_year)
                     asset_id = f"decision-{recipe.dataset_id}-{department}-{period}"
                     request = FetchRequest(
                         source_system_id="socrata-www-datos-gov-co",
@@ -412,7 +448,7 @@ class DecisionReads:
                 result = {
                     "schema_version": VERSION,
                     "run_id": run_id,
-                    "recipe": recipe.public(),
+                    "recipe": recipe.public(latest_year=latest_year),
                     "department": {"code": department, "name": DEPARTMENTS[department]},
                     "year": year,
                     "rows": rows,

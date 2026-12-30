@@ -300,15 +300,21 @@ async function handler(request, response) {
   try {
     // Exactly one attempt. An uncertain write must be reconciled with its same key.
     const result = await fetch(upstream, { method, headers, body, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(20_000) });
-    if ((method === "POST" && path !== "/v1/auth/login" && result.ok) || (callback && result.status === 303)) await require("./checkpoint.js")();
+    const setCookies = authRoute || sharedRoute
+      ? result.headers.getSetCookie().filter(value => sharedRoute ? /^__Host-cpdi-share=/.test(value) : /^__Host-cpdi-(?:session|oauth)=/.test(value))
+      : [];
+    const publicOrigin = process.env.CPDI_CUSTOMER_PUBLIC_ORIGIN;
+    const location = callback ? result.headers.get("location") : null;
+    const callbackSucceeded = callback && result.status === 303
+      && Boolean(publicOrigin)
+      && [`${publicOrigin}/suscripcion`, `${publicOrigin}/cases`].includes(location)
+      && setCookies.some(value => /^__Host-cpdi-session=[^;\s]+/.test(value));
+    const noOpLogoutOrClose = (path === "/v1/auth/logout" || path === "/v1/shared/close")
+      && (!cookies || result.headers.get("x-traza-state-mutated") !== "1");
+    if ((method === "POST" && path !== "/v1/auth/login" && !noOpLogoutOrClose && result.ok) || callbackSucceeded) await require("./checkpoint.js")();
     if (result.status === 429 && retryAfter(result.headers)) response.setHeader("Retry-After", retryAfter(result.headers));
-    if (authRoute || sharedRoute) {
-      const setCookies = result.headers.getSetCookie().filter(value => sharedRoute ? /^__Host-cpdi-share=/.test(value) : /^__Host-cpdi-(?:session|oauth)=/.test(value));
-      if (setCookies.length) response.setHeader("Set-Cookie", setCookies);
-    }
+    if (setCookies.length) response.setHeader("Set-Cookie", setCookies);
     if (callback && result.status === 303) {
-      const publicOrigin = process.env.CPDI_CUSTOMER_PUBLIC_ORIGIN;
-      const location = result.headers.get("location");
       if (!publicOrigin || ![`${publicOrigin}/suscripcion`, `${publicOrigin}/cases`, `${publicOrigin}/cases?login=failed`].includes(location)) return error(response, 502, "PRIVATE_AUTH_REDIRECT_INVALID");
       response.statusCode = 303;
       response.setHeader("Cache-Control", "no-store, private");

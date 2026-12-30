@@ -10,6 +10,21 @@ from cpdi_contracts import ContractViolation
 
 VERSION = "decision-reads/4"
 MAX_GROUPS = 1_000
+FIRST_DECISION_YEAR = 2022
+LATEST_DECISION_YEAR = 2027
+
+
+def current_decision_year() -> int:
+    return LATEST_DECISION_YEAR
+
+
+def decision_years(latest_year: int | None = None) -> list[int]:
+    ceiling = current_decision_year() if latest_year is None else latest_year
+    if type(ceiling) is not int or ceiling < FIRST_DECISION_YEAR:
+        raise invalid("DECISION_PARAMETERS_INVALID")
+    return list(range(FIRST_DECISION_YEAR, ceiling + 1))
+
+
 # DANE DIVIPOLA department identity; source labels are explicit, not fuzzy matches.
 DEPARTMENTS = dict(
     zip(
@@ -71,7 +86,7 @@ class Recipe:
     units: dict[str, str]
     limitations: tuple[str, ...]
 
-    def public(self) -> dict[str, Any]:
+    def public(self, *, latest_year: int | None = None) -> dict[str, Any]:
         return {
             "recipe_id": self.recipe_id,
             "title": self.title,
@@ -83,7 +98,7 @@ class Recipe:
             "units": self.units,
             "limitations": list(self.limitations),
             "status": "bounded_live_read",
-            "years": [2022, 2023, 2024, 2025],
+            "years": decision_years(latest_year),
         }
 
     @property
@@ -189,12 +204,14 @@ PROCUREMENT_GROUPS = {
 }
 
 
-def recipe_request(recipe_id: str, department: str, year: int) -> Recipe:
+def recipe_request(
+    recipe_id: str, department: str, year: int, *, max_year: int | None = None
+) -> Recipe:
     if (
         recipe_id not in RECIPES
         or department not in DEPARTMENTS
         or isinstance(year, bool)
-        or year not in {2022, 2023, 2024, 2025}
+        or year not in decision_years(max_year)
     ):
         raise invalid("DECISION_PARAMETERS_INVALID")
     # This source's department labels need a separate verified crosswalk for
@@ -202,8 +219,16 @@ def recipe_request(recipe_id: str, department: str, year: int) -> Recipe:
     return RECIPES[recipe_id]
 
 
-def query_parameters(recipe: Recipe, department: str, year: int) -> list[tuple[str, str]]:
-    if department not in DEPARTMENTS or type(year) is not int or not 2021 <= year <= 2025:
+def query_parameters(
+    recipe: Recipe, department: str, year: int, *, max_year: int | None = None
+) -> list[tuple[str, str]]:
+    ceiling = current_decision_year() if max_year is None else max_year
+    if (
+        department not in DEPARTMENTS
+        or type(year) is not int
+        or type(ceiling) is not int
+        or not 2021 <= year <= ceiling
+    ):
         raise invalid("DECISION_PARAMETERS_INVALID")
     if recipe.recipe_id == "crop-supply":
         dims = "c_digo_del_cultivo,cultivo,estado_f_sico_del_cultivo,ciclo_del_cultivo"

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PROCUREMENT_YEARS, classificationLabels, formatCop, outcomeLabels, withheldLabels, type CompanyProcurement } from "../company-procurement";
+import { currentProcurementYear, procurementYears, classificationLabels, formatCop, outcomeLabels, withheldLabels, type CompanyProcurement } from "../company-procurement";
 import type { ReadState } from "../company-overview";
 import { formatNumber, shortId } from "../ui-model";
 import { Badge, CoverageNotice, EmptyState, ErrorState, LoadingState, Panel, Stat } from "./ui";
@@ -138,12 +138,14 @@ export function CompanyProcurementReceipt({ result }: { result: CompanyProcureme
 }
 
 export function CompanyProcurementPanel({ year, onYear, state, onRead, disabled }: { year: number; onYear: (year: number) => void; state: ReadState<CompanyProcurement>; onRead: () => void; disabled: boolean }) {
+  const currentYear = currentProcurementYear();
+  const years = procurementYears();
   return <Panel title="Contratación pública (SECOP II)" subtitle="Unión exacta del NIT base del directorio aceptado al código de proveedor y a sus contratos, con recibos de partición. Sin unión por nombre.">
     <form className="action-row" onSubmit={event => { event.preventDefault(); onRead(); }}>
-      <label>Año de firma <select value={year} onChange={event => onYear(Number(event.target.value))} disabled={disabled}>{PROCUREMENT_YEARS.map(item => <option key={item} value={item}>{item}{item === 2026 ? " · en curso" : ""}</option>)}</select></label>
+      <label>Año de firma <select value={year} onChange={event => onYear(Number(event.target.value))} disabled={disabled}>{years.map(item => <option key={item} value={item}>{item}{item === currentYear ? " · en curso" : ""}</option>)}</select></label>
       <button type="submit" className="button button-primary" disabled={disabled}>{state.status === "ready" ? "Volver a consultar" : "Consultar contratos"}</button>
     </form>
-    {year === 2026 ? <p>El año en curso puede seguir cambiando; la lectura fija la revisión publicada al consultar.</p> : null}
+    {year === currentYear ? <p>El año en curso puede seguir cambiando; la lectura fija la revisión publicada al consultar.</p> : null}
     {state.status === "idle" ? <EmptyState title="Contratación no consultada" detail="Sin consulta no hay conteos ni valores. Un resultado no consultado no es un resultado vacío." /> : null}
     {state.status === "loading" ? <LoadingState label="Leyendo registro de proveedores y contratos SECOP II…" /> : null}
     {state.status === "error" ? <ErrorState error={new Error(`${state.detail ?? procurementErrorText(state.code)} (${state.code})`)} retry={onRead} /> : null}

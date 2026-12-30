@@ -489,13 +489,28 @@ async function handler(request, response) {
   if (policy.path === "/v1/buyer-preview") {
     return deliverPreview(request, response, upstreamUrl, headers, policy);
   }
-  const queued = policy.path === "/v1/buyer-discovery" &&
+  const isBuyerDiscovery = policy.path === "/v1/buyer-discovery";
+  const asyncBuyer = isBuyerDiscovery &&
     (request.headers?.prefer === "respond-async" || request.headers?.["x-traza-queue"] !== undefined);
-  if (queued && !(await admitBuyer(request, response, upstreamUrl))) return;
+  let acquiredSlot = false;
+  if (asyncBuyer) {
+    if (!(await admitBuyer(request, response, upstreamUrl))) return;
+    acquiredSlot = true;
+  } else if (isBuyerDiscovery) {
+    expireBuyers(Date.now());
+    if (activeSearches + buyerQueue.size >= SEARCH_SLOTS) {
+      const delay = Math.min(45, Math.max(1, Math.floor(Math.max(1, buyerQueue.size) * 0.8)));
+      response.setHeader("Retry-After", String(delay));
+      sendJson(response, 429, safeEnvelope("BUYER_QUEUE_FULL", "La búsqueda pública está ocupada. Envía Prefer: respond-async o intenta de nuevo.", true));
+      return;
+    }
+    activeSearches++;
+    acquiredSlot = true;
+  }
   try {
     await deliver(request, response, upstreamUrl, headers, policy);
   } finally {
-    if (queued) {
+    if (acquiredSlot) {
       activeSearches--;
       for (const item of buyerQueue.values()) {
         if (item.wake) { item.wake(); break; }

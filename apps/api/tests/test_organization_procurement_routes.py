@@ -1,6 +1,8 @@
 """Receipt-backed procurement route over isolated synthetic SECOP responses."""
 
 from dataclasses import replace
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 from ops.runtime.organization_reads import OrganizationReads
@@ -49,7 +51,14 @@ def test_route_serves_the_bound_join_and_never_the_identifier(api_bundle, tmp_pa
 def test_route_parameters_are_closed_and_bounded(api_bundle, tmp_path):
     fetch = ProcurementSource()
     client = _client(api_bundle, tmp_path, fetch=fetch)
-    for query in ("", "?year=2021", "?year=2027", "?year=2025&year=2024", "?year=2025&limit=5"):
+    future_year = datetime.now(ZoneInfo("America/Bogota")).year + 1
+    for query in (
+        "",
+        "?year=2021",
+        f"?year={future_year}",
+        "?year=2025&year=2024",
+        "?year=2025&limit=5",
+    ):
         response = client.get(f"{PATH}{query}", headers=api_bundle.auth)
         assert response.status_code in {400, 422}, (query, response.text)
     other = "/v1/organizations/candidates/company-candidate-" + "a" * 64 + "/procurement?year=2025"

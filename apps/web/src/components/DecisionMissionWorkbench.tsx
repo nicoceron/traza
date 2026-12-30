@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Play, X } from "lucide-react";
-import { decisionRead, type DecisionCatalog } from "../decision-read";
+import { currentDecisionYear, decisionRead, type DecisionCatalog } from "../decision-read";
 import { missionTemplates, planDecisionMission, runDecisionMission, type DecisionBrief, type MissionProgress, type MissionRequest } from "../decision-mission";
 import { downloadJson } from "../workspace-export";
 import { formatNumber } from "../ui-model";
@@ -47,7 +47,7 @@ export function DecisionMissionWorkbench() {
         <label>Qué necesitas evaluar<select aria-label="Qué necesitas evaluar" value={request.template_id} disabled={running} onChange={event => change({ template_id: event.target.value as MissionRequest["template_id"] })}>{missionTemplates.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
         <label>Departamento principal<select aria-label="Departamento principal" value={request.primary} disabled={running} onChange={event => change({ primary: event.target.value, ...(event.target.value === request.secondary ? { secondary: null } : {}) })}>{catalog.data?.departments.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
         <label>Comparador opcional<select aria-label="Comparador opcional" value={request.secondary ?? ""} disabled={running} onChange={event => change({ secondary: event.target.value || null })}><option value="">Sin comparador</option>{catalog.data?.departments.filter(item => item.code !== request.primary).map(item => <option key={item.code} value={item.code}>{item.name}</option>)}</select></label>
-        <label>Año de referencia<select aria-label="Año de referencia" value={request.year} disabled={running} onChange={event => change({ year: Number(event.target.value) })}>{[2022, 2023, 2024, 2025].map(year => <option key={year}>{year}</option>)}</select></label>
+        <label>Año de referencia<select aria-label="Año de referencia" value={request.year} disabled={running} onChange={event => change({ year: Number(event.target.value) })}>{Array.from({ length: currentDecisionYear() - 2021 }, (_, index) => 2022 + index).map(year => <option key={year}>{year}</option>)}</select></label>
         <button className="button button-primary" disabled={running || !plan}><Play size={16} />{running ? "Preparando informe…" : "Consultar y preparar informe"}</button>
         {running ? <button type="button" className="button button-secondary" onClick={() => controller.current?.abort()}><X size={16} />Cancelar siguientes lecturas</button> : null}
       </form>

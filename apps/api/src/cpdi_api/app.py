@@ -794,12 +794,14 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
         request: Request,
         principal: entity_read,
         candidate_id: str = ApiPath(pattern=r"^company-candidate-[a-f0-9]{64}$"),
-        year: int = Query(ge=2022, le=2026),
+        year: int = Query(ge=2022),
     ):
         # Exact directory NIT -> SECOP provider code -> contract join with partition
         # receipts, bound to the accepted candidate; registered values are not revenue.
         del principal
         _closed_parameters(request, {"year"})
+        if year > datetime.now(ZoneInfo("America/Bogota")).year:
+            raise ContractViolation("Future cohort.", code="COMPANY_PROCUREMENT_YEAR_UNSUPPORTED")
         if services.company_directory is None or services.organization_reads is None:
             raise DependencyUnavailable(
                 "Organization procurement is not configured.", code="ORGANIZATION_READS_DISABLED"
@@ -1101,7 +1103,7 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
         request: Request,
         principal: geography_read,
         department: str = Query(pattern="^[0-9]{2}$"),
-        year: int = Query(ge=2022, le=2025),
+        year: int = Query(ge=2022),
     ) -> DecisionResult:
         if set(request.query_params) - {"department", "year"} or any(
             len(request.query_params.getlist(key)) != 1 for key in request.query_params
@@ -1109,6 +1111,8 @@ def create_app(settings: ApiSettings, services: ApiServices) -> FastAPI:
             raise ContractViolation(
                 "Unexpected decision parameters.", code="DECISION_PARAMETERS_INVALID"
             )
+        if year > datetime.now(ZoneInfo("America/Bogota")).year:
+            raise ContractViolation("Future decision year.", code="DECISION_PARAMETERS_INVALID")
         if services.decision_reads is None:
             raise DependencyUnavailable(
                 "Decision reads are not configured.", code="DECISION_READS_DISABLED"

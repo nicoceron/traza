@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import fixture from "../../web-contract/fixtures/decision-result-v3.json";
-import { daneComparisonFields, parseDecisionResult } from "../src/decision-read";
+import { currentDecisionYear, daneComparisonFields, parseDecisionResult } from "../src/decision-read";
 import { missionTemplates, planDecisionMission, runDecisionMission, type MissionRead, type MissionRequest } from "../src/decision-mission";
 
 // Explicit synthetic source projections, never installed as user-visible data.
@@ -47,7 +47,7 @@ describe("closed, bounded decision brief plan", () => {
     expect(plan.execution).toBe("sequential");
   });
   it.each([
-    { ...request, primary: "00" }, { ...request, secondary: "05" }, { ...request, year: 2026 },
+    { ...request, primary: "00" }, { ...request, secondary: "05" }, { ...request, year: currentDecisionYear() + 1 },
     { ...request, template_id: "SELECT *" }, { ...request, sql: "SELECT *" }, { ...request, product: "software" },
   ])("rejects unknown source, SQL, inferred product filters or bad scope", input => {
     expect(() => planDecisionMission(input, catalog())).toThrow();
