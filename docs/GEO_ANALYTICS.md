@@ -1,8 +1,7 @@
 # Geo Analytics
 
 `/geo` is a city-scale WebGIS service inside the analyst console, benchmarked
-against the interactive dashboards reviewed in
-[the reference review](geo/research-2026-09-23/REFERENCE_REVIEW.md): circle
+against the interactive dashboards reviewed on 23 September 2026: circle
 selection with linked demographic charts, H3 crash hexbins with hour/date/type
 filters, hazard exposure, and 3D building footprints. It keeps the **Pendientes de
 revisión** tab for sources not yet incorporated. The service is labelled

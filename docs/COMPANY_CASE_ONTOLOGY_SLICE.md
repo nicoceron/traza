@@ -139,11 +139,9 @@ was performed in this slice.
 5. Promote API and web together and run acceptance with a real pilot tenant.
    Owner-deferred backup/governance and production release gates remain deferred.
 
-Evidence: `releases/native_stack_r1/organization-source-verification-20260905.json`,
-`releases/native_stack_r1/data/ontology-coverage-manifest.json`,
+Evidence: `releases/native_stack_r1/data/ontology-coverage-manifest.json`,
 `releases/native_stack_r1/data/supplemental-presence-20260905/manifest.json`.
-Reproducible acceptance: `verify_organization_reads.py`,
-`apps/api/tests/test_company_browser_acceptance.py` and
+Reproducible acceptance: `apps/api/tests/test_company_browser_acceptance.py` and
 `apps/web/acceptance/company-case-browser.mjs`. The browser test is opt-in;
 normal tests skip it unless explicitly supplied a live-source cache and
 Playwright module path. Screenshots/SQLite/source projections stay ignored.

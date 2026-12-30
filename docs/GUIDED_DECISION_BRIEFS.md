@@ -67,9 +67,8 @@ Server source evidence remains retained even if the temporary view is discarded.
 
 The local artifacts are under `artifacts/decision-mission-20260905/`; aggregate
 inputs, full exports, screenshots and caches are ignored, not Git payloads.
-The small secret-free
-[browser receipt](../releases/native_stack_r1/decision-brief-browser-verification-2026-09-05.json)
-records the exact acceptance scope and eleven passing scenarios.
+Eleven browser acceptance scenarios were verified on 2026-09-05 (historical
+receipt pruned from Git).
 
 Reproduce after building the web app and populating the prior slice's bounded
 cache. Exporting an expired/missing cached read fails; this helper refuses any

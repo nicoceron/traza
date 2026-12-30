@@ -1,9 +1,10 @@
 # Historical deployment only
 
 **Retired.** Use the [Thinker runbook](../thinker/README.md) for production.
-Do not run the old release or timer commands below. Starting this stack could
-create a second writer against the production checkpoint. The Mac monitor
-scripts in this directory still serve the current deployment.
+`deploy/pegasus/compose.yaml` was deleted so this retired stack cannot be
+started accidentally and create a second writer against the production
+checkpoint. The Mac monitor scripts in this directory still serve the current
+deployment.
 
 # Traza on Pegasus
 
@@ -57,50 +58,15 @@ Worker. Boot requires a verified database, a valid archive and successful
 initial synchronization. Keep the [R2 recovery procedure](../cloudflare/RECOVERY.md)
 available separately. Rotate the shared secret with the API stopped.
 
-## Release
+## Release (retired)
 
-1. Verify the live Worker version and tunnel. Take a private backup and verify
-   its integrity using the recovery procedure. Confirm the previous origin is
-   healthy before beginning a planned replacement.
-2. Choose a unique image tag and update `compose.yaml` to match. From the
-   repository root, build and transfer the image before stopping the old API.
-
-```sh
-set -eo pipefail
-docker buildx build --platform linux/amd64 --load -t "traza:$TAG" -f deploy/cloudflare/Dockerfile .
-docker save "traza:$TAG" | gzip -1 | ssh pegasus 'docker load'
-scp deploy/pegasus/compose.yaml pegasus:apps/traza/compose.yaml
-ssh pegasus 'cd ~/apps/traza && docker compose config -q'
-npm --prefix apps/web run typecheck
-npm --prefix deploy/cloudflare run typecheck
-```
-
-3. Allow the existing API to drain and verify its final R2 checkpoint.
-   Replace the API and publish the matching Worker. For the first switch from
-   Containers, ensure the old instance is inactive, deploy the Worker first,
-   then start the API. Recreating the connector also requires recreating the API.
-
-```sh
-ssh pegasus 'cd ~/apps/traza && docker compose stop api'
-# Verify final checkpoint before continuing
-ssh pegasus 'cd ~/apps/traza && docker compose up -d --wait --wait-timeout 150'
-(cd deploy/cloudflare && ./node_modules/.bin/wrangler deploy --containers-rollout=none \
-  --secrets-file "$HOME/.config/agent-secrets/traza-pegasus-worker.json")
-node scripts/e2e/first-visit.mjs --google
-npm --prefix scripts/e2e test -- --live-public
-node scripts/e2e/shared-search.mjs
-```
-
-4. Verify R2 integrity and the owner membership count after the release.
-   For an application rollback, repeat the replacement with the previous
-   compatible image and corresponding Worker assets. Before switching back to
-   a Worker version that starts a Cloudflare Container, stop the Pegasus API,
-   verify the final checkpoint, and prevent any automatic Pegasus restart.
-   Reconcile unconfirmed saves before replacing or restoring a database.
+The standalone Pegasus `compose.yaml` stack was retired in favor of the
+[Thinker runbook](../thinker/README.md). Do not deploy a second writer against
+the production R2 checkpoint.
 
 ## Monitoring, backup and directory updates
 
-Cloudflare runs an API readiness check every five minutes through the private
+Cloudflare runs an API readiness check every minute through the private
 VPC service. It stores a report in `ops/latest.json` in the private R2 bucket
 and retains the most recent failure at `ops/last-failure.json`. The same
 schedule checks a weekday archive, rolling at 07:15 UTC. Backup work runs
