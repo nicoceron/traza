@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   UV_FROZEN: "1"
@@ -28,9 +28,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       # Contract-parity suites run the real Python producers (synthetic revisions only).
@@ -56,9 +56,9 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: deploy/cloudflare/package-lock.json
       - name: Install locked Cloudflare Worker dependencies
@@ -69,6 +69,7 @@ jobs:
   sync:
     name: sync
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,6 +81,7 @@ jobs:
   format:
     name: format
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [sync]
     steps:
       - name: Check out repository
@@ -92,6 +94,7 @@ jobs:
   lint:
     name: lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [sync]
     steps:
       - name: Check out repository
@@ -104,6 +107,7 @@ jobs:
   boundaries:
     name: boundaries
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [sync]
     steps:
       - name: Check out repository
@@ -116,6 +120,7 @@ jobs:
   tests:
     name: tests
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     needs: [sync, format, lint, boundaries]
     steps:
       - name: Check out repository
@@ -125,9 +130,9 @@ jobs:
         with:
           spatial: "true"
       - name: Set up Node.js for the frozen client contract
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: apps/web-contract/package-lock.json
       - name: Install locked client-contract compiler
@@ -142,6 +147,7 @@ jobs:
   registry:
     name: registry
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [sync]
     steps:
       - name: Check out repository
