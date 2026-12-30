@@ -12,7 +12,7 @@
     "run_worker_first": ["/api/*", "/v1/*", "/healthz", "/suscripcion"]
   },
   "compatibility_date": "2026-04-01",
-  "triggers": { "crons": ["* * * * *"] },
+  "triggers": { "crons": [] },
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "invocation_logs": false }
@@ -37,6 +37,12 @@
     {
       "binding": "TRAZA_STATE",
       "bucket_name": "traza-state"
+    }
+  ],
+  "analytics_engine_datasets": [
+    {
+      "binding": "TRAZA_METRICS",
+      "dataset": "traza_metrics"
     }
   ],
   "migrations": [
