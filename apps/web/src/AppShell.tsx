@@ -1,3 +1,4 @@
+import { screenVisit } from "./measurement";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -105,6 +106,13 @@ const publicNavigation = new Set(["/", "/search", "/customers", "/suppliers", "/
 const operatorNavigation = new Set(["/source-operations", "/meaning-review"]);
 
 function WorkspaceShell() {
+  const page = useRouterState({select: state => state.location.pathname});
+  useEffect(() => {
+    const visit = () => screenVisit(page);
+    visit();
+    document.addEventListener("visibilitychange",visit);
+    return () => document.removeEventListener("visibilitychange",visit);
+  }, [page]);
   const { session } = usePrivateWorkspace();
   const visibleLink = (item: { to: string }) => session
     ? Boolean(session.token) || !operatorNavigation.has(item.to)

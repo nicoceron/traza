@@ -1,3 +1,4 @@
+import { activity } from "../measurement";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
@@ -33,6 +34,7 @@ export function SuppliersScreen() {
     const value = directoryQuery(query);
     setError("");
     if (!value) { setError("Escribe una razón social o NIT de 3–120 caracteres."); return; }
+    activity("supplier_submit");
     setQuery(value);
     if (value === search.q) void directory.refetch();
     else void navigate({ search: { q: value } });

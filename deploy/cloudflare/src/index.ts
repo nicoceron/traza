@@ -39,8 +39,14 @@ const BOUNDARIES_CACHE_CONTROL =
 const BOUNDARIES_CDN_CACHE_CONTROL =
   "public, max-age=86400, stale-while-revalidate=604800, stale-if-error=604800";
 
-type MetricKind = "api" | "page" | "internal" | "cron";
+const actions = [
+  "home_open", "buyers_open", "suppliers_open", "screening_open", "markets_open", "map_open", "sources_open", "subscription_open",
+  "buyer_submit", "buyer_results", "buyer_empty", "buyer_error", "buyer_export", "supplier_submit", "screening_submit", "checkout_redirect"
+] as const;
+type Action = typeof actions[number];
+type MetricKind = "api" | "page" | "internal" | "cron" | "activity";
 type RouteBucket =
+  | Action
   | "secop_buyers"
   | "company_directory"
   | "ofac_screening"
@@ -362,6 +368,27 @@ async function forward(
   throw new Error("TRAZA_BOOTSTRAP_UNAVAILABLE");
 }
 
+function optedOut(request: Request) {
+  return request.headers.get("Sec-GPC") === "1" || /^(?:1|yes)$/i.test(request.headers.get("DNT") || "");
+}
+
+// First-party, bodyless requests end at the edge. Never call the origin or
+// attach client information to a data point. Reject unknown traffic here too.
+function activityResponse(req: Request, url: URL, env: Env): Response {
+  const action = url.pathname.slice("/api/measure/".length);
+  const empty = (status: number) => new Response(null,{status,headers:{"Cache-Control":"no-store"}});
+  if (req.method !== "POST" || url.search || !actions.some(a => a === action)) return empty(404);
+  if (req.headers.get("Origin") !== url.origin || req.headers.get("X-Traza-Event") !== "1" ||
+      req.headers.has("cookie") || req.headers.has("authorization") ||
+      (req.body !== null && req.headers.get("content-length") !== "0") ||
+      ![null, "same-origin"].includes(req.headers.get("Sec-Fetch-Site"))) return empty(403);
+  if (!optedOut(req) && !isBotRequest(req)) {
+    writeMetric(env, { kind: "activity", bucket: action as Action, status:204, statusLabel:"204",
+      isPoll:false, isBot:false, retries:0, durationMs:0 });
+  }
+  return empty(204);
+}
+
 async function handleFetch(
   request: Request,
   env: Env,
@@ -546,6 +573,7 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const started = Date.now();
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/measure/")) return activityResponse(request,url,env);
     const stats = { retries: 0 };
     let status = 500;
     try {
@@ -554,7 +582,7 @@ export default {
       return response;
     } finally {
       const target = effectivePath(url);
-      writeMetric(env, {
+      if (!optedOut(request)) writeMetric(env, {
         kind: requestKind(url),
         bucket: routeBucket(target),
         status,

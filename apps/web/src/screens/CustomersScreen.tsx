@@ -1,3 +1,4 @@
+import { activity } from "../measurement";
 import { Download, ExternalLink, Search } from "lucide-react";
 import { downloadBuyerPage } from "../buyer-export";
 import { useSubscription } from "../components/Subscription";
@@ -29,7 +30,7 @@ export function BuyerResults({ result, selected, onSelect, onInspect, onPage, bu
   const page = scope.page ?? 1;
   const exportRows = async () => {
     setExportError(false);
-    try { await downloadBuyerPage(snapshot, selected); }
+    try { await downloadBuyerPage(snapshot, selected); activity("buyer_export"); }
     catch { setExportError(true); }
   };
   const navigation = onPage && (snapshot.truncated || page > 1) ? <div className="buyer-paging">
@@ -175,6 +176,7 @@ export function CustomersScreen() {
     if (!checked.success) {
       setError(checked.error.issues[0]?.path[0] === "term" ? "Escribe una frase de 3 a 80 caracteres sin enlaces ni comodines." : "Revisa la fecha inicial y los filtros seleccionados."); return;
     }
+    if (!paging && page === 1) activity("buyer_submit");
     setProgress("Consultando SECOP…");
     setBusy(true); controller.current = new AbortController();
     try {
@@ -193,8 +195,12 @@ export function CustomersScreen() {
       pages.current.set(page, next);
       setSelected(choices.current.get(page) ?? []);
       setResult(next); setSubmittedContext(context.data);
+      if (!paging && page === 1) activity(next.snapshot.rows.length ? "buyer_results" : "buyer_empty");
     } catch (failure) {
-      if (epoch.current.current(ticket)) setError(searchError(failure));
+      if (epoch.current.current(ticket)) {
+        setError(searchError(failure));
+        if (!paging && page === 1) activity("buyer_error");
+      }
     } finally {
       if (epoch.current.current(ticket)) {
         setBusy(false);

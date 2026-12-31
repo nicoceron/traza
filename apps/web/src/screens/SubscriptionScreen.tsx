@@ -1,3 +1,4 @@
+import { activity } from "../measurement";
 import { Link } from "@tanstack/react-router";
 import { useSubscription } from "../components/Subscription";
 import { ArrowRight, Check, ExternalLink } from "lucide-react";
@@ -30,6 +31,7 @@ export function SubscriptionScreen(){
       const payload=z.object({url:z.string().url()}).parse(await customerRequest("/v1/billing/"+action,{body:{},key:crypto.randomUUID()}));
       const target=new URL(payload.url);
       if(target.protocol!=="https:"||!["polar.sh","checkout.polar.sh","sandbox.polar.sh","sandbox-checkout.polar.sh"].includes(target.host)||target.username||target.password)throw new Error();
+      if (action==="checkout") activity("checkout_redirect");
       location.assign(target.href);
     }catch(error){
       const code=error instanceof Error?error.message:"";

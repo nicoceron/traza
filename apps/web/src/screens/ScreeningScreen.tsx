@@ -1,3 +1,4 @@
+import { activity } from "../measurement";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { OrganizationWorkbench } from "../components/OrganizationWorkbench";
 import { promotedCompanySearchParameters } from "../components/CompanyDiscoverySearch";
@@ -78,7 +79,10 @@ function CompanySearch({ entities, pending, children }: { entities: EntitySummar
     values: { q: search.q },
   });
   // A new query drops any carried selection; it is never re-applied by name.
-  const submit = ({ q }: SearchValues) => void navigate({ search: { q, entity: undefined, tab: "overview" } });
+  const submit = ({ q }: SearchValues) => {
+    if (q.trim()) activity("screening_submit");
+    void navigate({ search: { q, entity: undefined, tab: "overview" } });
+  };
   return (
     <Panel title="Buscar organización" subtitle="Busca por razón social o NIT. El directorio y las identidades verificadas se muestran por separado según la cobertura disponible." className="search-panel">
       <form className="search-form" onSubmit={handleSubmit(submit)}>
